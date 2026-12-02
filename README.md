@@ -14,6 +14,9 @@ cargo clippy --all-targets --locked -- -D warnings
 cargo test --locked
 cargo build --locked
 python3 scripts/smoke.py target/debug/simtho-mcp
+# Optional local security audit (CI runs this separately):
+cargo install cargo-audit --version 0.23.0 --locked
+cargo audit --file Cargo.lock --deny warnings
 ```
 
 The local server uses stdio; never print logs to stdout.
@@ -41,6 +44,15 @@ Only after reviewing the provider's terms/obtaining clarification as needed and 
 ```
 
 These settings are an operator acknowledgment, not proof of provider authorization. Do not enable in unattended deployments or benchmarks until conditions are established. No automatic live calls at startup, no retries or background harvesting. Default CI strips both variables. Raw CQL can be expensive even with small output; use selective queries only.
+
+For a one-request diagnostic after access review, using the same MCP stdio interface as an agent:
+
+```sh
+SIMTHO_ENABLE_LIVE=1 SIMTHO_ACCESS_POLICY_REVIEWED=1 \
+  python3 scripts/live_probe.py target/debug/simtho-mcp --confirm-reviewed-access
+```
+
+The probe requests one result, reports only corpus/version/counts and presence of references/IIIF links, does not print passages, and exits nonzero on errors. Use a selective query. This command is never invoked by CI.
 
 See [upstream evidence](docs/discovery.md), [architecture](docs/architecture.md), [upstream policy](docs/upstream.md), and [agent workflow](AGENTS.md). Follow GitHub issues for active work.
 

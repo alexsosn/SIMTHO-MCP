@@ -198,6 +198,9 @@ fn describe_failure(failure: &TransportError) -> (&'static str, &'static str) {
 mod tests {
     use super::*;
     use crate::transport::tests::fixed;
+    use rmcp::ServiceExt;
+    use std::time::Duration;
+    use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 
     #[test]
     fn error_categories_do_not_claim_absence() {
@@ -236,5 +239,114 @@ mod tests {
         );
         assert_eq!(body["reported_zero"], false);
         server.join().unwrap();
+    }
+
+    #[tokio::test]
+    async fn mcp_protocol_routes_search_to_http_and_returns_evidence() {
+        let (client, http_server) = fixed(
+            "200 OK",
+            include_bytes!("../tests/fixtures/synthetic_simtho.json").to_vec(),
+            "",
+        );
+        let (server_io, client_io) = tokio::io::duplex(64 * 1024);
+        let service = tokio::spawn(async move {
+            let service = Simtho::new(Some(client)).serve(server_io).await.unwrap();
+            service.waiting().await.unwrap();
+        });
+        tokio::time::timeout(Duration::from_secs(5), async {
+            let (read, mut write) = tokio::io::split(client_io);
+            let mut reader = BufReader::new(read);
+            let requests = [
+                serde_json::json!({
+                    "jsonrpc": "2.0", "id": 1, "method": "initialize",
+                    "params": {
+                        "protocolVersion": "2025-11-25",
+                        "capabilities": {},
+                        "clientInfo": {"name": "synthetic-e2e", "version": "0.1.0"}
+                    }
+                }),
+                serde_json::json!({
+                    "jsonrpc": "2.0", "method": "notifications/initialized"
+                }),
+                serde_json::json!({
+                    "jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}
+                }),
+                serde_json::json!({
+                    "jsonrpc": "2.0", "id": 3, "method": "tools/call",
+                    "params": {
+                        "name": "simtho_search",
+                        "arguments": {"text": "ܡܠܟܐ", "page_size": 2}
+                    }
+                }),
+                serde_json::json!({
+                    "jsonrpc": "2.0", "id": 4, "method": "tools/call",
+                    "params": {
+                        "name": "simtho_search",
+                        "arguments": {"text": "ܡܠܟܐ", "page_size": 1000}
+                    }
+                }),
+            ];
+            for message in requests {
+                write
+                    .write_all(format!("{message}\n").as_bytes())
+                    .await
+                    .unwrap();
+                write.flush().await.unwrap();
+                let Some(id) = message.get("id") else {
+                    continue;
+                };
+                let response = loop {
+                    let mut line = String::new();
+                    assert_ne!(reader.read_line(&mut line).await.unwrap(), 0);
+                    let response: serde_json::Value = serde_json::from_str(&line).unwrap();
+                    if response.get("id") == Some(id) {
+                        break response;
+                    }
+                };
+                assert!(response.get("error").is_none(), "{response}");
+                let result = &response["result"];
+                match id.as_u64().unwrap() {
+                    1 => assert!(result["serverInfo"].is_object()),
+                    2 => assert!(
+                        result["tools"]
+                            .as_array()
+                            .unwrap()
+                            .iter()
+                            .any(|tool| tool["name"] == "simtho_search")
+                    ),
+                    3 => {
+                        assert_ne!(result["isError"], true);
+                        let body: serde_json::Value =
+                            serde_json::from_str(result["content"][0]["text"].as_str().unwrap())
+                                .unwrap();
+                        assert_eq!(body["returned_hits"], 2);
+                        assert_eq!(body["concordance"]["reported_occurrences"], 3);
+                        assert_eq!(
+                            body["possible_duplicates"][0]["token_positions"],
+                            serde_json::json!([42, 84])
+                        );
+                    }
+                    4 => {
+                        assert_eq!(result["isError"], true);
+                        let body: serde_json::Value =
+                            serde_json::from_str(result["content"][0]["text"].as_str().unwrap())
+                                .unwrap();
+                        assert_eq!(body["error"], "invalid_query");
+                        assert!(body.get("returned_hits").is_none());
+                    }
+                    _ => unreachable!(),
+                }
+            }
+            write.shutdown().await.unwrap();
+            drop(reader);
+            drop(write);
+        })
+        .await
+        .expect("MCP protocol test timed out");
+        tokio::time::timeout(Duration::from_secs(5), service)
+            .await
+            .expect("MCP service did not stop")
+            .unwrap();
+        http_server.join().unwrap();
     }
 }

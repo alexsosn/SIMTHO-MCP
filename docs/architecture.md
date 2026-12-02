@@ -17,3 +17,5 @@ Candidate API reference: https://www.sketchengine.eu/documentation/methods-docum
 MVP acceptance: verified endpoint and access conditions, corpus info plus bounded CQL concordance; exact citation provenance; no inference of global non-attestation from a limited or failed search. Word/lemma/phrase convenience tools follow verified schema. Later: context, frequencies, metadata, experimental CAL-MCP comparison.
 
 CI requires the tracked lockfile and uses --locked. The exact lockfile resolved by transport CI run 46946686834 was committed with verified Git blob hash b6804c17248ca6645f3e86b2f07cce38aa4ea15f; the temporary lockfile workflow was removed.
+
+Verification layers: the in-memory MCP test exercises initialization, discovery, tools/call, real loopback HTTP and response parsing, while scripts/smoke.py checks the compiled binary over stdio with networking disabled. scripts/live_probe.py is a separate operator-initiated one-request diagnostic. The RustSec security workflow audits the exact committed lockfile, independently from deterministic CI; no upstream corpus requests.
