@@ -1,0 +1,32 @@
+name: One-shot SIMTHO CQL diagnostic
+on:
+  push:
+    branches: [probe/simtho-cql-one-hit-20261203]
+    paths: [.github/workflows/simtho-cql-one-shot.yml]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: simtho-cql-one-shot-20261203
+  cancel-in-progress: false
+
+jobs:
+  probe:
+    if: github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: cargo build --locked
+      - run: python3 scripts/smoke.py target/debug/simtho-mcp
+      - name: One selective CQL concordance request
+        env:
+          SIMTHO_ENABLE_LIVE: '1'
+          SIMTHO_ACCESS_POLICY_REVIEWED: '1'
+        run: >-
+          python3 scripts/live_probe.py target/debug/simtho-mcp
+          --confirm-reviewed-access --mode cql
+          --query '[word="ܕܪܕ"] within <doc id="Nars:Hom"/>'
