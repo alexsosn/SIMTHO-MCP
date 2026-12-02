@@ -40,7 +40,10 @@ fn literal(word: &str, reduced: bool) -> bool {
         && chars.all(|c| {
             is_letter(c)
                 || (!reduced
-                    && matches!(c, '\u{0711}' | '\u{0730}'..='\u{074a}' | '\u{0307}' | '\u{0308}'))
+                    && matches!(
+                        c,
+                        '\u{0711}' | '\u{0730}'..='\u{074a}' | '\u{0307}' | '\u{0308}'
+                    ))
         })
 }
 
