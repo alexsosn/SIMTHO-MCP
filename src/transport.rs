@@ -66,10 +66,7 @@ impl SimthoClient {
         })
     }
 
-    pub async fn search(
-        &self,
-        request: &BasicRequest,
-    ) -> Result<SimthoConcordance, TransportError> {
+    pub async fn search(&self, request: &BasicRequest) -> Result<SimthoConcordance, TransportError> {
         let mut gate = self.gate.try_lock().map_err(|_| TransportError::Busy)?;
         if gate.stopped {
             return Err(TransportError::Stopped);
@@ -174,7 +171,9 @@ mod tests {
         let headers = headers.to_owned();
         let handle = thread::spawn(move || {
             let (mut stream, _) = listener.accept().unwrap();
-            stream.set_read_timeout(Some(Duration::from_secs(3))).unwrap();
+            stream
+                .set_read_timeout(Some(Duration::from_secs(3)))
+                .unwrap();
             let mut reader = BufReader::new(&mut stream);
             let mut head = String::new();
             loop {
@@ -195,9 +194,7 @@ mod tests {
             reader.read_exact(&mut form).unwrap();
             drop(reader);
             thread::sleep(delay);
-            let prefix = format!(
-                "HTTP/1.1 {status}\r\nConnection: close\r\n{headers}\r\n"
-            );
+            let prefix = format!("HTTP/1.1 {status}\r\nConnection: close\r\n{headers}\r\n");
             // Timeouts and early rejection may close the socket before writing.
             let _ = stream.write_all(prefix.as_bytes());
             let _ = stream.write_all(&body);
@@ -209,11 +206,7 @@ mod tests {
         (client, handle)
     }
 
-    fn fixed(
-        status: &str,
-        body: Vec<u8>,
-        extra: &str,
-    ) -> (SimthoClient, thread::JoinHandle<String>) {
+    fn fixed(status: &str, body: Vec<u8>, extra: &str) -> (SimthoClient, thread::JoinHandle<String>) {
         let headers = format!(
             "Content-Type: application/json\r\nContent-Length: {}\r\n{extra}",
             body.len()
@@ -238,7 +231,13 @@ mod tests {
             TransportError::Cooldown
         );
         let raw = server.join().unwrap();
-        let path = raw.lines().next().unwrap().split_whitespace().nth(1).unwrap();
+        let path = raw
+            .lines()
+            .next()
+            .unwrap()
+            .split_whitespace()
+            .nth(1)
+            .unwrap();
         assert!(raw.starts_with("POST "));
         let url = reqwest::Url::parse(&format!("http://localhost{path}")).unwrap();
         let params: std::collections::BTreeMap<_, _> = url.query_pairs().collect();
@@ -324,6 +323,44 @@ mod tests {
         assert_eq!(
             client.search(&request()).await.unwrap_err(),
             TransportError::HttpStatus(503)
+        );
+        server.join().unwrap();
+    }
+
+    #[tokio::test]
+    async fn concurrent_call_is_rejected_without_queueing() {
+        let (client, server) = mock(
+            "200 OK",
+            "Content-Type: application/json\r\n",
+            b"{}".to_vec(),
+            Duration::from_millis(50),
+        );
+        // Hold the shared gate directly to avoid a timing-dependent test.
+        let guard = client.gate.lock().await;
+        assert_eq!(
+            client.clone().search(&request()).await.unwrap_err(),
+            TransportError::Busy
+        );
+        drop(guard);
+        assert_eq!(
+            client.search(&request()).await.unwrap_err(),
+            TransportError::Decode(DecodeError::InvalidJsonOrShape)
+        );
+        server.join().unwrap();
+    }
+
+    #[tokio::test]
+    async fn response_timeout_is_not_zero_results() {
+        let (client, server) = mock(
+            "200 OK",
+            "Content-Type: application/json\r\n",
+            b"{}".to_vec(),
+            Duration::from_millis(250),
+        );
+        let client = SimthoClient::build(client.endpoint, Duration::from_millis(50)).unwrap();
+        assert_eq!(
+            client.search(&request()).await.unwrap_err(),
+            TransportError::Timeout
         );
         server.join().unwrap();
     }
