@@ -2,7 +2,7 @@
 
 A Rust MCP adapter for [SIMTHO: The Syriac Thesaurus](https://simtho.bethmardutho.org/), operated by Beth Mardutho. Independent project, not affiliated with the corpus provider.
 
-**Status: experimental, offline by default.** Browser request/response captures establish the SIMTHO protocol. Independent live replay and provider access-policy review remain outstanding. No corpus content is included or redistributed.
+**Status: experimental, offline by default.** A [live basic-search diagnostic](docs/live-validation.md) succeeded without cookies or API keys. Advanced CQL, pagination and comprehensive automated-access conditions remain to be verified. No corpus content is included or redistributed.
 
 ## Development
 
@@ -28,16 +28,17 @@ The local server uses stdio; never print logs to stdout.
 ### MCP tools
 
 - `simtho_status`: reports whether live access is configured and identifies the provider.
+- `simtho_corpus_info`: offline corpus profile, documented attributes, observed structures and validation evidence; no live refresh.
 - `simtho_preview_query`: creates candidate CQL using exact surface forms (`word`), reduced surface forms (`lc`), lemmas (`lemma`), adjacent phrases or raw CQL. It does not execute searches. Reduced input must be unmarked; the adapter never silently strips marks. These attributes are reported in published research but not independently live-verified.
 
 - `simtho_search`: basic search or explicit `kind` = word, reduced_word, lemma, phrase, reduced_phrase. Required text, optional page (default 1), page_size (default 5, max 20).
 - `simtho_search_cql`: selective expert CQL, same page bounds. Required cql.
 
-Search tools return structured JSON as MCP text content with reported counts, effective queries, unmodified segments, references and IIIF URLs. Possible duplicate groups are hints; all corpus occurrences are retained. Offline calls return an explicit tool error.
+Search tools return structured JSON as MCP text content with reported counts, effective queries, unmodified segments, references and IIIF URLs. The machine-readable result coverage distinguishes a returned subset from all reported hits or unknown coverage. Even all reported hits are limited to the exact corpus and query. Possible duplicate groups are hints; all corpus occurrences are retained. Offline calls return an explicit tool error.
 
 ### Experimental operator-controlled access
 
-Only after reviewing the provider's terms/obtaining clarification as needed and verifying permitted bounded cookie-free replay, configure both environment variables in the local MCP client:
+Only after reviewing the provider's terms/obtaining clarification as needed and ensuring the intended use is permitted, configure both environment variables in the local MCP client:
 
 ```json
 {"mcpServers":{"simtho":{"command":"/absolute/path/to/target/debug/simtho-mcp","env":{"SIMTHO_ENABLE_LIVE":"1","SIMTHO_ACCESS_POLICY_REVIEWED":"1"}}}}
@@ -52,7 +53,7 @@ SIMTHO_ENABLE_LIVE=1 SIMTHO_ACCESS_POLICY_REVIEWED=1 \
   python3 scripts/live_probe.py target/debug/simtho-mcp --confirm-reviewed-access
 ```
 
-The probe requests one result, reports only corpus/version/counts and presence of references/IIIF links, does not print passages, and exits nonzero on errors. Use a selective query. This command is never invoked by CI.
+The probe requests one result, reports only corpus/version/counts and presence of references/IIIF links, does not print passages, and exits nonzero on errors. Use a selective query. This command is never invoked by ordinary CI; a separate one-shot diagnostic already verified basic search.
 
 See [upstream evidence](docs/discovery.md), [architecture](docs/architecture.md), [upstream policy](docs/upstream.md), and [agent workflow](AGENTS.md). Follow GitHub issues for active work.
 

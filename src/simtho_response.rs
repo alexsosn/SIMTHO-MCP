@@ -1,5 +1,5 @@
 //! Decode the observed SIMTHO concordance response, offline.
-//! A successful browser response is evidence of the schema, not a live replay.
+//! Basic search independently validated; other modes require separate evidence.
 use crate::bonito::{
     Completion, DecodeError, Finished, Hit, MAX_RESPONSE_BYTES, REPORTED_CORPUS, REPORTED_VERSION,
 };
@@ -69,6 +69,15 @@ pub struct SimthoConcordance {
     pub hits: Vec<Hit>,
 }
 
+/// Coverage of this response only, not a statement of lexical recall.
+#[derive(Debug, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum ResultCoverage {
+    AllReportedHitsReturned,
+    Subset,
+    Unknown,
+}
+
 #[derive(Debug, Serialize, PartialEq, Eq)]
 pub struct PossibleDuplicate {
     /// An exact image URL shared by multiple hits with matching KWIC/context.
@@ -78,13 +87,27 @@ pub struct PossibleDuplicate {
 }
 
 impl SimthoConcordance {
-    pub fn reported_zero(&self) -> bool {
-        self.completion == Completion::ReportedFinished
-            && self.page == 1
-            && self.reported_occurrences == Some(0)
-            && self.reported_fullsize == Some(0)
+    pub fn result_coverage(&self) -> ResultCoverage {
+        let returned = self.hits.len() as u64;
+        if self.reported_occurrences.is_some_and(|n| n > returned)
+            || self.reported_fullsize.is_some_and(|n| n > returned)
+            || self.page > 1
+        {
+            return ResultCoverage::Subset;
+        }
+        if self.completion == Completion::ReportedFinished
+            && self.reported_occurrences == Some(returned)
+            && self.reported_fullsize == Some(returned)
             && self.reported_size_limit == Some(0)
-            && self.hits.is_empty()
+        {
+            ResultCoverage::AllReportedHitsReturned
+        } else {
+            ResultCoverage::Unknown
+        }
+    }
+
+    pub fn reported_zero(&self) -> bool {
+        self.hits.is_empty() && self.result_coverage() == ResultCoverage::AllReportedHitsReturned
     }
 
     /// Never remove or collapse occurrences. Only flag same-image, same-context
@@ -293,5 +316,28 @@ mod tests {
         let hit = altered["Lines"][0].clone();
         altered["Lines"].as_array_mut().unwrap().push(hit);
         assert_eq!(decode(&altered).unwrap_err(), DecodeError::TooManyHits);
+    }
+    #[test]
+    fn completion_does_not_imply_all_occurrences_returned() {
+        let mut response = decode(&fixture()).unwrap();
+        assert_eq!(response.completion, Completion::ReportedFinished);
+        assert_eq!(response.result_coverage(), ResultCoverage::Subset);
+        response.reported_occurrences = Some(2);
+        response.reported_fullsize = Some(2);
+        assert_eq!(
+            response.result_coverage(),
+            ResultCoverage::AllReportedHitsReturned
+        );
+        response.reported_size_limit = Some(20);
+        assert_eq!(response.result_coverage(), ResultCoverage::Unknown);
+        response.reported_size_limit = Some(0);
+        response.completion = Completion::ReportedUnfinished;
+        assert_eq!(response.result_coverage(), ResultCoverage::Unknown);
+        response.completion = Completion::ReportedFinished;
+        response.reported_fullsize = None;
+        assert_eq!(response.result_coverage(), ResultCoverage::Unknown);
+        response.reported_fullsize = Some(2);
+        response.page = 2;
+        assert_eq!(response.result_coverage(), ResultCoverage::Subset);
     }
 }

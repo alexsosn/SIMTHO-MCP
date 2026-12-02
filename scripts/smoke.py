@@ -49,7 +49,7 @@ def main():
             tools = request(2, "tools/list", {})
             names = {tool["name"] for tool in tools["tools"]}
             assert names == {"simtho_status", "simtho_preview_query",
-                             "simtho_search", "simtho_search_cql"}, names
+                             "simtho_search", "simtho_search_cql", "simtho_corpus_info"}, names
             result = request(3, "tools/call", {
                 "name": "simtho_preview_query",
                 "arguments": {"kind": "word", "text": "ܐܣܛܠܐ"},
@@ -82,6 +82,13 @@ def main():
                 })
                 assert disabled.get("isError"), disabled
                 assert json.loads(disabled["content"][0]["text"])["error"] == "live_disabled"
+            profile = request(10, "tools/call", {
+                "name": "simtho_corpus_info", "arguments": {},
+            })
+            profile = json.loads(profile["content"][0]["text"])
+            assert profile["corpus"] == "simthoV4"
+            assert profile["profile_is_static"] is True
+            assert profile["verified_modes"] == ["basic"]
             invalid_page = request(9, "tools/call", {
                 "name": "simtho_search",
                 "arguments": {"text": "ܡܠܟܐ", "page_size": 1000},

@@ -2,7 +2,7 @@
 use crate::bonito::{DecodeError, REPORTED_CORPUS};
 use crate::query::{QueryInput, QueryKind, preview};
 use crate::simtho_request::BasicRequest;
-use crate::simtho_response::{PossibleDuplicate, SimthoConcordance};
+use crate::simtho_response::{PossibleDuplicate, ResultCoverage, SimthoConcordance};
 use crate::transport::{SimthoClient, TransportError};
 use rmcp::{
     handler::server::wrapper::Parameters,
@@ -54,6 +54,7 @@ struct SearchOutput {
     scope: &'static str,
     reported_zero: bool,
     returned_hits: usize,
+    result_coverage: ResultCoverage,
     possible_duplicates: Vec<PossibleDuplicate>,
     concordance: SimthoConcordance,
 }
@@ -76,6 +77,7 @@ impl Simtho {
                     scope: "One SIMTHO response page; occurrence counts are not unique literary attestations. Verify OCR and edition locators against the source.",
                     reported_zero: concordance.reported_zero(),
                     returned_hits: concordance.hits.len(),
+                    result_coverage: concordance.result_coverage(),
                     possible_duplicates: concordance.possible_duplicates(),
                     concordance,
                 };
@@ -97,11 +99,35 @@ impl Simtho {
     #[tool(description = "Report SIMTHO corpus and whether live access is configured.")]
     fn simtho_status(&self) -> String {
         let mode = if self.client.is_some() {
-            "Live access configured; independent upstream replay not yet established."
+            "Live access configured; basic search previously verified, current availability not checked."
         } else {
             "No live retrieval; offline mode."
         };
         format!("{mode} Provider: https://simtho.bethmardutho.org/. Corpus: {REPORTED_CORPUS}.")
+    }
+
+    #[tool(
+        description = "Return the documented SIMTHO corpus profile and dated validation evidence without contacting the provider. Distinguishes observed schema from published attributes."
+    )]
+    fn simtho_corpus_info(&self) -> String {
+        serde_json::json!({
+            "corpus": REPORTED_CORPUS,
+            "reported_version": "1.0",
+            "provider": "Beth Mardutho",
+            "homepage": "https://simtho.bethmardutho.org/",
+            "source": "https://etcbc.nl/bible/finding-attestations-in-syriac-literature-online-an-assessment-as-of-october-2026/",
+            "profile_is_static": true,
+            "published_word_count": 25150584,
+            "published_positional_attributes": ["word", "lc", "lemma"],
+            "documented_structural_attributes": ["doc.id", "doc.Author", "doc.Period", "doc.Translation"],
+            "observed_structures": ["doc", "chapter", "para", "title", "section", "verse", "note", "book", "psalm", "subsection", "letter", "page", "line", "lemma", "sublemma", "folio", "column", "volume", "margin", "heading", "footnotes", "s", "stanza", "question", "red", "arabic"],
+            "verified_modes": ["basic"],
+            "validation_date": "2026-12-03",
+            "validation_run": "https://github.com/alexsosn/SIMTHO-MCP/actions/runs/46981178083",
+            "observed_api_version": "open-5.63.9",
+            "observed_manatee_version": "2.36.7-open-2.223.6",
+            "limitations": "Static evidence, not a live schema refresh; CQL and other modes still require independent validation. Corpus matches are not unique literary attestations. No full bibliographic schema verified."
+        }).to_string()
     }
 
     #[tool(
@@ -232,6 +258,7 @@ mod tests {
         let body: serde_json::Value =
             serde_json::from_str(result["content"][0]["text"].as_str().unwrap()).unwrap();
         assert_eq!(body["returned_hits"], 2);
+        assert_eq!(body["result_coverage"], "subset");
         assert_eq!(body["concordance"]["reported_occurrences"], 3);
         assert_eq!(
             body["possible_duplicates"][0]["token_positions"],

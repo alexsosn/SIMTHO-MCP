@@ -1,11 +1,11 @@
 # SIMTHO discovery evidence — 2026-12-02
 
-Status: public documentation plus maintainer-supplied browser request capture (2026-12-02). A maintainer-supplied concordance response has been inspected; no independent replay. See [browser request contract](simtho-browser-api.md).
+Status: public documentation plus maintainer-supplied browser request capture (2026-12-02). A maintainer-supplied concordance response has been inspected; [independent basic replay succeeded](live-validation.md). See [browser request contract](simtho-browser-api.md).
 
 | Item | Reported value | Evidence / confidence |
 |---|---|---|
 | v1.0 (Feb 2025) | 25,150,584 words | public corpus selector |
-| v1.0 technical identifier | simthoV4 | published citation in Häberl et al., Modern Western Aramaic Versions of the Life of Thecla (accessed Aug 5, 2025); not independently verified |
+| v1.0 technical identifier | simthoV4 | published citation in Häberl et al., Modern Western Aramaic Versions of the Life of Thecla (accessed Aug 5, 2025); live basic replay verified |
 | v0.3b technical identifier | simthoV3b | published concordance URL in Barbara Üzel dissertation; not independently verified |
 | Historical Bonito path | /bonito/run.cgi/first_form | Decharneux, Creation and Contemplation (2023), historical reference only |
 | Positional attributes | word, lc, lemma | Benabdellah's 2026 manual experiments |
@@ -31,4 +31,4 @@ Sources:
 
 ## Remaining unknowns
 
-The browser capture establishes the current request route, corpus identifier and basic and CQL query envelopes plus the freqml route. The concordance response shape is captured, including request echo, effective CQL and IIIF crop links. HTTP status, cookie-free replay, access conditions, frequency response and full bibliographic metadata remain unverified. Next: verify bounded replay; consult the provider about bounded automated use. No speculative route probing or live search from CI.
+The browser capture establishes the current request route, corpus identifier and basic and CQL query envelopes plus the freqml route. The concordance response shape is captured, including request echo, effective CQL and IIIF crop links. Cookie-free basic replay succeeded. Exact HTTP status/media type were not logged; the transport checks passed. CQL, pagination, access conditions for broader automation, frequency response and full bibliographic metadata remain unverified. No speculative route probing or live search from ordinary CI.

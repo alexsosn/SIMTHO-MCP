@@ -2,13 +2,14 @@
 
 Provider: https://simtho.bethmardutho.org/ (Beth Mardutho). General NoSketch Engine API documentation is not evidence that the actual deployment exposes a particular route.
 
-See [discovery evidence](discovery.md) for documented candidate corpus IDs, endpoint history and attribute semantics. None of these establishes current live compatibility or automated access permission.
+See [discovery evidence](discovery.md) for documented candidate corpus IDs, endpoint history and attribute semantics. The [live validation record](live-validation.md) establishes compatibility for one basic search, not general automated access permission.
 
 ## Gate before live access
 
 - Completed: maintainer-supplied browser requests establish the current basic and advanced CQL concordance routes/envelopes and freqml route. See [browser request contract](simtho-browser-api.md). No cookies or tokens are retained.
 - Completed: maintainer-supplied concordance response inspected; synthetic response parser tests preserve effective CQL, raw references and IIIF links.
-- Remaining: verify cookie-free replay, status/content type, count semantics, full bibliographic metadata, errors and frequency response semantics. Record redacted evidence without redistributing corpus text.
+- Completed: isolated one-shot cookie-free basic replay succeeded, including success-status and JSON media-type checks.
+- Remaining: CQL, pagination, zero-result behavior, full bibliographic metadata, errors and frequency response semantics. Record redacted evidence without redistributing corpus text.
 - Review provider terms and seek clarification/permission for automated access and larger benchmarking if needed. Public searchability does not imply redistribution rights.
 - Record evidence in an issue before enabling live tools. Offline implementation and tests may proceed.
 
@@ -18,6 +19,6 @@ No corpus dump, real textual fixtures or caching by default. Keep synthetic fixt
 
 No live traffic from ordinary CI.
 
-The transport draft uses reqwest with no cookies, proxies, redirects or retries; one shared client per MCP process, a non-queuing request gate, a two-second start-to-start interval and a hard stop on 401/403/429. Retry-After is reported, not automatically acted on. Default tests use synthetic responses on loopback only; no provider requests. JSON content type is provisional pending live replay. Search handlers are wired but disabled by default; only the local operator can opt in after policy/replay review via both documented environment variables. No network request is performed by startup. The opt-in is an acknowledgment, not provider authorization.
+The transport draft uses reqwest with no cookies, proxies, redirects or retries; one shared client per MCP process, a non-queuing request gate, a two-second start-to-start interval and a hard stop on 401/403/429. Retry-After is reported, not automatically acted on. Default tests use synthetic responses on loopback only; no provider requests. One live basic response passed the JSON media-type check; other response modes are unverified. Search handlers are wired but disabled by default; only the local operator can opt in after policy/replay review via both documented environment variables. No network request is performed by startup. The opt-in is an acknowledgment, not provider authorization.
 
-Public-source review (2026-12-02): https://simtho.bethmardutho.org/ lists all versions as free corpora. The project lead discusses future interoperability and copyright restrictions in https://digitalorientalist.com/2021/04/13/ongoing-projects-in-beth-mardutho-the-syriac-digital-humanities-an-interview-with-george-a-kiraz-part-5/ . No specific automated-access terms were located; do not infer blanket permission or prohibition from these sources. No live request sent during development.
+Public-source review (2026-12-02): https://simtho.bethmardutho.org/ lists all versions as free corpora. The project lead discusses future interoperability and copyright restrictions in https://digitalorientalist.com/2021/04/13/ongoing-projects-in-beth-mardutho-the-syriac-digital-humanities-an-interview-with-george-a-kiraz-part-5/ . No specific automated-access terms were located; do not infer blanket permission or prohibition from these sources. One limited live basic-search diagnostic completed successfully. Broader automation terms remain unresolved.
