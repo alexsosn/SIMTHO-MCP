@@ -88,7 +88,7 @@ def main():
             profile = json.loads(profile["content"][0]["text"])
             assert profile["corpus"] == "simthoV4"
             assert profile["profile_is_static"] is True
-            assert profile["verified_modes"] == ["basic"]
+            assert profile["verified_modes"] == ["basic", "document_restricted_cql"]
             invalid_page = request(9, "tools/call", {
                 "name": "simtho_search",
                 "arguments": {"text": "ܡܠܟܐ", "page_size": 1000},

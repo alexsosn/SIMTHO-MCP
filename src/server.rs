@@ -1,5 +1,6 @@
 //! MCP tool layer. Live requests are opt-in at process startup.
 use crate::bonito::{DecodeError, REPORTED_CORPUS};
+use crate::provenance::{SourceLocator, source_locators};
 use crate::query::{QueryInput, QueryKind, preview};
 use crate::simtho_request::BasicRequest;
 use crate::simtho_response::{PossibleDuplicate, ResultCoverage, SimthoConcordance};
@@ -56,6 +57,7 @@ struct SearchOutput {
     returned_hits: usize,
     result_coverage: ResultCoverage,
     possible_duplicates: Vec<PossibleDuplicate>,
+    source_locators: Vec<SourceLocator>,
     concordance: SimthoConcordance,
 }
 
@@ -79,6 +81,7 @@ impl Simtho {
                     returned_hits: concordance.hits.len(),
                     result_coverage: concordance.result_coverage(),
                     possible_duplicates: concordance.possible_duplicates(),
+                    source_locators: source_locators(&concordance.hits),
                     concordance,
                 };
                 match serde_json::to_string(&output) {
@@ -99,7 +102,7 @@ impl Simtho {
     #[tool(description = "Report SIMTHO corpus and whether live access is configured.")]
     fn simtho_status(&self) -> String {
         let mode = if self.client.is_some() {
-            "Live access configured; basic search previously verified, current availability not checked."
+            "Live access configured; basic and document-restricted CQL previously verified, current availability not checked."
         } else {
             "No live retrieval; offline mode."
         };
@@ -121,12 +124,13 @@ impl Simtho {
             "published_positional_attributes": ["word", "lc", "lemma"],
             "documented_structural_attributes": ["doc.id", "doc.Author", "doc.Period", "doc.Translation"],
             "observed_structures": ["doc", "chapter", "para", "title", "section", "verse", "note", "book", "psalm", "subsection", "letter", "page", "line", "lemma", "sublemma", "folio", "column", "volume", "margin", "heading", "footnotes", "s", "stanza", "question", "red", "arabic"],
-            "verified_modes": ["basic"],
+            "verified_modes": ["basic", "document_restricted_cql"],
             "validation_date": "2026-12-03",
             "validation_run": "https://github.com/alexsosn/SIMTHO-MCP/actions/runs/46981178083",
+            "cql_validation_run": "https://github.com/alexsosn/SIMTHO-MCP/actions/runs/46987510252",
             "observed_api_version": "open-5.63.9",
             "observed_manatee_version": "2.36.7-open-2.223.6",
-            "limitations": "Static evidence, not a live schema refresh; CQL and other modes still require independent validation. Corpus matches are not unique literary attestations. No full bibliographic schema verified."
+            "limitations": "Static evidence, not a live schema refresh; Only basic and one document-restricted CQL query have been independently replayed. Corpus matches are not unique literary attestations. No full bibliographic schema verified."
         }).to_string()
     }
 
@@ -264,6 +268,9 @@ mod tests {
             body["possible_duplicates"][0]["token_positions"],
             serde_json::json!([42, 84])
         );
+        assert_eq!(body["source_locators"][0]["document_id"], "SYNTHETIC");
+        assert_eq!(body["source_locators"][0]["token_position"], 42);
+        assert!(body["source_locators"][0]["printed_page"].is_null());
         assert_eq!(body["reported_zero"], false);
         server.join().unwrap();
     }

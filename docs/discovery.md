@@ -31,4 +31,4 @@ Sources:
 
 ## Remaining unknowns
 
-The browser capture establishes the current request route, corpus identifier and basic and CQL query envelopes plus the freqml route. The concordance response shape is captured, including request echo, effective CQL and IIIF crop links. Cookie-free basic replay succeeded. Exact HTTP status/media type were not logged; the transport checks passed. CQL, pagination, access conditions for broader automation, frequency response and full bibliographic metadata remain unverified. No speculative route probing or live search from ordinary CI.
+The browser capture establishes the current request route, corpus identifier and basic and CQL query envelopes plus the freqml route. The concordance response shape is captured, including request echo, effective CQL and IIIF crop links. Cookie-free basic and document-restricted CQL replay succeeded. Exact HTTP status/media type were not logged; the transport checks passed. Other CQL modes, pagination, access conditions for broader automation, frequency response and full bibliographic metadata remain unverified. No speculative route probing or live search from ordinary CI.
