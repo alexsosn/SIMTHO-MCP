@@ -22,7 +22,8 @@ pub struct QueryInput {
 }
 
 fn literal(word: &str) -> bool {
-    let is_letter = |c: char| matches!(c, '\u{0710}' | '\u{0712}'..='\u{072f}' | '\u{074d}'..='\u{074f}');
+    let is_letter =
+        |c: char| matches!(c, '\u{0710}' | '\u{0712}'..='\u{072f}' | '\u{074d}'..='\u{074f}');
     !word.is_empty()
         && word.chars().any(is_letter)
         && word

@@ -17,7 +17,9 @@ impl Simtho {
         "Offline bootstrap. Provider: https://simtho.bethmardutho.org/. No live retrieval, verified corpus ID or schema.".into()
     }
 
-    #[tool(description = "Preview candidate CQL only. Does not execute a corpus query or verify a hit.")]
+    #[tool(
+        description = "Preview candidate CQL only. Does not execute a corpus query or verify a hit."
+    )]
     fn simtho_preview_query(&self, Parameters(input): Parameters<QueryInput>) -> CallToolResult {
         match preview(&input) {
             Ok(cql) => CallToolResult::success(vec![ContentBlock::text(format!(
