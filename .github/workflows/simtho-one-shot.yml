@@ -1,0 +1,31 @@
+name: One-shot SIMTHO diagnostic (2026-12-03)
+on:
+  push:
+    branches: [probe/simtho-one-hit-20261203]
+    paths: [.github/workflows/simtho-one-shot.yml]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: simtho-one-shot-20261203
+  cancel-in-progress: false
+
+jobs:
+  probe:
+    if: github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Build exact locked MCP binary
+        run: cargo build --locked
+      - name: Verify offline behavior
+        run: python3 scripts/smoke.py target/debug/simtho-mcp
+      - name: Single bounded public concordance query (no text logging)
+        env:
+          SIMTHO_ENABLE_LIVE: '1'
+          SIMTHO_ACCESS_POLICY_REVIEWED: '1'
+        run: python3 scripts/live_probe.py target/debug/simtho-mcp --confirm-reviewed-access --query 'ܕܪܕ'
