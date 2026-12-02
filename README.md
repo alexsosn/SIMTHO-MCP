@@ -2,7 +2,7 @@
 
 A Rust MCP adapter for [SIMTHO: The Syriac Thesaurus](https://simtho.bethmardutho.org/), operated by Beth Mardutho. Independent project, not affiliated with the corpus provider.
 
-**Status: bootstrap / offline only.** No live API has been verified; the server currently offers query previews, not attestations. No corpus content is included or redistributed.
+**Status: experimental, offline by default.** Browser request/response captures establish the SIMTHO protocol. Independent live replay and provider access-policy review remain outstanding. No corpus content is included or redistributed.
 
 ## Development
 
@@ -22,10 +22,25 @@ The local server uses stdio; never print logs to stdout.
 {"mcpServers":{"simtho":{"command":"/absolute/path/to/target/debug/simtho-mcp"}}}
 ```
 
-### Implemented tools (offline)
+### MCP tools
 
-- `simtho_status`: reports live access is unavailable and identifies the provider.
+- `simtho_status`: reports whether live access is configured and identifies the provider.
 - `simtho_preview_query`: creates candidate CQL using exact surface forms (`word`), reduced surface forms (`lc`), lemmas (`lemma`), adjacent phrases or raw CQL. It does not execute searches. Reduced input must be unmarked; the adapter never silently strips marks. These attributes are reported in published research but not independently live-verified.
+
+- `simtho_search`: basic search or explicit `kind` = word, reduced_word, lemma, phrase, reduced_phrase. Required text, optional page (default 1), page_size (default 5, max 20).
+- `simtho_search_cql`: selective expert CQL, same page bounds. Required cql.
+
+Search tools return structured JSON as MCP text content with reported counts, effective queries, unmodified segments, references and IIIF URLs. Possible duplicate groups are hints; all corpus occurrences are retained. Offline calls return an explicit tool error.
+
+### Experimental operator-controlled access
+
+Only after reviewing the provider's terms/obtaining clarification as needed and verifying permitted bounded cookie-free replay, configure both environment variables in the local MCP client:
+
+```json
+{"mcpServers":{"simtho":{"command":"/absolute/path/to/target/debug/simtho-mcp","env":{"SIMTHO_ENABLE_LIVE":"1","SIMTHO_ACCESS_POLICY_REVIEWED":"1"}}}}
+```
+
+These settings are an operator acknowledgment, not proof of provider authorization. Do not enable in unattended deployments or benchmarks until conditions are established. No automatic live calls at startup, no retries or background harvesting. Default CI strips both variables. Raw CQL can be expensive even with small output; use selective queries only.
 
 See [upstream evidence](docs/discovery.md), [architecture](docs/architecture.md), [upstream policy](docs/upstream.md), and [agent workflow](AGENTS.md). Follow GitHub issues for active work.
 

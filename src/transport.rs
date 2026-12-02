@@ -1,4 +1,4 @@
-//! Bounded HTTPS adapter. Not wired to the MCP server until upstream review.
+//! Bounded HTTPS adapter. The MCP entrypoint defaults to offline.
 use crate::bonito::{DecodeError, MAX_RESPONSE_BYTES};
 use crate::simtho_request::{BasicRequest, CONCORDANCE_URL};
 use crate::simtho_response::{SimthoConcordance, decode_concordance};
@@ -152,7 +152,7 @@ fn request_error(error: reqwest::Error) -> TransportError {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use std::io::{BufRead, BufReader, Read, Write};
     use std::net::TcpListener;
@@ -210,7 +210,7 @@ mod tests {
         (client, handle)
     }
 
-    fn fixed(
+    pub(crate) fn fixed(
         status: &str,
         body: Vec<u8>,
         extra: &str,

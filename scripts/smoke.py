@@ -1,5 +1,6 @@
 """Offline MCP stdio smoke test; no third-party Python dependencies."""
 import json
+import os
 import queue
 import subprocess
 import sys
@@ -7,9 +8,12 @@ import threading
 
 
 def main():
+    env = dict(os.environ)
+    env.pop("SIMTHO_ENABLE_LIVE", None)
+    env.pop("SIMTHO_ACCESS_POLICY_REVIEWED", None)
     with subprocess.Popen(
         [sys.argv[1]], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-        text=True, encoding="utf-8", bufsize=1,
+        text=True, encoding="utf-8", bufsize=1, env=env,
     ) as proc:
         lines = queue.Queue()
 
@@ -44,7 +48,8 @@ def main():
             send({"method": "notifications/initialized"})
             tools = request(2, "tools/list", {})
             names = {tool["name"] for tool in tools["tools"]}
-            assert names == {"simtho_status", "simtho_preview_query"}, names
+            assert names == {"simtho_status", "simtho_preview_query",
+                             "simtho_search", "simtho_search_cql"}, names
             result = request(3, "tools/call", {
                 "name": "simtho_preview_query",
                 "arguments": {"kind": "word", "text": "ܐܣܛܠܐ"},
@@ -68,6 +73,21 @@ def main():
             })
             assert "simthoV4" in status["content"][0]["text"], status
             assert "No live retrieval" in status["content"][0]["text"], status
+            for index, name, args in [
+                (7, "simtho_search", {"text": "ܡܠܟܐ"}),
+                (8, "simtho_search_cql", {"cql": '[lemma="ܡܠܟܐ"]'}),
+            ]:
+                disabled = request(index, "tools/call", {
+                    "name": name, "arguments": args,
+                })
+                assert disabled.get("isError"), disabled
+                assert json.loads(disabled["content"][0]["text"])["error"] == "live_disabled"
+            invalid_page = request(9, "tools/call", {
+                "name": "simtho_search",
+                "arguments": {"text": "ܡܠܟܐ", "page_size": 1000},
+            })
+            assert invalid_page.get("isError"), invalid_page
+            assert json.loads(invalid_page["content"][0]["text"])["error"] == "invalid_query"
         finally:
             proc.terminate()
             try:

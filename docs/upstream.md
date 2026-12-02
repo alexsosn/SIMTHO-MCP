@@ -10,7 +10,7 @@ See [discovery evidence](discovery.md) for documented candidate corpus IDs, endp
 - Completed: maintainer-supplied concordance response inspected; synthetic response parser tests preserve effective CQL, raw references and IIIF links.
 - Remaining: verify cookie-free replay, status/content type, count semantics, full bibliographic metadata, errors and frequency response semantics. Record redacted evidence without redistributing corpus text.
 - Review provider terms and seek clarification/permission for automated access and larger benchmarking if needed. Public searchability does not imply redistribution rights.
-- Record evidence in an issue before implementing or enabling live tools.
+- Record evidence in an issue before enabling live tools. Offline implementation and tests may proceed.
 
 Proposed conservative defaults pending review: one in-flight request, at least two seconds between upstream requests, at most 20 hits per call, no automatic pagination, no automatic retry, stop on 429/403, bounded time and response size. Do not work around access controls.
 
@@ -18,4 +18,6 @@ No corpus dump, real textual fixtures or caching by default. Keep synthetic fixt
 
 No live traffic from ordinary CI.
 
-The transport draft uses reqwest with no cookies, proxies, redirects or retries; one shared client per MCP process, a non-queuing request gate, a two-second start-to-start interval and a hard stop on 401/403/429. Retry-After is reported, not automatically acted on. Default tests use synthetic responses on loopback only; no provider requests. JSON content type is provisional pending live replay. The code must not be connected to the public MCP tools until policy/replay review.
+The transport draft uses reqwest with no cookies, proxies, redirects or retries; one shared client per MCP process, a non-queuing request gate, a two-second start-to-start interval and a hard stop on 401/403/429. Retry-After is reported, not automatically acted on. Default tests use synthetic responses on loopback only; no provider requests. JSON content type is provisional pending live replay. Search handlers are wired but disabled by default; only the local operator can opt in after policy/replay review via both documented environment variables. No network request is performed by startup. The opt-in is an acknowledgment, not provider authorization.
+
+Public-source review (2026-12-02): https://simtho.bethmardutho.org/ lists all versions as free corpora. The project lead discusses future interoperability and copyright restrictions in https://digitalorientalist.com/2021/04/13/ongoing-projects-in-beth-mardutho-the-syriac-digital-humanities-an-interview-with-george-a-kiraz-part-5/ . No specific automated-access terms were located; do not infer blanket permission or prohibition from these sources. No live request sent during development.
