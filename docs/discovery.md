@@ -1,0 +1,34 @@
+# SIMTHO discovery evidence — 2026-12-02
+
+Status: public documentation only. No programmatic concordance has been sent.
+
+| Item | Reported value | Evidence / confidence |
+|---|---|---|
+| v1.0 (Feb 2025) | 25,150,584 words | public corpus selector |
+| v1.0 technical identifier | simthoV4 | published citation in Häberl et al., Modern Western Aramaic Versions of the Life of Thecla (accessed Aug 5, 2025); not independently verified |
+| v0.3b technical identifier | simthoV3b | published concordance URL in Barbara Üzel dissertation; not independently verified |
+| Historical Bonito path | /bonito/run.cgi/first_form | Decharneux, Creation and Contemplation (2023), historical reference only |
+| Positional attributes | word, lc, lemma | Benabdellah's 2026 manual experiments |
+| Structural attributes | doc.Author, doc.Period, doc.id | same |
+
+Sources:
+- https://simtho.bethmardutho.org/#open
+- https://simtho.bethmardutho.org/#dashboard?corpname=simthoV4
+- https://www.academia.edu/170297421/MODERN_WESTERN_ARAMAIC_VERSIONS_OF_THE_LIFE_OF_THECLA
+- https://refubium.fu-berlin.de/handle/fub188/47949
+- https://api.pageplace.de/preview/DT0400.9783110794083_A47187691/preview-9783110794083_A47187691.pdf
+- https://etcbc.nl/bible/finding-attestations-in-syriac-literature-online-an-assessment-as-of-october-2026/
+- https://studiasyriaca.org/2024/10/22/simtho-quick-start-guide/
+- https://www.sketchengine.eu/apidoc/
+
+## Consequences for tool design
+
+- Exact printed words, reduced forms, and lemma queries are different operations. The reduced attribute removes some marks; do not promise that it ignores every mark. Require explicit unmarked input until normalization is characterized.
+- Lemma annotations miss inflected and cliticized tokens. Do not equate lemma concordance with exhaustive lexical recall.
+- Punctuation may occupy a token position; adjacent queries can miss passages across punctuation.
+- Corpus hits may duplicate the same passage in different editions. Report occurrence counts, not counts of unique literary attestations.
+- Preserve edition/page/line locators if returned and label text as OCR-derived where appropriate. Researchers should verify the printed edition before citation.
+
+## Remaining unknowns
+
+The modern dashboard URL opened as a JavaScript shell in the retrieval environment; the historical first_form route could not be opened there. That does not prove a service failure. API base path, actual request/response format, access conditions, supported reference attributes and current corpus schema remain unverified. Next: capture one manual browser search and inspect its redacted network request; consult provider about bounded automated use. No speculative route probing or live search from CI.
