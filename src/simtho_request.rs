@@ -1,14 +1,23 @@
 //! Request construction from the user-supplied SIMTHO browser network capture.
 //! No networking. Response compatibility and cookie-free replay remain unverified.
 use crate::bonito::{MAX_PAGE, MAX_PAGE_SIZE, REPORTED_CORPUS};
-use serde_json::json;
+use crate::query::{QueryInput, preview};
+use serde_json::{Value, json};
 use std::fmt::Write;
 
-pub const CONCORDANCE_URL: &str =
-    "https://simtho.bethmardutho.org/bonito-free/run.cgi/concordance";
+pub const CONCORDANCE_URL: &str = "https://simtho.bethmardutho.org/bonito-free/run.cgi/concordance";
+pub const FREQUENCY_URL: &str = "https://simtho.bethmardutho.org/bonito-free/run.cgi/freqml";
+pub const MAX_FREQUENCY_ITEMS: u32 = 50;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum SearchKind {
+    Basic,
+    Cql,
+}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BasicRequest {
+    kind: SearchKind,
     query: String,
     page: u32,
     page_size: u32,
@@ -27,20 +36,39 @@ impl BasicRequest {
             return Err("Page or page size outside offline contract bounds.");
         }
         Ok(Self {
+            kind: SearchKind::Basic,
             query,
             page,
             page_size,
         })
     }
 
-    /// Pass these to an HTTP client's query serializer exactly once.
-    pub fn query_parameters(&self) -> Vec<(&'static str, String)> {
-        let query = json!({
-            "concordance_query": [{
+    /// Build a CQL request using the observed advanced-search envelope.
+    /// This does not parse or estimate query cost.
+    pub fn cql(input: &QueryInput, page: u32, page_size: u32) -> Result<Self, &'static str> {
+        let cql = preview(input)?;
+        let mut request = Self::new(cql, page, page_size)?;
+        request.kind = SearchKind::Cql;
+        Ok(request)
+    }
+
+    fn query_row(&self) -> Value {
+        match self.kind {
+            SearchKind::Basic => json!({
                 "queryselector": "iqueryrow",
                 "iquery": self.query
-            }]
-        });
+            }),
+            SearchKind::Cql => json!({
+                "queryselector": "cqlrow",
+                "cql": self.query,
+                "default_attr": ""
+            }),
+        }
+    }
+
+    /// Pass these to an HTTP client's query serializer exactly once.
+    pub fn query_parameters(&self) -> Vec<(&'static str, String)> {
+        let query = json!({"concordance_query": [self.query_row()]});
         vec![
             ("corpname", REPORTED_CORPUS.into()),
             ("attrs", "word".into()),
@@ -62,6 +90,13 @@ impl BasicRequest {
     /// The original browser URL had a stale keyword; construct a coherent URL
     /// from this request instead of copying unrelated browser state.
     pub fn form_parameters(&self) -> Vec<(&'static str, String)> {
+        if self.kind == SearchKind::Cql {
+            let url = format!(
+                "https://simtho.bethmardutho.org/#concordance?corpname={REPORTED_CORPUS}&tab=basic&queryselector=cql&cql={}&showresults=1",
+                encode_component(&self.query)
+            );
+            return vec![("results_url", url)];
+        }
         let operations = json!([{
             "name": "iquery",
             "arg": self.query,
@@ -75,6 +110,106 @@ impl BasicRequest {
             encode_component(&operations.to_string())
         );
         vec![("results_url", results_url)]
+    }
+}
+
+/// A bounded candidate request for a multi-level frequency table.
+/// Attribute selection is restricted to the captured and documented fields.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FrequencyAttribute {
+    Word,
+    Lemma,
+    ReducedWord,
+    DocumentId,
+    Author,
+    Period,
+    Translation,
+}
+
+impl FrequencyAttribute {
+    fn name(self) -> &'static str {
+        match self {
+            Self::Word => "word",
+            Self::Lemma => "lemma",
+            Self::ReducedWord => "lc",
+            Self::DocumentId => "doc.id",
+            Self::Author => "doc.Author",
+            Self::Period => "doc.Period",
+            Self::Translation => "doc.Translation",
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct FrequencyRequest {
+    search: BasicRequest,
+    attributes: Vec<FrequencyAttribute>,
+    page: u32,
+    limit: u32,
+}
+
+impl FrequencyRequest {
+    pub fn new(
+        input: &QueryInput,
+        attributes: Vec<FrequencyAttribute>,
+        page: u32,
+        limit: u32,
+    ) -> Result<Self, &'static str> {
+        if attributes.is_empty() || attributes.len() > 2 {
+            return Err("Expected one or two frequency attributes.");
+        }
+        if !(1..=MAX_PAGE).contains(&page) || !(1..=MAX_FREQUENCY_ITEMS).contains(&limit) {
+            return Err("Frequency page or limit outside offline contract bounds.");
+        }
+        if attributes.len() == 2 && attributes[0] == attributes[1] {
+            return Err("Frequency attributes must be distinct.");
+        }
+        Ok(Self {
+            search: BasicRequest::cql(input, 1, 1)?,
+            attributes,
+            page,
+            limit,
+        })
+    }
+
+    pub fn query_parameters(&self) -> Vec<(String, String)> {
+        let mut params = vec![
+            ("corpname".into(), REPORTED_CORPUS.into()),
+            ("format".into(), "json".into()),
+            ("fmaxitems".into(), self.limit.to_string()),
+            ("fpage".into(), self.page.to_string()),
+            ("freq_sort".into(), "freq".into()),
+            ("group".into(), "0".into()),
+            ("showpoc".into(), "1".into()),
+            ("showreltt".into(), "1".into()),
+            ("showrel".into(), "1".into()),
+            ("freqlevel".into(), self.attributes.len().to_string()),
+        ];
+        for (index, attr) in self.attributes.iter().enumerate() {
+            params.push((format!("ml{}attr", index + 1), attr.name().into()));
+            // The UI capture uses this opaque value; semantics unverified.
+            params.push((format!("ml{}ctx", index + 1), "NaN0".into()));
+        }
+        params.push((
+            "json".into(),
+            json!({"concordance_query": [self.search.query_row()]}).to_string(),
+        ));
+        params
+    }
+
+    /// Candidate nested UI state, derived from the supplied capture.
+    pub fn form_parameters(&self) -> Vec<(&'static str, String)> {
+        let levels: Vec<_> = self
+            .attributes
+            .iter()
+            .map(|attr| json!({"attr": attr.name(), "context": "0", "base": "kwic"}))
+            .collect();
+        let url = format!(
+            "https://simtho.bethmardutho.org/#concordance?corpname={REPORTED_CORPUS}&tab=basic&queryselector=cql&cql={}&showresults=1&f_freqml={}&f_tab=advanced",
+            encode_component(&self.search.query),
+            encode_component(&json!(levels).to_string())
+        );
+        vec![("results_url", url)]
     }
 }
 
@@ -96,6 +231,7 @@ fn encode_component(value: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::query::QueryKind;
     use serde_json::Value;
     use std::collections::BTreeMap;
 
@@ -152,4 +288,77 @@ mod tests {
         let query: Value = serde_json::from_str(&params["json"]).unwrap();
         assert_eq!(query["concordance_query"][0]["iquery"], "ܐ\"\\ܒ");
     }
+
+    #[test]
+    fn captured_cql_envelope() {
+        let request = BasicRequest::cql(
+            &QueryInput {
+                kind: QueryKind::Cql,
+                text: "<doc>".into(),
+            },
+            1,
+            20,
+        )
+        .unwrap();
+        let params: BTreeMap<_, _> = request.query_parameters().into_iter().collect();
+        let query: Value = serde_json::from_str(&params["json"]).unwrap();
+        assert_eq!(
+            query,
+            json!({"concordance_query":[{"queryselector":"cqlrow","cql":"<doc>","default_attr":""}]})
+        );
+        assert!(request.form_parameters()[0].1.contains("cql=%3Cdoc%3E"));
+        assert!(!params.contains_key("q"));
+    }
+
+    #[test]
+    fn lemma_builder_uses_cql_envelope() {
+        let request = BasicRequest::cql(
+            &QueryInput {
+                kind: QueryKind::Lemma,
+                text: "ܐܣܛܠܐ".into(),
+            },
+            1,
+            5,
+        )
+        .unwrap();
+        assert_eq!(request.query_row()["cql"], r#"[lemma="ܐܣܛܠܐ"]"#);
+    }
+
+    #[test]
+    fn captured_multilevel_frequency_shape_is_bounded() {
+        let input = QueryInput {
+            kind: QueryKind::Cql,
+            text: "<doc>".into(),
+        };
+        let request = FrequencyRequest::new(
+            &input,
+            vec![FrequencyAttribute::Translation, FrequencyAttribute::Word],
+            1,
+            50,
+        )
+        .unwrap();
+        let params: BTreeMap<_, _> = request.query_parameters().into_iter().collect();
+        assert_eq!(params["freqlevel"], "2");
+        assert_eq!(params["ml1attr"], "doc.Translation");
+        assert_eq!(params["ml2attr"], "word");
+        assert_eq!(params["ml1ctx"], "NaN0");
+        assert_eq!(params["ml2ctx"], "NaN0");
+        assert_eq!(params["fmaxitems"], "50");
+        assert_eq!(params["format"], "json");
+        let body: Value = serde_json::from_str(&params["json"]).unwrap();
+        assert_eq!(body["concordance_query"][0]["cql"], "<doc>");
+        assert!(request.form_parameters()[0].1.contains("f_freqml=%5B"));
+        assert!(FrequencyRequest::new(&input, vec![], 1, 1).is_err());
+        assert!(
+            FrequencyRequest::new(
+                &input,
+                vec![FrequencyAttribute::Word, FrequencyAttribute::Word],
+                1,
+                1,
+            )
+            .is_err()
+        );
+        assert!(FrequencyRequest::new(&input, vec![FrequencyAttribute::Word], 1, 5000).is_err());
+    }
+
 }

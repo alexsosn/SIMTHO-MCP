@@ -6,8 +6,8 @@ See [discovery evidence](discovery.md) for documented candidate corpus IDs, endp
 
 ## Gate before live access
 
-- Completed: maintainer-supplied browser requests establish the current basic concordance route and request envelope. See [browser request contract](simtho-browser-api.md). No cookies or tokens are retained.
-- Remaining: verify cookie-free replay, status/content type, response schema, count semantics, bibliographic metadata, errors and advanced CQL envelope. Record redacted evidence without redistributing corpus text.
+- Completed: maintainer-supplied browser requests establish the current basic and advanced CQL concordance routes/envelopes and freqml route. See [browser request contract](simtho-browser-api.md). No cookies or tokens are retained.
+- Remaining: verify cookie-free replay, status/content type, response schema, count semantics, bibliographic metadata, errors and frequency response semantics. Record redacted evidence without redistributing corpus text.
 - Review provider terms and seek clarification/permission for automated access and larger benchmarking if needed. Public searchability does not imply redistribution rights.
 - Record evidence in an issue before implementing or enabling live tools.
 

@@ -9,7 +9,7 @@ Status: public documentation plus maintainer-supplied browser request capture (2
 | v0.3b technical identifier | simthoV3b | published concordance URL in Barbara Üzel dissertation; not independently verified |
 | Historical Bonito path | /bonito/run.cgi/first_form | Decharneux, Creation and Contemplation (2023), historical reference only |
 | Positional attributes | word, lc, lemma | Benabdellah's 2026 manual experiments |
-| Structural attributes | doc.Author, doc.Period, doc.id | same |
+| Structural attributes | doc.Author, doc.Period, doc.id, doc.Translation | first three: Benabdellah; Translation: second browser capture |
 
 Sources:
 - https://simtho.bethmardutho.org/#open
@@ -31,4 +31,4 @@ Sources:
 
 ## Remaining unknowns
 
-The browser capture establishes the current request route, corpus identifier and basic query envelope. The response schema, HTTP status, cookie-free replay, access conditions, advanced CQL query envelope and reference metadata remain unverified. Next: inspect a small response and a manual advanced CQL request; consult the provider about bounded automated use. No speculative route probing or live search from CI.
+The browser capture establishes the current request route, corpus identifier and basic and CQL query envelopes plus the freqml route. The response schema, HTTP status, cookie-free replay, access conditions and reference metadata remain unverified. Next: inspect a small response; consult the provider about bounded automated use. No speculative route probing or live search from CI.
