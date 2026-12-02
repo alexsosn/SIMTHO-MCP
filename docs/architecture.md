@@ -2,7 +2,7 @@
 
 Decision: use official Rust MCP SDK (rmcp 3.x), Tokio, typed Serde/Schemars contracts, local stdio first. No remote service or auth until the upstream adapter is proven. Avoid premature multi-crate abstractions.
 
-Current boundary: query construction is pure; MCP tool handlers expose offline previews. No HTTP dependency yet. Candidate CQL is not proof of deployed syntax.
+Current boundary: query construction is pure; MCP tool handlers expose offline previews. The [offline Bonito contract](bonito-contract.md) adds a bounded request and synthetic-fixture response parser. No HTTP dependency or corpus traffic yet. Candidate CQL and generic wire format are not proof of deployed compatibility.
 
 Planned layers:
 
