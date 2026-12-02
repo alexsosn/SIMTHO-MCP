@@ -163,12 +163,14 @@ pub fn decode_view(request: &ViewRequest, bytes: &[u8]) -> Result<Concordance, D
         None => Completion::Unknown,
     };
     if wire.fromp.is_some_and(|p| p != request.page)
-        || wire
-            .concsize
-            .is_some_and(|n| n < wire.lines.len() as u64)
+        || wire.concsize.is_some_and(|n| n < wire.lines.len() as u64)
         || wire.numofpages == Some(0) && !wire.lines.is_empty()
         || wire.lines.iter().any(|hit| {
-            hit.kwic.is_empty() || hit.kwic.iter().all(|segment| segment.text.trim().is_empty())
+            hit.kwic.is_empty()
+                || hit
+                    .kwic
+                    .iter()
+                    .all(|segment| segment.text.trim().is_empty())
         })
     {
         return Err(DecodeError::Contradictory);
@@ -265,10 +267,7 @@ mod tests {
                 r#"{"Lines":[],"error":"denied"}"#,
                 DecodeError::UpstreamError,
             ),
-            (
-                r#"{"Lines":[],"fromp":2}"#,
-                DecodeError::Contradictory,
-            ),
+            (r#"{"Lines":[],"fromp":2}"#, DecodeError::Contradictory),
             (
                 r#"{"Lines":[],"finished":2}"#,
                 DecodeError::InvalidJsonOrShape,
@@ -278,7 +277,10 @@ mod tests {
                 DecodeError::Contradictory,
             ),
         ] {
-            assert_eq!(decode_view(&request(), body.as_bytes()).unwrap_err(), expected);
+            assert_eq!(
+                decode_view(&request(), body.as_bytes()).unwrap_err(),
+                expected
+            );
         }
         let oversized = vec![b' '; MAX_RESPONSE_BYTES + 1];
         assert_eq!(
