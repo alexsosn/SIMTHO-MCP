@@ -1,6 +1,6 @@
 # SIMTHO discovery evidence — 2026-12-02
 
-Status: public documentation plus maintainer-supplied browser request capture (2026-12-02). No independent replay or response body has been observed. See [browser request contract](simtho-browser-api.md).
+Status: public documentation plus maintainer-supplied browser request capture (2026-12-02). A maintainer-supplied concordance response has been inspected; no independent replay. See [browser request contract](simtho-browser-api.md).
 
 | Item | Reported value | Evidence / confidence |
 |---|---|---|
@@ -31,4 +31,4 @@ Sources:
 
 ## Remaining unknowns
 
-The browser capture establishes the current request route, corpus identifier and basic and CQL query envelopes plus the freqml route. The response schema, HTTP status, cookie-free replay, access conditions and reference metadata remain unverified. Next: inspect a small response; consult the provider about bounded automated use. No speculative route probing or live search from CI.
+The browser capture establishes the current request route, corpus identifier and basic and CQL query envelopes plus the freqml route. The concordance response shape is captured, including request echo, effective CQL and IIIF crop links. HTTP status, cookie-free replay, access conditions, frequency response and full bibliographic metadata remain unverified. Next: verify bounded replay; consult the provider about bounded automated use. No speculative route probing or live search from CI.

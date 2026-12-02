@@ -57,7 +57,8 @@ impl ViewRequest {
 pub struct Segment {
     #[serde(rename = "str")]
     pub text: String,
-    pub class: String,
+    pub class: Option<String>,
+    pub coll: Option<u64>,
 }
 
 #[derive(Debug, Deserialize, Serialize, PartialEq)]
@@ -73,11 +74,24 @@ pub struct Hit {
     #[serde(rename = "Refs")]
     pub references: Option<Value>,
     pub toknum: Option<u64>,
+    pub hitlen: Option<u64>,
+    #[serde(rename = "Tbl_refs")]
+    pub table_references: Option<Value>,
+    #[serde(rename = "Links")]
+    pub links: Option<Vec<MediaLink>>,
+    pub linegroup: Option<String>,
+    pub linegroup_id: Option<u64>,
+}
+
+#[derive(Debug, Deserialize, Serialize, PartialEq, Eq)]
+pub struct MediaLink {
+    pub url: String,
+    pub mediatype: String,
 }
 
 #[derive(Debug, Deserialize)]
 #[serde(untagged)]
-enum Finished {
+pub(crate) enum Finished {
     Bool(bool),
     Number(u8),
 }

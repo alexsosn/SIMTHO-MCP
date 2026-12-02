@@ -52,7 +52,7 @@ impl BasicRequest {
         Ok(request)
     }
 
-    fn query_row(&self) -> Value {
+    pub(crate) fn query_row(&self) -> Value {
         match self.kind {
             SearchKind::Basic => json!({
                 "queryselector": "iqueryrow",
@@ -64,6 +64,14 @@ impl BasicRequest {
                 "default_attr": ""
             }),
         }
+    }
+
+    pub fn page(&self) -> u32 {
+        self.page
+    }
+
+    pub fn page_size(&self) -> u32 {
+        self.page_size
     }
 
     /// Pass these to an HTTP client's query serializer exactly once.
@@ -232,7 +240,6 @@ fn encode_component(value: &str) -> String {
 mod tests {
     use super::*;
     use crate::query::QueryKind;
-    use serde_json::Value;
     use std::collections::BTreeMap;
 
     #[test]
@@ -360,5 +367,4 @@ mod tests {
         );
         assert!(FrequencyRequest::new(&input, vec![FrequencyAttribute::Word], 1, 5000).is_err());
     }
-
 }

@@ -1,6 +1,6 @@
 # Offline Bonito contract
 
-Historical candidate adapter against generic documentation. The actual SIMTHO browser request uses a different route and envelope; see [browser request contract](simtho-browser-api.md) and src/simtho_request.rs. The generic response parser remains a hypothesis until a real response shape is inspected. No networking is implemented or exposed by the MCP server.
+Historical candidate adapter against generic documentation. The actual SIMTHO browser request uses a different route and envelope; see [browser request contract](simtho-browser-api.md) and src/simtho_request.rs. The generic response parser is retained only for historical comparison. The actual captured concordance response uses the separate src/simtho_response.rs decoder; do not connect the generic decoder to the live endpoint. No networking is implemented or exposed by the MCP server.
 
 References:
 - https://www.sketchengine.eu/documentation/api-documentation/ (view response)

@@ -1,0 +1,296 @@
+//! Decode the observed SIMTHO concordance response, offline.
+//! A successful browser response is evidence of the schema, not a live replay.
+use crate::bonito::{
+    Completion, DecodeError, Finished, Hit, MAX_RESPONSE_BYTES, REPORTED_CORPUS, REPORTED_VERSION,
+};
+use crate::simtho_request::BasicRequest;
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+use std::collections::BTreeMap;
+
+#[derive(Debug, Deserialize)]
+#[serde(untagged)]
+enum NumberOrString {
+    Number(u32),
+    String(String),
+}
+
+impl NumberOrString {
+    fn number(&self) -> Result<u32, DecodeError> {
+        match self {
+            Self::Number(n) => Ok(*n),
+            Self::String(s) => s.parse().map_err(|_| DecodeError::InvalidJsonOrShape),
+        }
+    }
+}
+
+#[derive(Debug, Deserialize)]
+struct Echo {
+    corpname: String,
+    fromp: NumberOrString,
+    pagesize: NumberOrString,
+    concordance_query: Value,
+}
+
+#[derive(Debug, Deserialize)]
+struct Wire {
+    #[serde(rename = "Lines")]
+    lines: Vec<Hit>,
+    request: Echo,
+    concsize: Option<u64>,
+    fullsize: Option<u64>,
+    concordance_size_limit: Option<u64>,
+    relsize: Option<f64>,
+    finished: Option<Finished>,
+    righttoleft: Option<bool>,
+    q: Option<Vec<String>>,
+    api_version: Option<String>,
+    manatee_version: Option<String>,
+    sc_strcts: Option<Vec<[String; 2]>>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct SimthoConcordance {
+    pub corpus: &'static str,
+    pub reported_version: &'static str,
+    pub requested_query: Value,
+    pub effective_queries: Option<Vec<String>>,
+    pub page: u32,
+    pub page_size: u32,
+    pub reported_occurrences: Option<u64>,
+    pub reported_fullsize: Option<u64>,
+    pub reported_size_limit: Option<u64>,
+    pub reported_relative_size: Option<f64>,
+    pub completion: Completion,
+    pub right_to_left: Option<bool>,
+    pub api_version: Option<String>,
+    pub manatee_version: Option<String>,
+    pub structures: Option<Vec<[String; 2]>>,
+    pub hits: Vec<Hit>,
+}
+
+#[derive(Debug, Serialize, PartialEq, Eq)]
+pub struct PossibleDuplicate {
+    /// An exact image URL shared by multiple hits with matching KWIC/context.
+    /// This is a hint, not a bibliographic identity or a unique-hit count.
+    pub image_url: String,
+    pub token_positions: Vec<u64>,
+}
+
+impl SimthoConcordance {
+    pub fn reported_zero(&self) -> bool {
+        self.completion == Completion::ReportedFinished
+            && self.page == 1
+            && self.reported_occurrences == Some(0)
+            && self.reported_fullsize == Some(0)
+            && self.reported_size_limit == Some(0)
+            && self.hits.is_empty()
+    }
+
+    /// Never remove or collapse occurrences. Only flag same-image, same-context
+    /// hits with different corpus token positions on this returned page.
+    pub fn possible_duplicates(&self) -> Vec<PossibleDuplicate> {
+        type Key = (String, Vec<String>, Vec<String>, Vec<String>);
+        let mut groups: BTreeMap<Key, Vec<u64>> = BTreeMap::new();
+        for hit in &self.hits {
+            let (Some(position), Some(links)) = (hit.toknum, &hit.links) else {
+                continue;
+            };
+            for link in links.iter().filter(|link| link.mediatype == "image") {
+                let key = (
+                    link.url.clone(),
+                    hit.left.iter().map(|s| s.text.clone()).collect(),
+                    hit.kwic.iter().map(|s| s.text.clone()).collect(),
+                    hit.right.iter().map(|s| s.text.clone()).collect(),
+                );
+                groups.entry(key).or_default().push(position);
+            }
+        }
+        groups
+            .into_iter()
+            .filter_map(|((image_url, _, _, _), mut positions)| {
+                positions.sort_unstable();
+                positions.dedup();
+                (positions.len() > 1).then_some(PossibleDuplicate {
+                    image_url,
+                    token_positions: positions,
+                })
+            })
+            .collect()
+    }
+}
+
+pub fn decode_concordance(
+    request: &BasicRequest,
+    bytes: &[u8],
+) -> Result<SimthoConcordance, DecodeError> {
+    if bytes.len() > MAX_RESPONSE_BYTES {
+        return Err(DecodeError::Oversized);
+    }
+    let json: Value = serde_json::from_slice(bytes).map_err(|_| DecodeError::InvalidJsonOrShape)?;
+    if json.get("error").is_some_and(|v| !v.is_null()) {
+        return Err(DecodeError::UpstreamError);
+    }
+    let wire: Wire = serde_json::from_value(json).map_err(|_| DecodeError::InvalidJsonOrShape)?;
+    let requested_query = json!([request.query_row()]);
+    let page = wire.request.fromp.number()?;
+    let page_size = wire.request.pagesize.number()?;
+    if wire.request.corpname != REPORTED_CORPUS
+        || page != request.page()
+        || page_size != request.page_size()
+        || wire.request.concordance_query != requested_query
+    {
+        return Err(DecodeError::Contradictory);
+    }
+    if wire.lines.len() > page_size as usize {
+        return Err(DecodeError::TooManyHits);
+    }
+    let completion = match wire.finished {
+        Some(Finished::Bool(true) | Finished::Number(1)) => Completion::ReportedFinished,
+        Some(Finished::Bool(false) | Finished::Number(0)) => Completion::ReportedUnfinished,
+        Some(Finished::Number(_)) => return Err(DecodeError::InvalidJsonOrShape),
+        None => Completion::Unknown,
+    };
+    if wire.concsize.is_some_and(|n| n < wire.lines.len() as u64)
+        || wire.fullsize.is_some_and(|n| n < wire.lines.len() as u64)
+        || wire.lines.iter().any(|hit| {
+            hit.kwic.is_empty() || hit.kwic.iter().all(|s| s.text.trim().is_empty())
+        })
+    {
+        return Err(DecodeError::Contradictory);
+    }
+    Ok(SimthoConcordance {
+        corpus: REPORTED_CORPUS,
+        reported_version: REPORTED_VERSION,
+        requested_query,
+        effective_queries: wire.q,
+        page,
+        page_size,
+        reported_occurrences: wire.concsize,
+        reported_fullsize: wire.fullsize,
+        reported_size_limit: wire.concordance_size_limit,
+        reported_relative_size: wire.relsize,
+        completion,
+        right_to_left: wire.righttoleft,
+        api_version: wire.api_version,
+        manatee_version: wire.manatee_version,
+        structures: wire.sc_strcts,
+        hits: wire.lines,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn request() -> BasicRequest {
+        BasicRequest::new("ܡܠܟܐ".into(), 1, 2).unwrap()
+    }
+
+    fn fixture() -> Value {
+        serde_json::from_slice(include_bytes!("../tests/fixtures/synthetic_simtho.json")).unwrap()
+    }
+
+    fn decode(value: &Value) -> Result<SimthoConcordance, DecodeError> {
+        decode_concordance(&request(), &serde_json::to_vec(value).unwrap())
+    }
+
+    #[test]
+    fn observed_shape_without_class_and_with_image_links() {
+        let response = decode(&fixture()).unwrap();
+        assert_eq!(response.reported_occurrences, Some(3));
+        assert_eq!(response.reported_fullsize, Some(3));
+        assert_eq!(response.reported_size_limit, Some(0));
+        assert_eq!(response.right_to_left, Some(true));
+        assert_eq!(response.page_size, 2);
+        assert_eq!(response.completion, Completion::ReportedFinished);
+        assert_eq!(response.hits.len(), 2);
+        let hit = &response.hits[0];
+        assert_eq!(hit.kwic[0].text, "ܡܠܟ̈ܐ");
+        assert_eq!(hit.kwic[0].class, None);
+        assert_eq!(hit.kwic[0].coll, Some(1));
+        assert_eq!(hit.hitlen, Some(1));
+        assert_eq!(hit.references, Some(json!(["SYNTHETIC"])));
+        assert_eq!(hit.table_references, hit.references);
+        assert_eq!(
+            response.effective_queries,
+            Some(vec![r#"q[lc="ܡܠܟܐ" | lemma="ܡܠܟܐ"]"#.into()])
+        );
+        assert_eq!(response.structures.unwrap()[0], ["doc", "doc"]);
+        assert_eq!(hit.links.as_ref().unwrap()[0].mediatype, "image");
+    }
+
+    #[test]
+    fn duplicate_hint_does_not_change_hit_count() {
+        let response = decode(&fixture()).unwrap();
+        assert_eq!(response.possible_duplicates().len(), 1);
+        assert_eq!(
+            response.possible_duplicates()[0].token_positions,
+            vec![42, 84]
+        );
+        assert_eq!(response.hits.len(), 2);
+        let mut altered = fixture();
+        altered["Lines"][1]["Kwic"][0]["str"] = json!("ܐ");
+        assert!(decode(&altered).unwrap().possible_duplicates().is_empty());
+        altered["Lines"][1]["Links"] = json!([]);
+        assert!(decode(&altered).unwrap().possible_duplicates().is_empty());
+    }
+
+    #[test]
+    fn mismatched_echo_is_rejected() {
+        for (field, value) in [
+            ("corpname", json!("simthoV3b")),
+            ("fromp", json!("2")),
+            ("pagesize", json!("1000")),
+            ("concordance_query", json!([])),
+        ] {
+            let mut altered = fixture();
+            altered["request"][field] = value;
+            assert_eq!(decode(&altered).unwrap_err(), DecodeError::Contradictory);
+        }
+        let mut missing = fixture();
+        missing.as_object_mut().unwrap().remove("request");
+        assert_eq!(
+            decode(&missing).unwrap_err(),
+            DecodeError::InvalidJsonOrShape
+        );
+    }
+
+    #[test]
+    fn zero_requires_finished_echo_and_counts() {
+        let mut zero = fixture();
+        zero["Lines"] = json!([]);
+        zero["concsize"] = json!(0);
+        zero["fullsize"] = json!(0);
+        assert!(decode(&zero).unwrap().reported_zero());
+        for (field, value) in [
+            ("finished", json!(0)),
+            ("fullsize", json!(null)),
+            ("concordance_size_limit", json!(10)),
+        ] {
+            let mut altered = zero.clone();
+            altered[field] = value;
+            assert!(!decode(&altered).unwrap().reported_zero());
+        }
+    }
+
+    #[test]
+    fn malformed_oversized_and_over_limit_responses_fail() {
+        assert_eq!(
+            decode_concordance(&request(), b"{").unwrap_err(),
+            DecodeError::InvalidJsonOrShape
+        );
+        assert_eq!(
+            decode(&json!({"error":"denied"})).unwrap_err(),
+            DecodeError::UpstreamError
+        );
+        assert_eq!(
+            decode_concordance(&request(), &vec![b' '; MAX_RESPONSE_BYTES + 1]).unwrap_err(),
+            DecodeError::Oversized
+        );
+        let mut altered = fixture();
+        let hit = altered["Lines"][0].clone();
+        altered["Lines"].as_array_mut().unwrap().push(hit);
+        assert_eq!(decode(&altered).unwrap_err(), DecodeError::TooManyHits);
+    }
+}
