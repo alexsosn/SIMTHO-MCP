@@ -57,6 +57,17 @@ def main():
                 "arguments": {"kind": "word", "text": ".*"},
             })
             assert invalid.get("isError"), invalid
+            reduced = request(5, "tools/call", {
+                "name": "simtho_preview_query",
+                "arguments": {"kind": "reduced_word", "text": "ܐܣܛܠܐ"},
+            })
+            assert not reduced.get("isError"), reduced
+            assert '[lc="ܐܣܛܠܐ"]' in reduced["content"][0]["text"], reduced
+            status = request(6, "tools/call", {
+                "name": "simtho_status", "arguments": {},
+            })
+            assert "simthoV4" in status["content"][0]["text"], status
+            assert "No live retrieval" in status["content"][0]["text"], status
         finally:
             proc.terminate()
             try:

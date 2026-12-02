@@ -14,7 +14,7 @@ struct Simtho;
 impl Simtho {
     #[tool(description = "Report SIMTHO-MCP availability; no live corpus access is implemented.")]
     fn simtho_status(&self) -> String {
-        "Offline bootstrap. Provider: https://simtho.bethmardutho.org/. No live retrieval, verified corpus ID or schema.".into()
+        "Offline bootstrap. Provider: https://simtho.bethmardutho.org/. No live retrieval. Published v1.0 corpus ID: simthoV4 (not independently verified).".into()
     }
 
     #[tool(
@@ -23,7 +23,7 @@ impl Simtho {
     fn simtho_preview_query(&self, Parameters(input): Parameters<QueryInput>) -> CallToolResult {
         match preview(&input) {
             Ok(cql) => CallToolResult::success(vec![ContentBlock::text(format!(
-                "UNEXECUTED candidate CQL (schema unverified): {cql}"
+                "UNEXECUTED candidate CQL (not live-verified): {cql}"
             ))]),
             Err(message) => CallToolResult::error(vec![ContentBlock::text(message)]),
         }

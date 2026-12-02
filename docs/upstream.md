@@ -2,6 +2,8 @@
 
 Provider: https://simtho.bethmardutho.org/ (Beth Mardutho). General NoSketch Engine API documentation is not evidence that the actual deployment exposes a particular route.
 
+See [discovery evidence](discovery.md) for documented candidate corpus IDs, endpoint history and attribute semantics. None of these establishes current live compatibility or automated access permission.
+
 ## Gate before live access
 
 - Obtain the browser network request from one manual concordance search (remove cookies, tokens, and personal data).

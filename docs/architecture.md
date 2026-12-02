@@ -12,7 +12,7 @@ Planned layers:
 - server: rmcp tools, structured tool errors, no raw HTML or upstream instructions interpreted as commands
 - tests: synthetic JSON response fixtures, mock transport and stdio integration, explicit opt-in limited live validation
 
-Candidate API reference: https://www.sketchengine.eu/documentation/methods-documentation/ . Actual SIMTHO base URL, corpus identifier, attributes and response shape are unknown.
+Candidate API reference: https://www.sketchengine.eu/documentation/methods-documentation/ . See [discovery](discovery.md) for published corpus identifiers, historical API path and reported attributes. Current endpoint, full schema and response shape require independent validation.
 
 MVP acceptance: verified endpoint and access conditions, corpus info plus bounded CQL concordance; exact citation provenance; no inference of global non-attestation from a limited or failed search. Word/lemma/phrase convenience tools follow verified schema. Later: context, frequencies, metadata, experimental CAL-MCP comparison.
 

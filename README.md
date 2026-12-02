@@ -25,8 +25,8 @@ The local server uses stdio; never print logs to stdout.
 ### Implemented tools (offline)
 
 - `simtho_status`: reports live access is unavailable and identifies the provider.
-- `simtho_preview_query`: creates a candidate exact word, lemma, phrase or raw CQL query. It does not execute the query. Actual attribute names and syntax remain subject to live verification.
+- `simtho_preview_query`: creates candidate CQL using exact surface forms (`word`), reduced surface forms (`lc`), lemmas (`lemma`), adjacent phrases or raw CQL. It does not execute searches. Reduced input must be unmarked; the adapter never silently strips marks. These attributes are reported in published research but not independently live-verified.
 
-See [architecture](docs/architecture.md), [upstream policy](docs/upstream.md), and [agent workflow](AGENTS.md). Follow GitHub issues for active work.
+See [upstream evidence](docs/discovery.md), [architecture](docs/architecture.md), [upstream policy](docs/upstream.md), and [agent workflow](AGENTS.md). Follow GitHub issues for active work.
 
 The code license does not apply to the upstream corpus or its editions.

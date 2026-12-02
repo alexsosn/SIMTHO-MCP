@@ -1,4 +1,5 @@
-//! Offline candidate CQL construction. The deployed attribute schema is unverified.
+//! Offline candidate CQL construction using attributes reported in published SIMTHO research.
+//! Live compatibility and result semantics have not been independently verified.
 use schemars::JsonSchema;
 use serde::Deserialize;
 
@@ -8,57 +9,75 @@ const MAX_PHRASE_WORDS: usize = 12;
 #[derive(Debug, Clone, Copy, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum QueryKind {
+    /// Exact printed surface form (word), including supplied marks.
     Word,
+    /// Reduced surface form (lc); supply letters without marks.
+    ReducedWord,
+    /// Dictionary lemma; does not guarantee complete morphological coverage.
     Lemma,
+    /// Adjacent exact surface forms, without inserted punctuation.
     Phrase,
+    /// Adjacent reduced surface forms; supply letters without marks.
+    ReducedPhrase,
+    /// Raw CQL, previewed without parsing or executing.
     Cql,
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
 pub struct QueryInput {
     pub kind: QueryKind,
-    /// Syriac literal for word/lemma/phrase, or candidate raw CQL.
+    /// Syriac literal or phrase, or candidate raw CQL.
     pub text: String,
 }
 
-fn literal(word: &str) -> bool {
-    let is_letter =
-        |c: char| matches!(c, '\u{0710}' | '\u{0712}'..='\u{072f}' | '\u{074d}'..='\u{074f}');
-    !word.is_empty()
-        && word.chars().any(is_letter)
-        && word
-            .chars()
-            .all(|c| is_letter(c) || matches!(c, '\u{0730}'..='\u{074a}' | '\u{0308}'))
+fn is_letter(c: char) -> bool {
+    matches!(c, '\u{0710}' | '\u{0712}'..='\u{072f}' | '\u{074d}'..='\u{074f}')
+}
+
+fn literal(word: &str, reduced: bool) -> bool {
+    let mut chars = word.chars();
+    chars.next().is_some_and(is_letter)
+        && chars.all(|c| {
+            is_letter(c)
+                || (!reduced
+                    && matches!(c, '\u{0711}' | '\u{0730}'..='\u{074a}' | '\u{0307}' | '\u{0308}'))
+        })
 }
 
 pub fn preview(input: &QueryInput) -> Result<String, &'static str> {
     let text = input.text.trim();
-    if text.is_empty() || text.chars().count() > MAX_QUERY_CHARS {
+    if text.is_empty() || input.text.chars().count() > MAX_QUERY_CHARS {
         return Err("Query must contain 1–512 characters.");
     }
-    if text.chars().any(char::is_control) {
+    if input.text.chars().any(char::is_control) {
         return Err("Control characters are not permitted.");
     }
     match input.kind {
         QueryKind::Cql => Ok(text.to_owned()),
-        QueryKind::Word | QueryKind::Lemma => {
-            if !literal(text) {
-                return Err("Expected one Syriac literal without CQL metacharacters.");
+        QueryKind::Word | QueryKind::ReducedWord | QueryKind::Lemma => {
+            let reduced = matches!(input.kind, QueryKind::ReducedWord);
+            if !literal(text, reduced) {
+                return Err("Expected one Syriac literal; reduced mode requires unmarked letters.");
             }
             let attribute = match input.kind {
                 QueryKind::Word => "word",
+                QueryKind::ReducedWord => "lc",
                 _ => "lemma",
             };
             Ok(format!("[{attribute}=\"{text}\"]"))
         }
-        QueryKind::Phrase => {
+        QueryKind::Phrase | QueryKind::ReducedPhrase => {
+            let reduced = matches!(input.kind, QueryKind::ReducedPhrase);
+            let attribute = if reduced { "lc" } else { "word" };
             let words: Vec<_> = text.split_whitespace().collect();
-            if words.len() > MAX_PHRASE_WORDS || !words.iter().all(|word| literal(word)) {
-                return Err("Expected at most 12 Syriac words without CQL metacharacters.");
+            if words.len() > MAX_PHRASE_WORDS || !words.iter().all(|word| literal(word, reduced)) {
+                return Err(
+                    "Expected at most 12 Syriac literals; reduced mode requires unmarked letters.",
+                );
             }
             Ok(words
                 .iter()
-                .map(|word| format!("[word=\"{word}\"]"))
+                .map(|word| format!("[{attribute}=\"{word}\"]"))
                 .collect::<Vec<_>>()
                 .join(""))
         }
@@ -86,6 +105,10 @@ mod tests {
             query(QueryKind::Lemma, "ܐܣܛܠܐ"),
             Ok("[lemma=\"ܐܣܛܠܐ\"]".into())
         );
+        assert_eq!(
+            query(QueryKind::ReducedWord, "ܐܣܛܠܐ"),
+            Ok("[lc=\"ܐܣܛܠܐ\"]".into())
+        );
     }
 
     #[test]
@@ -94,6 +117,21 @@ mod tests {
             query(QueryKind::Phrase, "ܡܠܟ̈ܐ  ܕܐܠܗܐ"),
             Ok("[word=\"ܡܠܟ̈ܐ\"][word=\"ܕܐܠܗܐ\"]".into())
         );
+        assert_eq!(
+            query(QueryKind::Word, "ܒܝܬܗ\u{0307}"),
+            Ok("[word=\"ܒܝܬܗ\u{0307}\"]".into())
+        );
+    }
+
+    #[test]
+    fn reduced_queries_require_explicit_unmarked_input() {
+        assert_eq!(
+            query(QueryKind::ReducedPhrase, "ܡܠܬܐ ܕܐܠܗܐ"),
+            Ok("[lc=\"ܡܠܬܐ\"][lc=\"ܕܐܠܗܐ\"]".into())
+        );
+        assert!(query(QueryKind::ReducedWord, "ܡܠܟ̈ܐ").is_err());
+        assert!(query(QueryKind::ReducedPhrase, "ܡܠܟ̈ܐ ܕܐܠܗܐ").is_err());
+        assert!(query(QueryKind::Word, "\u{0730}ܐ").is_err());
     }
 
     #[test]
@@ -103,6 +141,8 @@ mod tests {
         }
         assert!(query(QueryKind::Cql, &"x".repeat(513)).is_err());
         assert!(query(QueryKind::Cql, "x\ny").is_err());
+        assert!(query(QueryKind::Word, "\nܐ").is_err());
+        assert!(query(QueryKind::Word, &format!("{}ܐ", " ".repeat(512))).is_err());
         assert!(query(QueryKind::Phrase, &["ܐ"; 13].join(" ")).is_err());
     }
 
