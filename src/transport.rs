@@ -1,0 +1,330 @@
+//! Bounded HTTPS adapter. Not wired to the MCP server until upstream review.
+use crate::bonito::{DecodeError, MAX_RESPONSE_BYTES};
+use crate::simtho_request::{BasicRequest, CONCORDANCE_URL};
+use crate::simtho_response::{SimthoConcordance, decode_concordance};
+use reqwest::{Client, StatusCode, header};
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+use tokio::sync::Mutex;
+
+const COOLDOWN: Duration = Duration::from_secs(2);
+const DEADLINE: Duration = Duration::from_secs(20);
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum TransportError {
+    ClientConfiguration,
+    Busy,
+    Cooldown,
+    Stopped,
+    AccessDenied,
+    RateLimited { retry_after: Option<String> },
+    Redirect,
+    HttpStatus(u16),
+    Timeout,
+    Unavailable,
+    UnexpectedContentType,
+    Oversized,
+    Decode(DecodeError),
+}
+
+#[derive(Default)]
+struct Gate {
+    next_start: Option<Instant>,
+    stopped: bool,
+}
+
+/// Clones share a single request gate. The MCP process must own only one
+/// instance. No cookies, redirects, retries, or automatic pagination.
+#[derive(Clone)]
+pub struct SimthoClient {
+    client: Client,
+    endpoint: String,
+    gate: Arc<Mutex<Gate>>,
+}
+
+impl SimthoClient {
+    /// Construction is inert. Do not call search against the provider until
+    /// the documented access-policy and independent replay gates are satisfied.
+    pub fn for_simtho() -> Result<Self, TransportError> {
+        Self::build(CONCORDANCE_URL.to_owned(), DEADLINE)
+    }
+
+    fn build(endpoint: String, timeout: Duration) -> Result<Self, TransportError> {
+        let client = Client::builder()
+            .user_agent(concat!("simtho-mcp/", env!("CARGO_PKG_VERSION")))
+            .redirect(reqwest::redirect::Policy::none())
+            .retry(reqwest::retry::never())
+            .no_proxy()
+            .connect_timeout(Duration::from_secs(5))
+            .timeout(timeout)
+            .build()
+            .map_err(|_| TransportError::ClientConfiguration)?;
+        Ok(Self {
+            client,
+            endpoint,
+            gate: Arc::new(Mutex::new(Gate::default())),
+        })
+    }
+
+    pub async fn search(
+        &self,
+        request: &BasicRequest,
+    ) -> Result<SimthoConcordance, TransportError> {
+        let mut gate = self.gate.try_lock().map_err(|_| TransportError::Busy)?;
+        if gate.stopped {
+            return Err(TransportError::Stopped);
+        }
+        let now = Instant::now();
+        if gate.next_start.is_some_and(|next| next > now) {
+            return Err(TransportError::Cooldown);
+        }
+        // Reserve the interval before the await so cancellation cannot skip it.
+        gate.next_start = Some(now + COOLDOWN);
+        let mut response = self
+            .client
+            .post(&self.endpoint)
+            .header(header::ACCEPT, "application/json")
+            .query(&request.query_parameters())
+            .form(&request.form_parameters())
+            .send()
+            .await
+            .map_err(request_error)?;
+
+        let status = response.status();
+        if status == StatusCode::FORBIDDEN || status == StatusCode::UNAUTHORIZED {
+            gate.stopped = true;
+            return Err(TransportError::AccessDenied);
+        }
+        if status == StatusCode::TOO_MANY_REQUESTS {
+            gate.stopped = true;
+            let retry_after = response
+                .headers()
+                .get(header::RETRY_AFTER)
+                .and_then(|value| value.to_str().ok())
+                .map(str::to_owned);
+            return Err(TransportError::RateLimited { retry_after });
+        }
+        if status.is_redirection() {
+            return Err(TransportError::Redirect);
+        }
+        if !status.is_success() {
+            return Err(TransportError::HttpStatus(status.as_u16()));
+        }
+        let content_type = response
+            .headers()
+            .get(header::CONTENT_TYPE)
+            .and_then(|value| value.to_str().ok())
+            .and_then(|value| value.split(';').next())
+            .unwrap_or("")
+            .trim()
+            .to_ascii_lowercase();
+        if content_type != "application/json"
+            && content_type != "text/json"
+            && !(content_type.starts_with("application/") && content_type.ends_with("+json"))
+        {
+            return Err(TransportError::UnexpectedContentType);
+        }
+        if response
+            .content_length()
+            .is_some_and(|size| size > MAX_RESPONSE_BYTES as u64)
+        {
+            return Err(TransportError::Oversized);
+        }
+        let mut body = Vec::new();
+        while let Some(chunk) = response.chunk().await.map_err(request_error)? {
+            if chunk.len() > MAX_RESPONSE_BYTES - body.len() {
+                return Err(TransportError::Oversized);
+            }
+            body.extend_from_slice(&chunk);
+        }
+        // Keep the gate held through decoding. Never turn errors into zero hits.
+        decode_concordance(request, &body).map_err(TransportError::Decode)
+    }
+}
+
+fn request_error(error: reqwest::Error) -> TransportError {
+    // Do not expose reqwest URLs, query strings, or server error pages.
+    if error.is_timeout() {
+        TransportError::Timeout
+    } else {
+        TransportError::Unavailable
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::{BufRead, BufReader, Read, Write};
+    use std::net::TcpListener;
+    use std::thread;
+
+    fn request() -> BasicRequest {
+        BasicRequest::new("ܡܠܟܐ".into(), 1, 2).unwrap()
+    }
+
+    fn mock(
+        status: &str,
+        headers: &str,
+        body: Vec<u8>,
+        delay: Duration,
+    ) -> (SimthoClient, thread::JoinHandle<String>) {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = listener.local_addr().unwrap();
+        let status = status.to_owned();
+        let headers = headers.to_owned();
+        let handle = thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            stream.set_read_timeout(Some(Duration::from_secs(3))).unwrap();
+            let mut reader = BufReader::new(&mut stream);
+            let mut head = String::new();
+            loop {
+                let mut line = String::new();
+                assert_ne!(reader.read_line(&mut line).unwrap(), 0);
+                if line == "\r\n" {
+                    break;
+                }
+                head.push_str(&line);
+            }
+            let length = head
+                .lines()
+                .filter_map(|line| line.split_once(':'))
+                .find(|(name, _)| name.eq_ignore_ascii_case("content-length"))
+                .map(|(_, value)| value.trim().parse::<usize>().unwrap())
+                .unwrap();
+            let mut form = vec![0; length];
+            reader.read_exact(&mut form).unwrap();
+            drop(reader);
+            thread::sleep(delay);
+            let prefix = format!(
+                "HTTP/1.1 {status}\r\nConnection: close\r\n{headers}\r\n"
+            );
+            // Timeouts and early rejection may close the socket before writing.
+            let _ = stream.write_all(prefix.as_bytes());
+            let _ = stream.write_all(&body);
+            head.push('\n');
+            head.push_str(&String::from_utf8(form).unwrap());
+            head
+        });
+        let client = SimthoClient::build(format!("http://{address}/concordance"), DEADLINE).unwrap();
+        (client, handle)
+    }
+
+    fn fixed(
+        status: &str,
+        body: Vec<u8>,
+        extra: &str,
+    ) -> (SimthoClient, thread::JoinHandle<String>) {
+        let headers = format!(
+            "Content-Type: application/json\r\nContent-Length: {}\r\n{extra}",
+            body.len()
+        );
+        mock(status, &headers, body, Duration::ZERO)
+    }
+
+    #[tokio::test]
+    async fn posts_encoded_request_and_decodes_realistic_fixture() {
+        let (client, server) = fixed(
+            "200 OK",
+            include_bytes!("../tests/fixtures/synthetic_simtho.json").to_vec(),
+            "",
+        );
+        let clone = client.clone();
+        let result = client.search(&request()).await.unwrap();
+        assert_eq!(result.hits.len(), 2);
+        assert_eq!(result.reported_occurrences, Some(3));
+        assert_eq!(result.possible_duplicates().len(), 1);
+        assert_eq!(
+            clone.search(&request()).await.unwrap_err(),
+            TransportError::Cooldown
+        );
+        let raw = server.join().unwrap();
+        let path = raw.lines().next().unwrap().split_whitespace().nth(1).unwrap();
+        assert!(raw.starts_with("POST "));
+        let url = reqwest::Url::parse(&format!("http://localhost{path}")).unwrap();
+        let params: std::collections::BTreeMap<_, _> = url.query_pairs().collect();
+        assert_eq!(params["refs"], "=doc.id");
+        assert_eq!(params["pagesize"], "2");
+        assert!(params["json"].contains("ܡܠܟܐ"));
+        assert!(!raw.to_ascii_lowercase().contains("\ncookie:"));
+        assert!(raw.contains("results_url=https%3A%2F%2F"));
+    }
+
+    #[tokio::test]
+    async fn access_denial_and_rate_limit_stop_shared_client() {
+        for (status, expected, headers) in [
+            ("403 Forbidden", TransportError::AccessDenied, ""),
+            (
+                "429 Too Many Requests",
+                TransportError::RateLimited {
+                    retry_after: Some("60".into()),
+                },
+                "Retry-After: 60\r\n",
+            ),
+        ] {
+            let (client, server) = fixed(status, Vec::new(), headers);
+            assert_eq!(client.search(&request()).await.unwrap_err(), expected);
+            assert_eq!(
+                client.clone().search(&request()).await.unwrap_err(),
+                TransportError::Stopped
+            );
+            server.join().unwrap();
+        }
+    }
+
+    #[tokio::test]
+    async fn redirect_and_invalid_json_are_errors() {
+        let (client, server) = fixed(
+            "302 Found",
+            Vec::new(),
+            "Location: https://example.invalid/\r\n",
+        );
+        assert_eq!(
+            client.search(&request()).await.unwrap_err(),
+            TransportError::Redirect
+        );
+        server.join().unwrap();
+        let (client, server) = fixed("200 OK", b"{".to_vec(), "");
+        assert_eq!(
+            client.search(&request()).await.unwrap_err(),
+            TransportError::Decode(DecodeError::InvalidJsonOrShape)
+        );
+        server.join().unwrap();
+    }
+
+    #[tokio::test]
+    async fn body_limit_applies_without_content_length() {
+        let data = vec![b'x'; MAX_RESPONSE_BYTES + 1];
+        let (client, server) = mock(
+            "200 OK",
+            "Content-Type: application/json\r\n",
+            data,
+            Duration::ZERO,
+        );
+        assert_eq!(
+            client.search(&request()).await.unwrap_err(),
+            TransportError::Oversized
+        );
+        server.join().unwrap();
+    }
+
+    #[tokio::test]
+    async fn html_and_http_errors_are_not_empty_concordances() {
+        let (client, server) = mock(
+            "200 OK",
+            "Content-Type: text/html\r\nContent-Length: 6\r\n",
+            b"<html>".to_vec(),
+            Duration::ZERO,
+        );
+        assert_eq!(
+            client.search(&request()).await.unwrap_err(),
+            TransportError::UnexpectedContentType
+        );
+        server.join().unwrap();
+        let (client, server) = fixed("503 Service Unavailable", Vec::new(), "");
+        assert_eq!(
+            client.search(&request()).await.unwrap_err(),
+            TransportError::HttpStatus(503)
+        );
+        server.join().unwrap();
+    }
+}

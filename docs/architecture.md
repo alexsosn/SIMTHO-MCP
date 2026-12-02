@@ -2,7 +2,7 @@
 
 Decision: use official Rust MCP SDK (rmcp 3.x), Tokio, typed Serde/Schemars contracts, local stdio first. No remote service or auth until the upstream adapter is proven. Avoid premature multi-crate abstractions.
 
-Current boundary: query construction is pure; MCP tool handlers expose offline previews. The [offline Bonito contract](bonito-contract.md) adds a bounded request and synthetic-fixture response parser. No HTTP dependency or corpus traffic yet. Candidate CQL and generic wire format are not proof of deployed compatibility.
+Current boundary: query construction is pure; MCP tool handlers expose offline previews. The [offline Bonito contract](bonito-contract.md) adds a bounded request and synthetic-fixture response parser. A reqwest transport is implemented in a stacked draft, but not exposed through MCP. No corpus traffic yet. The new dependency lockfile must be resolved and committed before merging. Candidate CQL and generic wire format are not proof of deployed compatibility.
 
 Planned layers:
 
@@ -16,4 +16,4 @@ Candidate API reference: https://www.sketchengine.eu/documentation/methods-docum
 
 MVP acceptance: verified endpoint and access conditions, corpus info plus bounded CQL concordance; exact citation provenance; no inference of global non-attestation from a limited or failed search. Word/lemma/phrase convenience tools follow verified schema. Later: context, frequencies, metadata, experimental CAL-MCP comparison.
 
-Cargo.lock is pinned to the dependency graph of the successful bootstrap CI run 46915740832. CI requires the tracked lockfile and uses --locked.
+CI requires the tracked lockfile and uses --locked. The transport draft temporarily includes a separate lockfile-artifact workflow; remove it after the resolved Cargo.lock is reviewed and committed.

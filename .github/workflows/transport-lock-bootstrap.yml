@@ -1,0 +1,25 @@
+name: Transport lockfile bootstrap
+on:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  resolve:
+    if: github.head_ref == 'feature/bounded-http-transport'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - name: Resolve new dependency preserving existing lock where possible
+        run: cargo metadata --format-version 1 > /dev/null
+      - name: Export Cargo.lock for explicit review and commit
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: transport-cargo-lock
+          path: Cargo.lock
+      - name: Format (report, do not modify)
+        run: cargo fmt --all --check
+      - name: Check and test resolved graph
+        run: cargo clippy --all-targets --locked -- -D warnings && cargo test --locked

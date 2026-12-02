@@ -17,3 +17,5 @@ Proposed conservative defaults pending review: one in-flight request, at least t
 No corpus dump, real textual fixtures or caching by default. Keep synthetic fixtures visibly marked. Preserve source metadata and Unicode verbatim; mark missing locators/counts as unknown. Do not label failed, partial or truncated retrieval as absence. Research outputs must identify corpus/version and retrieval scope.
 
 No live traffic from ordinary CI.
+
+The transport draft uses reqwest with no cookies, proxies, redirects or retries; one shared client per MCP process, a non-queuing request gate, a two-second start-to-start interval and a hard stop on 401/403/429. Retry-After is reported, not automatically acted on. Default tests use synthetic responses on loopback only; no provider requests. JSON content type is provisional pending live replay. The code must not be connected to the public MCP tools until policy/replay review.
