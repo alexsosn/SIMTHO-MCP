@@ -9,7 +9,6 @@ A Rust MCP adapter for [SIMTHO: The Syriac Thesaurus](https://simtho.bethmarduth
 Install stable Rust with rustfmt and clippy. Run:
 
 ```sh
-cargo generate-lockfile # only if Cargo.lock is absent during bootstrap
 cargo fmt --all --check
 cargo clippy --all-targets --locked -- -D warnings
 cargo test --locked

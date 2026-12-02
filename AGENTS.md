@@ -7,7 +7,7 @@ Read README.md, docs/architecture.md, docs/upstream.md and the assigned issue be
 1. Inspect current branch, issues, existing code and tests. Pick one unblocked issue with explicit acceptance criteria; record the plan on that issue.
 2. Create a small branch. For bugs, first reproduce with a failing test; for features, define the contract and deterministic fixture before implementation.
 3. Implement the smallest complete vertical slice. Keep domain/query logic separate from transport and upstream adapters.
-4. Run cargo fmt --all --check, cargo clippy --all-targets --locked -- -D warnings, cargo test --locked, cargo build --locked, and the stdio smoke test. During bootstrap only, generate the missing lockfile before these commands and commit it in the first verified PR.
+4. Run cargo fmt --all --check, cargo clippy --all-targets --locked -- -D warnings, cargo test --locked, cargo build --locked, and the stdio smoke test. Commit dependency updates and their lockfile together; CI must never regenerate a missing lockfile.
 5. Review the diff independently for error paths, evidence fidelity, resource bounds, and test coverage. Open a PR linking the issue, stating commands and actual results, unresolved risks and any deviations. Iterate on CI/review findings; never claim an unrun check passed.
 6. Only a maintainer-approved, green PR may merge. Never bypass branch protection, rewrite unrelated work, or self-approve. Update docs and close issues after merge.
 

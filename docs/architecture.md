@@ -16,4 +16,4 @@ Candidate API reference: https://www.sketchengine.eu/documentation/methods-docum
 
 MVP acceptance: verified endpoint and access conditions, corpus info plus bounded CQL concordance; exact citation provenance; no inference of global non-attestation from a limited or failed search. Word/lemma/phrase convenience tools follow verified schema. Later: context, frequencies, metadata, experimental CAL-MCP comparison.
 
-No lockfile was available at initial authoring because Cargo was unavailable. CI may generate it only during bootstrap; commit it and switch CI to fail on missing lockfile before merging.
+Cargo.lock is pinned to the dependency graph of the successful bootstrap CI run 46915740832. CI requires the tracked lockfile and uses --locked.
