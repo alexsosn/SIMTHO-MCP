@@ -1,6 +1,6 @@
 # Offline Bonito contract
 
-This is a candidate adapter against generic documentation, not a verified SIMTHO wire capture. No networking is implemented or exposed by the MCP server.
+Historical candidate adapter against generic documentation. The actual SIMTHO browser request uses a different route and envelope; see [browser request contract](simtho-browser-api.md) and src/simtho_request.rs. The generic response parser remains a hypothesis until a real response shape is inspected. No networking is implemented or exposed by the MCP server.
 
 References:
 - https://www.sketchengine.eu/documentation/api-documentation/ (view response)

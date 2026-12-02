@@ -1,6 +1,6 @@
 # SIMTHO discovery evidence — 2026-12-02
 
-Status: public documentation only. No programmatic concordance has been sent.
+Status: public documentation plus maintainer-supplied browser request capture (2026-12-02). No independent replay or response body has been observed. See [browser request contract](simtho-browser-api.md).
 
 | Item | Reported value | Evidence / confidence |
 |---|---|---|
@@ -31,4 +31,4 @@ Sources:
 
 ## Remaining unknowns
 
-The modern dashboard URL opened as a JavaScript shell in the retrieval environment; the historical first_form route could not be opened there. That does not prove a service failure. API base path, actual request/response format, access conditions, supported reference attributes and current corpus schema remain unverified. Next: capture one manual browser search and inspect its redacted network request; consult provider about bounded automated use. No speculative route probing or live search from CI.
+The browser capture establishes the current request route, corpus identifier and basic query envelope. The response schema, HTTP status, cookie-free replay, access conditions, advanced CQL query envelope and reference metadata remain unverified. Next: inspect a small response and a manual advanced CQL request; consult the provider about bounded automated use. No speculative route probing or live search from CI.
