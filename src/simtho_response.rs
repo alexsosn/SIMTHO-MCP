@@ -153,9 +153,10 @@ pub fn decode_concordance(
     };
     if wire.concsize.is_some_and(|n| n < wire.lines.len() as u64)
         || wire.fullsize.is_some_and(|n| n < wire.lines.len() as u64)
-        || wire.lines.iter().any(|hit| {
-            hit.kwic.is_empty() || hit.kwic.iter().all(|s| s.text.trim().is_empty())
-        })
+        || wire
+            .lines
+            .iter()
+            .any(|hit| hit.kwic.is_empty() || hit.kwic.iter().all(|s| s.text.trim().is_empty()))
     {
         return Err(DecodeError::Contradictory);
     }

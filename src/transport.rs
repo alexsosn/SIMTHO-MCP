@@ -66,7 +66,10 @@ impl SimthoClient {
         })
     }
 
-    pub async fn search(&self, request: &BasicRequest) -> Result<SimthoConcordance, TransportError> {
+    pub async fn search(
+        &self,
+        request: &BasicRequest,
+    ) -> Result<SimthoConcordance, TransportError> {
         let mut gate = self.gate.try_lock().map_err(|_| TransportError::Busy)?;
         if gate.stopped {
             return Err(TransportError::Stopped);
@@ -202,11 +205,16 @@ mod tests {
             head.push_str(&String::from_utf8(form).unwrap());
             head
         });
-        let client = SimthoClient::build(format!("http://{address}/concordance"), DEADLINE).unwrap();
+        let client =
+            SimthoClient::build(format!("http://{address}/concordance"), DEADLINE).unwrap();
         (client, handle)
     }
 
-    fn fixed(status: &str, body: Vec<u8>, extra: &str) -> (SimthoClient, thread::JoinHandle<String>) {
+    fn fixed(
+        status: &str,
+        body: Vec<u8>,
+        extra: &str,
+    ) -> (SimthoClient, thread::JoinHandle<String>) {
         let headers = format!(
             "Content-Type: application/json\r\nContent-Length: {}\r\n{extra}",
             body.len()
