@@ -1,0 +1,18 @@
+[package]
+name = "simtho-mcp"
+version = "0.1.0"
+edition = "2024"
+description = "Read-only MCP adapter for SIMTHO: The Syriac Thesaurus"
+repository = "https://github.com/alexsosn/SIMTHO-MCP"
+license = "MIT"
+publish = false
+
+[dependencies]
+anyhow = "1"
+rmcp = { version = "3", default-features = false, features = ["macros", "server", "transport-io"] }
+serde = { version = "1", features = ["derive"] }
+schemars = "1"
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+
+[lints.rust]
+unsafe_code = "forbid"

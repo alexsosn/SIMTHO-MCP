@@ -1,0 +1,69 @@
+"""Offline MCP stdio smoke test; no third-party Python dependencies."""
+import json
+import queue
+import subprocess
+import sys
+import threading
+
+
+def main():
+    with subprocess.Popen(
+        [sys.argv[1]], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+        text=True, encoding="utf-8", bufsize=1,
+    ) as proc:
+        lines = queue.Queue()
+
+        def read():
+            for line in proc.stdout:
+                lines.put(line)
+            lines.put(None)
+
+        threading.Thread(target=read, daemon=True).start()
+
+        def send(message):
+            proc.stdin.write(json.dumps({"jsonrpc": "2.0", **message}) + "\n")
+            proc.stdin.flush()
+
+        def request(index, method, params):
+            send({"id": index, "method": method, "params": params})
+            for _ in range(20):
+                line = lines.get(timeout=10)
+                assert line is not None, "Server exited before response"
+                response = json.loads(line)
+                if response.get("id") == index:
+                    assert "error" not in response, response
+                    return response["result"]
+            raise AssertionError("No matching response")
+
+        try:
+            request(1, "initialize", {
+                "protocolVersion": "2025-11-25",
+                "capabilities": {},
+                "clientInfo": {"name": "offline-smoke", "version": "0.1.0"},
+            })
+            send({"method": "notifications/initialized"})
+            tools = request(2, "tools/list", {})
+            names = {tool["name"] for tool in tools["tools"]}
+            assert names == {"simtho_status", "simtho_preview_query"}, names
+            result = request(3, "tools/call", {
+                "name": "simtho_preview_query",
+                "arguments": {"kind": "word", "text": "ܐܣܛܠܐ"},
+            })
+            assert not result.get("isError"), result
+            assert "UNEXECUTED" in result["content"][0]["text"], result
+            assert '[word="ܐܣܛܠܐ"]' in result["content"][0]["text"], result
+            invalid = request(4, "tools/call", {
+                "name": "simtho_preview_query",
+                "arguments": {"kind": "word", "text": ".*"},
+            })
+            assert invalid.get("isError"), invalid
+        finally:
+            proc.terminate()
+            try:
+                proc.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+
+
+if __name__ == "__main__":
+    main()
