@@ -1,0 +1,26 @@
+name: Bounded search mode diagnostic
+on:
+  push:
+    branches: [probe/simtho-search-modes-20261203]
+    paths: [.github/workflows/simtho-search-modes.yml]
+permissions:
+  contents: read
+concurrency:
+  group: simtho-development-live
+  cancel-in-progress: false
+jobs:
+  probe:
+    if: github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: cargo build --locked
+      - run: python3 scripts/smoke.py target/debug/simtho-mcp
+      - name: Five sequential bounded calls
+        env:
+          SIMTHO_ENABLE_LIVE: '1'
+          SIMTHO_ACCESS_POLICY_REVIEWED: '1'
+        run: python3 scripts/probe_search_modes_once.py target/debug/simtho-mcp --confirm-reviewed-access
