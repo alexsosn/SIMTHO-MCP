@@ -16,8 +16,8 @@ Status at 2026-12-03, feature/corpus-discovery. This describes the development s
 | Vocabulary list | wordlist | simtho_wordlist | [V4 exact lc live](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47177253383), count agrees with CQL; other modes candidate | #22 |
 | Corpus list | corpora | simtho_list_corpora | [Live](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47179123367), three known IDs | #23 |
 | Corpus schema | corp_info | simtho_live_corpus_info | Same live run, all three schemas; V2/V3b word only, V4 word/lc/lemma/pos | #23 |
-| Metadata values | wordlist on doc.* (candidate) | pending | Verify bounded structural lookup; textypes_with_norms has no documented paging | #24 |
-| Document catalogue | struct_wordlist (candidate) | pending | Need joint document-level evidence; no joining independent marginal frequencies | #24 |
+| Metadata values | wordlist on doc.* | simtho_metadata_values | [Exact doc.id HTTP verified](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47183430937); [Exact ID and author prefix MCP verified](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47185311538); count unit unknown; other modes pending | #24 |
+| Document catalogue | struct_wordlist (candidate) | pending | struct_wordlist returned HTTP 200 with application error; need joint document-level evidence; no joining independent marginal frequencies | #24 |
 | Collocations | collx (candidate) | pending | Generic API documents window-based statistics, deployment unverified | #25 |
 | Keywords | extract_keywords | pending | Browser-captured request; live response unverified; compare compatible attributes, account for overlap | #26 |
 | Typed metadata filters / richer views | concordance/freqml | partial, expert CQL | Field names discovered, values and modes need validation | #27 |

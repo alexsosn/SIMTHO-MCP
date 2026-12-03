@@ -59,7 +59,7 @@ def main():
             names = {tool["name"] for tool in tools["tools"]}
             assert names == {"simtho_status", "simtho_preview_query",
                              "simtho_search", "simtho_search_cql", "simtho_corpus_info",
-                             "simtho_hit_metadata", "simtho_frequency", "simtho_get_context", "simtho_wordlist", "simtho_list_corpora", "simtho_live_corpus_info"}, names
+                             "simtho_hit_metadata", "simtho_frequency", "simtho_get_context", "simtho_wordlist", "simtho_list_corpora", "simtho_live_corpus_info", "simtho_metadata_values"}, names
             result = request(3, "tools/call", {
                 "name": "simtho_preview_query",
                 "arguments": {"kind": "word", "text": "ܐܣܛܠܐ"},
@@ -92,6 +92,7 @@ def main():
                 (14, "simtho_wordlist", {"attribute": "reduced_word", "pattern": "ܡܠܟܐ"}),
                 (15, "simtho_list_corpora", {}),
                 (16, "simtho_live_corpus_info", {"corpus": "simthoV4"}),
+                (17, "simtho_metadata_values", {"attribute": "document_id", "value": "Nars:Hom"}),
             ]:
                 disabled = request(index, "tools/call", {
                     "name": name, "arguments": args,
@@ -104,7 +105,7 @@ def main():
             profile = json.loads(profile["content"][0]["text"])
             assert profile["corpus"] == "simthoV4"
             assert profile["profile_is_static"] is True
-            assert profile["verified_modes"] == ["basic", "document_restricted_cql", "fullref_http", "hit_metadata_mcp", "frequency_http", "frequency_mcp", "context_http", "context_mcp", "lexical_attributes_http", "lemma_frequency_http", "lexical_attributes_mcp", "pagination_mcp", "zero_mcp", "lemma_mcp", "reduced_phrase_mcp", "wordlist_http", "wordlist_mcp", "corpora_http", "corp_info_http", "corpus_discovery_mcp", "legacy_word_metadata_mcp"]
+            assert profile["verified_modes"] == ["basic", "document_restricted_cql", "fullref_http", "hit_metadata_mcp", "frequency_http", "frequency_mcp", "context_http", "context_mcp", "lexical_attributes_http", "lemma_frequency_http", "lexical_attributes_mcp", "pagination_mcp", "zero_mcp", "lemma_mcp", "reduced_phrase_mcp", "wordlist_http", "wordlist_mcp", "corpora_http", "corp_info_http", "corpus_discovery_mcp", "legacy_word_metadata_mcp", "metadata_values_http", "metadata_values_mcp"]
             invalid_page = request(9, "tools/call", {
                 "name": "simtho_search",
                 "arguments": {"text": "ܡܠܟܐ", "page_size": 1000},

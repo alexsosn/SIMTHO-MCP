@@ -87,3 +87,7 @@ Optional `include_lexical_attributes: true` on `simtho_search` and `simtho_searc
 ### Live corpus discovery
 
 `simtho_list_corpora` lists the provider's currently reported corpora and distinct size units. `simtho_live_corpus_info` accepts `corpus` (`simthoV2`, `simthoV3b`, `simthoV4`; default v1.0) and reports the live attribute schema. Retrieval tools accept an explicit `corpus` (default simthoV4). Legacy exact word search and hit metadata are live verified; phrase, context, frequency and wordlist modes remain candidates. Only exact word/phrase convenience searches and compatible expert CQL; no basic lc/lemma search or lexical display, lemma/lc frequency groups or lemma/lc wordlists. Pass the corpus from a source locator to metadata and context; never reuse positions between versions. The old static profile stays offline. Both discovery routes are verified through MCP for all three versions. The v1.0 live schema includes a `pos` attribute; this does not establish tagging coverage or accuracy.
+
+### Structural metadata values
+
+`simtho_metadata_values` returns a bounded page of values for one structural field. Example: `{"attribute":"document_id","value":"Nars:Hom"}`. Exact document ID and author prefix verified through MCP; other fields are candidate modes. Counts are provider frequencies of structural values, not verified token or unique-document counts. This tool cannot associate an author with a document ID. Use hit metadata for that association. Joint struct_wordlist returned an upstream application error and is not implemented.
