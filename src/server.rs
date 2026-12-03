@@ -329,6 +329,7 @@ impl Simtho {
             "extended_frequency_display_http",
             "extended_frequency_display_mcp",
             "server_sort_http",
+            "typed_filters_sort_mcp",
         ];
         let mut profile = serde_json::json!({
             "corpus": REPORTED_CORPUS,
