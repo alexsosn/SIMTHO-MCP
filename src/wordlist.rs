@@ -149,11 +149,15 @@ impl WordlistRequest {
         if value.trim() != value
             || value.chars().count() > 128
             || value.chars().filter(|c| c.is_alphanumeric()).count() < if prefix { 3 } else { 1 }
-            || !value.chars().all(|c| c.is_alphanumeric() || matches!(c, ' ' | ':' | '-' | '_' | '\'' | '’'))
+            || !value
+                .chars()
+                .all(|c| c.is_alphanumeric() || matches!(c, ' ' | ':' | '-' | '_' | '\'' | '’'))
             || !(1..=MAX_PAGE).contains(&page)
             || !(1..=MAX_ROWS).contains(&limit)
         {
-            return Err("Supply a selective metadata literal (letters, digits, spaces, colon, hyphen, underscore or apostrophe); prefix requires three alphanumeric characters.");
+            return Err(
+                "Supply a selective metadata literal (letters, digits, spaces, colon, hyphen, underscore or apostrophe); prefix requires three alphanumeric characters.",
+            );
         }
         let pattern = if prefix { format!("{value}.*") } else { value };
         Ok(Self {
@@ -173,7 +177,12 @@ impl WordlistRequest {
     }
 
     pub fn with_corpus(mut self, corpus: CorpusId) -> Result<Self, &'static str> {
-        if corpus != CorpusId::V4 && matches!(self.attribute, Field::Lexical(WordlistAttribute::ReducedWord | WordlistAttribute::Lemma)) {
+        if corpus != CorpusId::V4
+            && matches!(
+                self.attribute,
+                Field::Lexical(WordlistAttribute::ReducedWord | WordlistAttribute::Lemma)
+            )
+        {
             return Err("Older SIMTHO corpora expose only word.");
         }
         self.corpus = corpus;
@@ -197,7 +206,15 @@ impl WordlistRequest {
             ),
             ("random", "0".into()),
             ("relfreq", "1".into()),
-            ("reldocf", if matches!(self.attribute, Field::Metadata(_)) { "0" } else { "1" }.into()),
+            (
+                "reldocf",
+                if matches!(self.attribute, Field::Metadata(_)) {
+                    "0"
+                } else {
+                    "1"
+                }
+                .into(),
+            ),
             ("wlpage", self.page.to_string()),
         ];
         if matches!(self.attribute, Field::Metadata(_)) {
@@ -473,7 +490,15 @@ pub(crate) mod tests {
     }
     #[test]
     fn metadata_request_restricts_literals_and_keeps_corpus_identity() {
-        let req = WordlistRequest::metadata(CorpusId::V2, MetadataAttribute::DocumentId, "Syn:Doc".into(), false, 1, 5).unwrap();
+        let req = WordlistRequest::metadata(
+            CorpusId::V2,
+            MetadataAttribute::DocumentId,
+            "Syn:Doc".into(),
+            false,
+            1,
+            5,
+        )
+        .unwrap();
         let params: std::collections::BTreeMap<_, _> = req.query_parameters().into_iter().collect();
         assert_eq!(params["corpname"], "simthoV2");
         assert_eq!(params["wlattr"], "doc.id");
@@ -481,26 +506,74 @@ pub(crate) mod tests {
         assert_eq!(params["reldocf"], "0");
         assert_eq!(params["format"], "json");
         for bad in ["", ".*", "a[bc]", "a\\b", " abc", "a\nb"] {
-            assert!(WordlistRequest::metadata(CorpusId::V4, MetadataAttribute::Author, bad.into(), false, 1, 5).is_err());
+            assert!(
+                WordlistRequest::metadata(
+                    CorpusId::V4,
+                    MetadataAttribute::Author,
+                    bad.into(),
+                    false,
+                    1,
+                    5
+                )
+                .is_err()
+            );
         }
-        assert!(WordlistRequest::metadata(CorpusId::V4, MetadataAttribute::Author, "ab".into(), true, 1, 5).is_err());
-        assert!(WordlistRequest::metadata(CorpusId::V4, MetadataAttribute::Author, "Syn".into(), true, 1, 51).is_err());
+        assert!(
+            WordlistRequest::metadata(
+                CorpusId::V4,
+                MetadataAttribute::Author,
+                "ab".into(),
+                true,
+                1,
+                5
+            )
+            .is_err()
+        );
+        assert!(
+            WordlistRequest::metadata(
+                CorpusId::V4,
+                MetadataAttribute::Author,
+                "Syn".into(),
+                true,
+                1,
+                51
+            )
+            .is_err()
+        );
     }
 
     #[test]
     fn metadata_frequency_does_not_claim_document_or_token_count() {
-        let req = WordlistRequest::metadata(CorpusId::V4, MetadataAttribute::DocumentId, "Syn:Doc".into(), false, 1, 5).unwrap();
+        let req = WordlistRequest::metadata(
+            CorpusId::V4,
+            MetadataAttribute::DocumentId,
+            "Syn:Doc".into(),
+            false,
+            1,
+            5,
+        )
+        .unwrap();
         let mut body = fixture();
         body["wlattr_label"] = json!("doc.id");
-        body["request"] = json!(req.filters().into_iter().collect::<std::collections::BTreeMap<_, _>>());
+        body["request"] = json!(
+            req.filters()
+                .into_iter()
+                .collect::<std::collections::BTreeMap<_, _>>()
+        );
         body["Items"][0]["str"] = json!("Syn:Doc");
         body["Items"][0]["frq"] = json!(2);
         body["totalfrq"] = json!(2);
         let table = decode_wordlist(&req, &serde_json::to_vec(&body).unwrap()).unwrap();
         assert_eq!(table.rows[0].frq, 2);
-        assert!(table.scope.contains("Count unit has not been independently established"));
+        assert!(
+            table
+                .scope
+                .contains("Count unit has not been independently established")
+        );
         body["Items"][0]["str"] = json!("Other");
-        assert_eq!(decode_wordlist(&req, &serde_json::to_vec(&body).unwrap()).unwrap_err(), DecodeError::Contradictory);
+        assert_eq!(
+            decode_wordlist(&req, &serde_json::to_vec(&body).unwrap()).unwrap_err(),
+            DecodeError::Contradictory
+        );
     }
-
 }

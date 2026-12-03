@@ -481,18 +481,29 @@ impl Simtho {
         Parameters(input): Parameters<MetadataValuesInput>,
     ) -> CallToolResult {
         let request = match WordlistRequest::metadata(
-            input.corpus, input.attribute, input.value, input.prefix, input.page, input.limit,
+            input.corpus,
+            input.attribute,
+            input.value,
+            input.prefix,
+            input.page,
+            input.limit,
         ) {
             Ok(request) => request,
             Err(message) => return error("invalid_query", message),
         };
         let Some(client) = &self.client else {
-            return error("live_disabled", "Enable bounded live access to look up metadata values.");
+            return error(
+                "live_disabled",
+                "Enable bounded live access to look up metadata values.",
+            );
         };
         match client.wordlist(&request).await {
             Ok(table) => match serde_json::to_string(&table) {
                 Ok(body) => CallToolResult::success(vec![ContentBlock::text(body)]),
-                Err(_) => error("serialization_error", "Could not serialize metadata values."),
+                Err(_) => error(
+                    "serialization_error",
+                    "Could not serialize metadata values.",
+                ),
             },
             Err(failure) => {
                 let (code, message) = describe_failure(&failure);
