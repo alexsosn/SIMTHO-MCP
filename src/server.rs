@@ -5,7 +5,7 @@ use crate::metadata::MetadataRequest;
 use crate::provenance::{SourceLocator, source_locators};
 use crate::query::{QueryInput, QueryKind, preview};
 use crate::simtho_request::{BasicRequest, FrequencyAttribute, FrequencyRequest};
-use crate::simtho_response::{PossibleDuplicate, ResultCoverage, SimthoConcordance};
+use crate::simtho_response::{PageNavigation, PossibleDuplicate, ResultCoverage, SimthoConcordance};
 use crate::transport::{SimthoClient, TransportError};
 use rmcp::{
     handler::server::wrapper::Parameters,
@@ -103,6 +103,7 @@ struct SearchOutput {
     reported_zero: bool,
     returned_hits: usize,
     result_coverage: ResultCoverage,
+    page_navigation: PageNavigation,
     possible_duplicates: Vec<PossibleDuplicate>,
     source_locators: Vec<SourceLocator>,
     concordance: SimthoConcordance,
@@ -127,6 +128,7 @@ impl Simtho {
                     reported_zero: concordance.reported_zero(),
                     returned_hits: concordance.hits.len(),
                     result_coverage: concordance.result_coverage(),
+                    page_navigation: concordance.page_navigation(),
                     possible_duplicates: concordance.possible_duplicates(),
                     source_locators: source_locators(&concordance.hits),
                     concordance,
@@ -428,6 +430,8 @@ mod tests {
             serde_json::from_str(result["content"][0]["text"].as_str().unwrap()).unwrap();
         assert_eq!(body["returned_hits"], 2);
         assert_eq!(body["result_coverage"], "subset");
+        assert_eq!(body["page_navigation"]["next_page"], 2);
+        assert_eq!(body["page_navigation"]["end_of_reported_results"], false);
         assert_eq!(body["concordance"]["reported_occurrences"], 3);
         assert_eq!(
             body["possible_duplicates"][0]["token_positions"],
