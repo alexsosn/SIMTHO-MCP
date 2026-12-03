@@ -30,11 +30,11 @@ pub struct QueryInput {
     pub text: String,
 }
 
-fn is_letter(c: char) -> bool {
+pub(crate) fn is_letter(c: char) -> bool {
     matches!(c, '\u{0710}' | '\u{0712}'..='\u{072f}' | '\u{074d}'..='\u{074f}')
 }
 
-fn literal(word: &str, reduced: bool) -> bool {
+pub(crate) fn literal(word: &str, reduced: bool) -> bool {
     let mut chars = word.chars();
     chars.next().is_some_and(is_letter)
         && chars.all(|c| {

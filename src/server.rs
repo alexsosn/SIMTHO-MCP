@@ -9,6 +9,7 @@ use crate::simtho_response::{
     PageNavigation, PossibleDuplicate, ResultCoverage, SimthoConcordance,
 };
 use crate::transport::{SimthoClient, TransportError};
+use crate::wordlist::{WordlistAttribute, WordlistRequest};
 use rmcp::{
     handler::server::wrapper::Parameters,
     model::{CallToolResult, ContentBlock},
@@ -79,6 +80,29 @@ pub struct FrequencyInput {
     /// One explicit page of at most 50 rows; default 5.
     #[serde(default = "default_page_size")]
     pub limit: u32,
+}
+
+fn default_min_frequency() -> u64 {
+    1
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+pub struct WordlistInput {
+    pub attribute: WordlistAttribute,
+    /// Syriac literal, optionally with .* at its edges (at least two letters for wildcards).
+    pub pattern: String,
+    #[serde(default = "default_min_frequency")]
+    pub min_frequency: u64,
+    /// Zero means no maximum.
+    #[serde(default)]
+    pub max_frequency: u64,
+    #[serde(default = "default_page")]
+    pub page: u32,
+    /// At most 50 rows.
+    #[serde(default = "default_page_size")]
+    pub limit: u32,
+    #[serde(default)]
+    pub include_nonwords: bool,
 }
 
 fn default_context_width() -> u32 {
@@ -175,7 +199,7 @@ impl Simtho {
             "published_positional_attributes": ["word", "lc", "lemma"],
             "documented_structural_attributes": ["doc.id", "doc.Author", "doc.Period", "doc.Translation"],
             "observed_structures": ["doc", "chapter", "para", "title", "section", "verse", "note", "book", "psalm", "subsection", "letter", "page", "line", "lemma", "sublemma", "folio", "column", "volume", "margin", "heading", "footnotes", "s", "stanza", "question", "red", "arabic"],
-            "verified_modes": ["basic", "document_restricted_cql", "fullref_http", "hit_metadata_mcp", "frequency_http", "frequency_mcp", "context_http", "context_mcp", "lexical_attributes_http", "lemma_frequency_http", "lexical_attributes_mcp", "pagination_mcp", "zero_mcp", "lemma_mcp", "reduced_phrase_mcp"],
+            "verified_modes": ["basic", "document_restricted_cql", "fullref_http", "hit_metadata_mcp", "frequency_http", "frequency_mcp", "context_http", "context_mcp", "lexical_attributes_http", "lemma_frequency_http", "lexical_attributes_mcp", "pagination_mcp", "zero_mcp", "lemma_mcp", "reduced_phrase_mcp", "wordlist_http"],
             "validation_date": "2026-12-03",
             "validation_run": "https://github.com/alexsosn/SIMTHO-MCP/actions/runs/46981178083",
             "cql_validation_run": "https://github.com/alexsosn/SIMTHO-MCP/actions/runs/46987510252",
@@ -188,6 +212,7 @@ impl Simtho {
             "lexical_mcp_validation_run": "https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47083667224",
             "pagination_validation_run": "https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47099014634",
             "zero_lemma_phrase_validation_run": "https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47099624712",
+            "wordlist_http_validation_run": "https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47176345213",
             "lemma_disambiguation": "not established; see corpus-provided raw attr values and docs/lemma-semantics.md",
             "observed_api_version": "open-5.63.9",
             "observed_manatee_version": "2.36.7-open-2.223.6",
@@ -295,6 +320,38 @@ impl Simtho {
                     "serialization_error",
                     "Could not serialize frequency table.",
                 ),
+            },
+            Err(failure) => {
+                let (code, message) = describe_failure(&failure);
+                error(code, message)
+            }
+        }
+    }
+
+    #[tool(
+        description = "Return a bounded frequency-ranked SIMTHO vocabulary list for word, reduced_word or lemma. Use a selective Syriac literal or edge wildcard; no arbitrary regex or whole-corpus enumeration. Counts are provider-reported token frequencies. Live access must be enabled."
+    )]
+    async fn simtho_wordlist(
+        &self,
+        Parameters(input): Parameters<WordlistInput>,
+    ) -> CallToolResult {
+        let request = match WordlistRequest::new(
+            input.attribute, input.pattern, input.min_frequency, input.max_frequency,
+            input.page, input.limit, input.include_nonwords,
+        ) {
+            Ok(request) => request,
+            Err(message) => return error("invalid_query", message),
+        };
+        let Some(client) = &self.client else {
+            return error(
+                "live_disabled",
+                "No live retrieval. Explicitly enable bounded live access in the local server configuration.",
+            );
+        };
+        match client.wordlist(&request).await {
+            Ok(table) => match serde_json::to_string(&table) {
+                Ok(body) => CallToolResult::success(vec![ContentBlock::text(body)]),
+                Err(_) => error("serialization_error", "Could not serialize wordlist."),
             },
             Err(failure) => {
                 let (code, message) = describe_failure(&failure);
@@ -637,4 +694,31 @@ mod tests {
         assert!(body.get("leftlink").is_none());
         server.join().unwrap();
     }
+    #[tokio::test]
+    async fn wordlist_handler_preserves_frequencies_and_scope() {
+        let (client, server) = fixed(
+            "200 OK",
+            include_bytes!("../tests/fixtures/synthetic_wordlist.json").to_vec(),
+            "",
+        );
+        let service = Simtho::new(Some(client));
+        let result = service.simtho_wordlist(Parameters(WordlistInput {
+            attribute: WordlistAttribute::ReducedWord,
+            pattern: "ܡܠܟܐ".into(),
+            min_frequency: 1,
+            max_frequency: 0,
+            page: 1,
+            limit: 5,
+            include_nonwords: false,
+        })).await;
+        let result = serde_json::to_value(result).unwrap();
+        assert_ne!(result["isError"], true);
+        let body: serde_json::Value =
+            serde_json::from_str(result["content"][0]["text"].as_str().unwrap()).unwrap();
+        assert_eq!(body["rows"][0]["frq"], 7);
+        assert_eq!(body["attribute"], "lc");
+        assert!(body["rows"][0]["reldocf"].is_null());
+        server.join().unwrap();
+    }
+
 }

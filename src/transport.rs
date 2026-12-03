@@ -9,6 +9,7 @@ use crate::metadata::{
 };
 use crate::simtho_request::{BasicRequest, CONCORDANCE_URL, FREQUENCY_URL, FrequencyRequest};
 use crate::simtho_response::{SimthoConcordance, decode_concordance};
+use crate::wordlist::{MAX_WORDLIST_BYTES, WORDLIST_URL, Wordlist, WordlistRequest, decode_wordlist};
 use reqwest::{Client, RequestBuilder, StatusCode, header};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -63,6 +64,7 @@ pub struct SimthoClient {
     metadata_endpoint: String,
     frequency_endpoint: String,
     context_endpoint: String,
+    wordlist_endpoint: String,
     gate: Arc<Mutex<Gate>>,
 }
 
@@ -75,6 +77,7 @@ impl SimthoClient {
             FULLREF_URL.to_owned(),
             FREQUENCY_URL.to_owned(),
             CONTEXT_URL.to_owned(),
+            WORDLIST_URL.to_owned(),
             DEADLINE,
         )
     }
@@ -84,6 +87,7 @@ impl SimthoClient {
         metadata_endpoint: String,
         frequency_endpoint: String,
         context_endpoint: String,
+        wordlist_endpoint: String,
         timeout: Duration,
     ) -> Result<Self, TransportError> {
         let client = Client::builder()
@@ -101,6 +105,7 @@ impl SimthoClient {
             metadata_endpoint,
             frequency_endpoint,
             context_endpoint,
+            wordlist_endpoint,
             gate: Arc::new(Mutex::new(Gate::default())),
         })
     }
@@ -158,6 +163,11 @@ impl SimthoClient {
             decode_context(request, body)
         })
         .await
+    }
+
+    pub async fn wordlist(&self, request: &WordlistRequest) -> Result<Wordlist, TransportError> {
+        let builder = self.client.get(&self.wordlist_endpoint).query(&request.query_parameters());
+        self.fetch(builder, MAX_WORDLIST_BYTES, |body| decode_wordlist(request, body)).await
     }
 
     async fn fetch<T>(
@@ -298,6 +308,7 @@ pub(crate) mod tests {
             format!("http://{address}/fullref"),
             format!("http://{address}/freqml"),
             format!("http://{address}/widectx"),
+            format!("http://{address}/wordlist"),
             DEADLINE,
         )
         .unwrap();
@@ -468,6 +479,7 @@ pub(crate) mod tests {
             client.metadata_endpoint,
             client.frequency_endpoint,
             client.context_endpoint,
+            client.wordlist_endpoint,
             Duration::from_millis(50),
         )
         .unwrap();
@@ -574,4 +586,23 @@ pub(crate) mod tests {
             Err(TransportError::Stopped)
         );
     }
+    #[tokio::test]
+    async fn wordlist_get_uses_shared_gate_and_encoded_pattern() {
+        let (client, server) = fixed(
+            "200 OK",
+            include_bytes!("../tests/fixtures/synthetic_wordlist.json").to_vec(),
+            "",
+        );
+        let result = client.wordlist(&crate::wordlist::tests::request()).await.unwrap();
+        assert_eq!(result.rows[0].frq, 7);
+        assert_eq!(
+            client.search(&request()).await.unwrap_err(),
+            TransportError::Cooldown
+        );
+        let raw = server.join().unwrap();
+        assert!(raw.starts_with("GET /wordlist?"));
+        assert!(raw.contains("wlattr=lc"));
+        assert!(raw.contains("wlmaxitems=5"));
+    }
+
 }

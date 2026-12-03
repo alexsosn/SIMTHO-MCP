@@ -79,3 +79,7 @@ The code license does not apply to the upstream corpus or its editions.
 ### Lexical annotation display
 
 Optional `include_lexical_attributes: true` on `simtho_search` and `simtho_search_cql` requests `word,lc,lemma` with five tokens of context per side. The original `attr` strings are preserved in segments; they are not split, normalized or promoted to disambiguated lexical IDs. Direct HTTP and Rust MCP lexical display calls are verified for one document-restricted CQL query. See [lemma semantics](docs/lemma-semantics.md).
+
+### Corpus wordlists
+
+`simtho_wordlist` returns one frequency-ranked vocabulary page, with `attribute` (`word`, `reduced_word`, `lemma`), `pattern` (Syriac literal with optional `.*` at either edge; at least two letters for wildcard patterns), `min_frequency` (default 1), `max_frequency` (0 means unbounded), `page` (1), `limit` (5, max 50), and `include_nonwords` (false). Arbitrary regex and whole-vocabulary enumeration are intentionally excluded from this first slice. Exact reduced-form HTTP route verified; other options and MCP integration require live verification. See [wordlists](docs/wordlist.md).

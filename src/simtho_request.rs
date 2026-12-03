@@ -268,7 +268,7 @@ impl FrequencyRequest {
 
 /// Percent encoding for individual components inside the nested UI URL.
 /// The outer form body is serialized separately by the HTTP client.
-fn encode_component(value: &str) -> String {
+pub(crate) fn encode_component(value: &str) -> String {
     let mut encoded = String::new();
     for byte in value.bytes() {
         if byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'.' | b'_' | b'~') {
