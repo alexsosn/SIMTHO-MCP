@@ -216,8 +216,10 @@ pub fn decode_concordance(
             .as_deref()
             .is_some_and(|a| a != request.attributes())
         || (request.attributes() != "word" && wire.request.attrs.is_none())
-        || (request.explicit_left_context() && wire.request.kwicleftctx.as_deref() != Some(request.left_context_width().as_str()))
-        || (request.explicit_right_context() && wire.request.kwicrightctx.as_deref() != Some(request.right_context_width().as_str()))
+        || (request.explicit_left_context()
+            && wire.request.kwicleftctx.as_deref() != Some(request.left_context_width().as_str()))
+        || (request.explicit_right_context()
+            && wire.request.kwicrightctx.as_deref() != Some(request.right_context_width().as_str()))
     {
         return Err(DecodeError::Contradictory);
     }
@@ -528,9 +530,14 @@ mod tests {
         assert_eq!(result.requested_left_context, "3#");
         assert_eq!(result.echoed_right_context.as_deref(), Some("7#"));
         body["request"]["kwicrightctx"] = json!("8#");
-        assert_eq!(decode_concordance(&request, &serde_json::to_vec(&body).unwrap()).unwrap_err(), DecodeError::Contradictory);
+        assert_eq!(
+            decode_concordance(&request, &serde_json::to_vec(&body).unwrap()).unwrap_err(),
+            DecodeError::Contradictory
+        );
         body["request"]["kwicrightctx"] = json!(null);
-        assert_eq!(decode_concordance(&request, &serde_json::to_vec(&body).unwrap()).unwrap_err(), DecodeError::Contradictory);
+        assert_eq!(
+            decode_concordance(&request, &serde_json::to_vec(&body).unwrap()).unwrap_err(),
+            DecodeError::Contradictory
+        );
     }
-
 }
