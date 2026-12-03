@@ -1,6 +1,6 @@
 # SIMTHO feature coverage
 
-Status at 2026-12-03, feature/corpus-discovery. This describes the development stack, not the current main branch or a published release. A verified example does not validate every option. Evidence is dated, not a live health check.
+Status at 2026-12-04, feature/concordance-export-links. This describes the development stack, not the current main branch or a published release. A verified example does not validate every option. Evidence is dated, not a live health check.
 
 | Web capability | Route | MCP | Evidence / limitation | Issue |
 |---|---|---|---|---|
@@ -8,11 +8,11 @@ Status at 2026-12-03, feature/corpus-discovery. This describes the development s
 | Exact word and expert CQL | concordance | simtho_search, simtho_search_cql | [V4 live](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/46987510252); [V2/V3b exact word live](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47182688965); other CQL candidate | #5, #23 |
 | Lemma / reduced phrase | concordance | simtho_search | [V4 live](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47099624712); attributes not present in legacy schemas | #6, #16, #23 |
 | Paging / explicit zero | concordance | simtho_search, simtho_search_cql | [Pages](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47099014634), [zero](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47099624712); zero is not proof of global absence | #20 |
-| Lexical display | concordance | include_lexical_attributes | [V4 live](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47083667224); raw annotations only; [POS + asymmetric context HTTP verified](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47214758296) | #16, #27 |
+| Lexical display | concordance | include_lexical_attributes | [V4 live](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47083667224); raw annotations only; [POS + asymmetric context HTTP verified](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47214758296), [MCP verified](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47215840734) | #16, #27 |
 | Citation metadata | fullref | simtho_hit_metadata | [V4 live](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47074826989); [V2/V3b live](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47182688965); bibliography not independently verified | #13 |
 | Image crops | concordance | source_locators | V4 observed IIIF URLs; no scan fetching or page inference | #12 |
 | Wider context | widectx | simtho_get_context | [V4 live](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47080365010); document boundaries unverified | #15 |
-| Frequency distribution | freqml | simtho_frequency | [V4 live](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47078975849); [one and three grouping levels incl. genre/meter HTTP verified](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47214758296); neighboring context/sort pending | #14, #27 |
+| Frequency distribution | freqml | simtho_frequency | [V4 live](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47078975849); [one and three grouping levels incl. genre/meter HTTP verified](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47214758296); [MCP verified](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47215840734); neighboring context/sort pending | #14, #27 |
 | Vocabulary list | wordlist | simtho_wordlist | [V4 exact lc live](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47177253383), count agrees with CQL; other modes candidate | #22 |
 | Corpus list | corpora | simtho_list_corpora | [Live](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47179123367), three known IDs | #23 |
 | Corpus schema | corp_info | simtho_live_corpus_info | Same live run, all three schemas; V2/V3b word only, V4 word/lc/lemma/pos | #23 |
@@ -21,7 +21,8 @@ Status at 2026-12-03, feature/corpus-discovery. This describes the development s
 | Collocations | collx | simtho_collocations | [Word, +/-2, frequency sort HTTP verified](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47189485660); [Word/cooccurrence and lemma/MI MCP verified](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47210890981); other options pending | #25 |
 | Keywords | extract_keywords | simtho_keywords | [Exact case-sensitive word V4/V3b HTTP verified](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47211334263); [MCP/wordlist equivalence verified](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47212054711); other pairs/patterns pending; overlapping versions | #26 |
 | Typed metadata filters / richer views | concordance/freqml | partial, expert CQL | Field names discovered, values and modes need validation | #27 |
-| Sorting / result filters / export / UI URLs | candidate UI operations | pending | Do not imply sorting a single local page is global sorting | #28 |
+| Search links / bounded TSV | local projection | simtho_search, simtho_search_cql | Locally generated query URL; browser replay unverified. Optional one-page export, no further HTTP. CI pending | #28 |
+| Server-side sorting / context filters | candidate UI operations | pending | Do not imply sorting a single local page is global sorting | #28 |
 | Parallel concordance | deployment-dependent | not established | All three live corpus entries and schemas report no alignments | #29 |
 | Read-only subcorpus selection | deployment-dependent | not established | All three live schemas report no subcorpora | #29 |
 | Word Sketch, Sketch Difference, thesaurus, n-grams, trends | standard commercial functionality | out of scope unless deployment proves otherwise | Standard NoSketch feature comparison excludes these; a menu label is insufficient | #29 |

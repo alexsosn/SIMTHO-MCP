@@ -107,3 +107,7 @@ Optional `include_lexical_attributes: true` on `simtho_search` and `simtho_searc
 ### Extended frequency and display options
 
 Frequency tables accept one to three distinct grouping attributes, including genre (`doc.Genre`) and meter (`doc.Meter`). Both single-level genre and three-level genre/meter/word returned five matching occurrences in bounded HTTP diagnostics. Search and CQL tools accept `include_pos` (implies raw word/lc/lemma/POS display in v1.0) plus optional `left_context` and `right_context`, each 1–50 in the provider's `#` syntax, not independently verified token counts. Defaults remain unchanged. Exact 3#/7# display HTTP verified; MCP replay pending. These settings expose raw annotations, not validated POS or morphology.
+
+### Search links and bounded page export
+
+Search tools return a locally constructed `query_url` for reopening the original query in SIMTHO; the exact page and UI view are not guaranteed and browser replay has not been verified. Set `export_tsv: true` to additionally serialize the same retrieved page as `page_export.content` (TSV with JSON-valued cells, including corpus, query, coverage, position, raw segment arrays and source crop locators). Split on tabs and newlines then JSON-decode cells; this is a machine-readable format rather than a spreadsheet-ready display. Default JSON response stays unchanged apart from the query link. No additional network calls, sorting or paging. If local export exceeds its 1 MiB cap, the normal concordance remains available with a separate export error.

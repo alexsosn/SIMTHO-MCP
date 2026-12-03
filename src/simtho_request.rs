@@ -201,6 +201,12 @@ impl BasicRequest {
         ]
     }
 
+    /// Reopen the original search, not an exact snapshot of its response page.
+    /// No provider-supplied URL or session information is used.
+    pub fn query_url(&self) -> String {
+        self.form_parameters().remove(0).1
+    }
+
     /// Candidate form body; a browser capture contained results_url, but its
     /// necessity and the minimal accepted fragment have not been established.
     /// The original browser URL had a stale keyword; construct a coherent URL

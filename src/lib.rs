@@ -3,6 +3,7 @@ pub mod catalogue;
 pub mod collocations;
 pub mod context;
 pub mod corpus;
+pub mod export;
 pub mod frequency;
 pub mod keywords;
 pub mod metadata;

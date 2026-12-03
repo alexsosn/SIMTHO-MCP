@@ -4,6 +4,7 @@ use crate::catalogue::{CatalogueRequest, DocumentFilter};
 use crate::collocations::{CollocationOptions, CollocationRequest};
 use crate::context::ContextRequest;
 use crate::corpus::CorpusId;
+use crate::export::{PageExport, export_page};
 use crate::keywords::{KeywordOptions, KeywordRequest};
 use crate::metadata::MetadataRequest;
 use crate::provenance::{SourceLocator, source_locators};
@@ -37,6 +38,9 @@ fn default_page_size() -> u32 {
 
 #[derive(Debug, Deserialize, JsonSchema)]
 pub struct SearchInput {
+    /// Also serialize this retrieved page as TSV with JSON cells. No additional requests.
+    #[serde(default)]
+    pub export_tsv: bool,
     /// Corpus identity; pass the same ID from source locators. Defaults to v1.0.
     #[serde(default)]
     pub corpus: CorpusId,
@@ -64,6 +68,9 @@ pub struct SearchInput {
 
 #[derive(Debug, Deserialize, JsonSchema)]
 pub struct CqlInput {
+    /// Also serialize this retrieved page as TSV with JSON cells. No additional requests.
+    #[serde(default)]
+    pub export_tsv: bool,
     /// Corpus identity; pass the same ID from source locators. Defaults to v1.0.
     #[serde(default)]
     pub corpus: CorpusId,
@@ -199,6 +206,12 @@ pub struct ContextInput {
 
 #[derive(Serialize)]
 struct SearchOutput {
+    query_url: String,
+    query_url_scope: &'static str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    page_export: Option<PageExport>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    page_export_error: Option<&'static str>,
     scope: &'static str,
     reported_zero: bool,
     returned_hits: usize,
@@ -214,7 +227,7 @@ impl Simtho {
         Self { client }
     }
 
-    async fn execute(&self, request: BasicRequest) -> CallToolResult {
+    async fn execute(&self, request: BasicRequest, export_tsv: bool) -> CallToolResult {
         let Some(client) = &self.client else {
             return error(
                 "live_disabled",
@@ -223,7 +236,19 @@ impl Simtho {
         };
         match client.search(&request).await {
             Ok(concordance) => {
+                let (page_export, page_export_error) = if export_tsv {
+                    match export_page(request.corpus(), &concordance) {
+                        Ok(export) => (Some(export), None),
+                        Err(message) => (None, Some(message)),
+                    }
+                } else {
+                    (None, None)
+                };
                 let output = SearchOutput {
+                    query_url: request.query_url(),
+                    query_url_scope: "Locally generated SIMTHO link to reopen the original query; UI replay, exact page and display settings not independently verified.",
+                    page_export,
+                    page_export_error,
                     scope: "One SIMTHO response page; occurrence counts are not unique literary attestations. reported_zero means the provider explicitly reported a finished zero count, not independently established absence. Coverage can remain unknown. Verify OCR and edition locators against the source.",
                     reported_zero: concordance.reported_zero(),
                     returned_hits: concordance.hits.len(),
@@ -293,6 +318,7 @@ impl Simtho {
             "keywords_http",
             "keywords_mcp",
             "extended_frequency_display_http",
+            "extended_frequency_display_mcp",
         ];
         let mut profile = serde_json::json!({
             "corpus": REPORTED_CORPUS,
@@ -437,7 +463,7 @@ impl Simtho {
                     .with_display(input.include_pos, input.left_context, input.right_context)
                     .and_then(|request| request.with_corpus(input.corpus))
                 {
-                    Ok(request) => self.execute(request).await,
+                    Ok(request) => self.execute(request, input.export_tsv).await,
                     Err(message) => error("invalid_query", message),
                 }
             }
@@ -754,7 +780,7 @@ impl Simtho {
                     .with_display(input.include_pos, input.left_context, input.right_context)
                     .and_then(|request| request.with_corpus(input.corpus))
                 {
-                    Ok(request) => self.execute(request).await,
+                    Ok(request) => self.execute(request, input.export_tsv).await,
                     Err(message) => error("invalid_query", message),
                 }
             }
@@ -825,6 +851,7 @@ mod tests {
         let service = Simtho::new(Some(client));
         let result = service
             .simtho_search(Parameters(SearchInput {
+                export_tsv: true,
                 corpus: CorpusId::V4,
                 text: "ܡܠܟܐ".into(),
                 kind: None,
@@ -840,6 +867,8 @@ mod tests {
         assert_ne!(result["isError"], true);
         let body: serde_json::Value =
             serde_json::from_str(result["content"][0]["text"].as_str().unwrap()).unwrap();
+        assert!(body["query_url"].as_str().unwrap().starts_with("https://simtho.bethmardutho.org/#concordance?"));
+        assert_eq!(body["page_export"]["row_count"], 2);
         assert_eq!(body["returned_hits"], 2);
         assert_eq!(body["result_coverage"], "subset");
         assert_eq!(body["page_navigation"]["next_page"], 2);
@@ -934,6 +963,7 @@ mod tests {
                         let body: serde_json::Value =
                             serde_json::from_str(result["content"][0]["text"].as_str().unwrap())
                                 .unwrap();
+                        assert!(body.get("page_export").is_none());
                         assert_eq!(body["returned_hits"], 2);
                         assert_eq!(body["concordance"]["reported_occurrences"], 3);
                         assert_eq!(
