@@ -259,7 +259,7 @@ impl Simtho {
             "published_positional_attributes": ["word", "lc", "lemma"],
             "documented_structural_attributes": ["doc.id", "doc.Author", "doc.Period", "doc.Translation"],
             "observed_structures": ["doc", "chapter", "para", "title", "section", "verse", "note", "book", "psalm", "subsection", "letter", "page", "line", "lemma", "sublemma", "folio", "column", "volume", "margin", "heading", "footnotes", "s", "stanza", "question", "red", "arabic"],
-            "verified_modes": ["basic", "document_restricted_cql", "fullref_http", "hit_metadata_mcp", "frequency_http", "frequency_mcp", "context_http", "context_mcp", "lexical_attributes_http", "lemma_frequency_http", "lexical_attributes_mcp", "pagination_mcp", "zero_mcp", "lemma_mcp", "reduced_phrase_mcp", "wordlist_http", "wordlist_mcp", "corpora_http", "corp_info_http", "corpus_discovery_mcp", "legacy_word_metadata_mcp", "metadata_values_http", "metadata_values_mcp", "document_anchor_http", "document_catalogue_mcp", "collx_http", "collx_mcp", "keywords_http"],
+            "verified_modes": ["basic", "document_restricted_cql", "fullref_http", "hit_metadata_mcp", "frequency_http", "frequency_mcp", "context_http", "context_mcp", "lexical_attributes_http", "lemma_frequency_http", "lexical_attributes_mcp", "pagination_mcp", "zero_mcp", "lemma_mcp", "reduced_phrase_mcp", "wordlist_http", "wordlist_mcp", "corpora_http", "corp_info_http", "corpus_discovery_mcp", "legacy_word_metadata_mcp", "metadata_values_http", "metadata_values_mcp", "document_anchor_http", "document_catalogue_mcp", "collx_http", "collx_mcp", "keywords_http", "keywords_mcp"],
             "validation_date": "2026-12-03",
             "validation_run": "https://github.com/alexsosn/SIMTHO-MCP/actions/runs/46981178083",
             "cql_validation_run": "https://github.com/alexsosn/SIMTHO-MCP/actions/runs/46987510252",
@@ -284,6 +284,7 @@ impl Simtho {
             "collx_http_validation_run": "https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47189485660",
             "collx_mcp_validation_run": "https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47210890981",
             "keywords_http_validation_run": "https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47211334263",
+            "keywords_mcp_validation_run": "https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47212054711",
             "observed_positional_attributes": ["word", "lc", "lemma", "pos"],
             "lemma_disambiguation": "not established; see corpus-provided raw attr values and docs/lemma-semantics.md",
             "observed_api_version": "open-5.63.9",
@@ -492,7 +493,7 @@ impl Simtho {
     }
 
     #[tool(
-        description = "Compare a selective case-sensitive Syriac word pattern across two distinct SIMTHO versions, returning focus/reference frequencies and reported Simple Maths keyness (N=1). Versions overlap; no independence or historical-change claim. Exact word V4/V3b HTTP verified; other pairs and patterns are candidates. Live access must be enabled."
+        description = "Compare a selective case-sensitive Syriac word pattern across two distinct SIMTHO versions, returning focus/reference frequencies and reported Simple Maths keyness (N=1). Versions overlap; no independence or historical-change claim. Exact word V4/V3b verified through MCP and independent wordlists; other pairs and patterns are candidates. Live access must be enabled."
     )]
     async fn simtho_keywords(
         &self,
