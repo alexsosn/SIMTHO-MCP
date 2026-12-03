@@ -92,7 +92,10 @@ impl WordlistRequest {
             ("wlicase", "0".into()),
             ("wlmaxfreq", self.max_frequency.to_string()),
             ("wltype", "simple".into()),
-            ("include_nonwords", u8::from(self.include_nonwords).to_string()),
+            (
+                "include_nonwords",
+                u8::from(self.include_nonwords).to_string(),
+            ),
             ("random", "0".into()),
             ("relfreq", "1".into()),
             ("reldocf", "1".into()),
@@ -244,13 +247,20 @@ pub(crate) mod tests {
     use serde_json::json;
 
     pub(crate) fn request() -> WordlistRequest {
-        WordlistRequest::new(WordlistAttribute::ReducedWord, "ܡܠܟܐ".into(), 1, 0, 1, 5, false)
-            .unwrap()
+        WordlistRequest::new(
+            WordlistAttribute::ReducedWord,
+            "ܡܠܟܐ".into(),
+            1,
+            0,
+            1,
+            5,
+            false,
+        )
+        .unwrap()
     }
 
     fn fixture() -> Value {
-        serde_json::from_slice(include_bytes!("../tests/fixtures/synthetic_wordlist.json"))
-            .unwrap()
+        serde_json::from_slice(include_bytes!("../tests/fixtures/synthetic_wordlist.json")).unwrap()
     }
 
     fn decode(body: &Value) -> Result<Wordlist, DecodeError> {
@@ -260,21 +270,41 @@ pub(crate) mod tests {
     #[test]
     fn restricts_patterns_and_numeric_bounds() {
         for pattern in [".*", ".*ܐ", "ܡܠ[ܟܐ]", "ܡܠܟܐ\n", "ܡܠܟ̈ܐ", ""] {
-            assert!(WordlistRequest::new(
-                WordlistAttribute::ReducedWord, pattern.into(), 1, 0, 1, 5, false
-            ).is_err());
+            assert!(
+                WordlistRequest::new(
+                    WordlistAttribute::ReducedWord,
+                    pattern.into(),
+                    1,
+                    0,
+                    1,
+                    5,
+                    false
+                )
+                .is_err()
+            );
         }
         for pattern in ["ܡܠܟܐ", "ܡܠ.*", ".*ܟܐ", ".*ܡܠ.*"] {
-            assert!(WordlistRequest::new(
-                WordlistAttribute::ReducedWord, pattern.into(), 1, 0, 1, 5, false
-            ).is_ok());
+            assert!(
+                WordlistRequest::new(
+                    WordlistAttribute::ReducedWord,
+                    pattern.into(),
+                    1,
+                    0,
+                    1,
+                    5,
+                    false
+                )
+                .is_ok()
+            );
         }
-        assert!(WordlistRequest::new(
-            WordlistAttribute::Word, "ܡܠܟ̈ܐ".into(), 3, 2, 1, 5, false
-        ).is_err());
-        assert!(WordlistRequest::new(
-            WordlistAttribute::Word, "ܡܠܟ̈ܐ".into(), 1, 0, 1, 51, false
-        ).is_err());
+        assert!(
+            WordlistRequest::new(WordlistAttribute::Word, "ܡܠܟ̈ܐ".into(), 3, 2, 1, 5, false)
+                .is_err()
+        );
+        assert!(
+            WordlistRequest::new(WordlistAttribute::Word, "ܡܠܟ̈ܐ".into(), 1, 0, 1, 51, false)
+                .is_err()
+        );
     }
 
     #[test]
@@ -316,7 +346,13 @@ pub(crate) mod tests {
         body["totalfrq"] = json!(null);
         body["Items"] = json!([]);
         assert_eq!(decode(&body).unwrap().row_coverage, TableCoverage::Unknown);
-        assert_eq!(decode(&json!({"error":"unavailable"})).unwrap_err(), DecodeError::UpstreamError);
-        assert_eq!(decode_wordlist(&request(), &vec![0; MAX_WORDLIST_BYTES + 1]).unwrap_err(), DecodeError::Oversized);
+        assert_eq!(
+            decode(&json!({"error":"unavailable"})).unwrap_err(),
+            DecodeError::UpstreamError
+        );
+        assert_eq!(
+            decode_wordlist(&request(), &vec![0; MAX_WORDLIST_BYTES + 1]).unwrap_err(),
+            DecodeError::Oversized
+        );
     }
 }

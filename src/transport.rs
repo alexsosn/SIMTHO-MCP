@@ -9,7 +9,9 @@ use crate::metadata::{
 };
 use crate::simtho_request::{BasicRequest, CONCORDANCE_URL, FREQUENCY_URL, FrequencyRequest};
 use crate::simtho_response::{SimthoConcordance, decode_concordance};
-use crate::wordlist::{MAX_WORDLIST_BYTES, WORDLIST_URL, Wordlist, WordlistRequest, decode_wordlist};
+use crate::wordlist::{
+    MAX_WORDLIST_BYTES, WORDLIST_URL, Wordlist, WordlistRequest, decode_wordlist,
+};
 use reqwest::{Client, RequestBuilder, StatusCode, header};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -166,8 +168,14 @@ impl SimthoClient {
     }
 
     pub async fn wordlist(&self, request: &WordlistRequest) -> Result<Wordlist, TransportError> {
-        let builder = self.client.get(&self.wordlist_endpoint).query(&request.query_parameters());
-        self.fetch(builder, MAX_WORDLIST_BYTES, |body| decode_wordlist(request, body)).await
+        let builder = self
+            .client
+            .get(&self.wordlist_endpoint)
+            .query(&request.query_parameters());
+        self.fetch(builder, MAX_WORDLIST_BYTES, |body| {
+            decode_wordlist(request, body)
+        })
+        .await
     }
 
     async fn fetch<T>(
@@ -593,7 +601,10 @@ pub(crate) mod tests {
             include_bytes!("../tests/fixtures/synthetic_wordlist.json").to_vec(),
             "",
         );
-        let result = client.wordlist(&crate::wordlist::tests::request()).await.unwrap();
+        let result = client
+            .wordlist(&crate::wordlist::tests::request())
+            .await
+            .unwrap();
         assert_eq!(result.rows[0].frq, 7);
         assert_eq!(
             client.search(&request()).await.unwrap_err(),
@@ -604,5 +615,4 @@ pub(crate) mod tests {
         assert!(raw.contains("wlattr=lc"));
         assert!(raw.contains("wlmaxitems=5"));
     }
-
 }

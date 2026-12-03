@@ -336,8 +336,13 @@ impl Simtho {
         Parameters(input): Parameters<WordlistInput>,
     ) -> CallToolResult {
         let request = match WordlistRequest::new(
-            input.attribute, input.pattern, input.min_frequency, input.max_frequency,
-            input.page, input.limit, input.include_nonwords,
+            input.attribute,
+            input.pattern,
+            input.min_frequency,
+            input.max_frequency,
+            input.page,
+            input.limit,
+            input.include_nonwords,
         ) {
             Ok(request) => request,
             Err(message) => return error("invalid_query", message),
@@ -702,15 +707,17 @@ mod tests {
             "",
         );
         let service = Simtho::new(Some(client));
-        let result = service.simtho_wordlist(Parameters(WordlistInput {
-            attribute: WordlistAttribute::ReducedWord,
-            pattern: "ܡܠܟܐ".into(),
-            min_frequency: 1,
-            max_frequency: 0,
-            page: 1,
-            limit: 5,
-            include_nonwords: false,
-        })).await;
+        let result = service
+            .simtho_wordlist(Parameters(WordlistInput {
+                attribute: WordlistAttribute::ReducedWord,
+                pattern: "ܡܠܟܐ".into(),
+                min_frequency: 1,
+                max_frequency: 0,
+                page: 1,
+                limit: 5,
+                include_nonwords: false,
+            }))
+            .await;
         let result = serde_json::to_value(result).unwrap();
         assert_ne!(result["isError"], true);
         let body: serde_json::Value =
@@ -720,5 +727,4 @@ mod tests {
         assert!(body["rows"][0]["reldocf"].is_null());
         server.join().unwrap();
     }
-
 }
