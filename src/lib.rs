@@ -8,3 +8,4 @@ pub mod server;
 pub mod simtho_request;
 pub mod simtho_response;
 pub mod transport;
+pub mod wordlist;

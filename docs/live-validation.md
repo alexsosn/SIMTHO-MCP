@@ -62,3 +62,9 @@ Run only independently useful, narrowly scoped diagnostics following the access 
 ## Corrected zero and lexical search, 2026-12-03
 
 [Diagnostic 47099624712](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47099624712) passed all three paced calls. Impossible same-token conjunction: 0/0, finished, omitted limit, `reported_zero=true`, coverage unknown (0.751 s). Literal lemma ܐܣܛܠܐ: 848 reported hits (0.511 s), matching Benabdellah's published count; one hit returned. Reduced phrase ܡܠܬܐ ܕܐܠܗܐ: 729 reported hits (1.003 s), one hit returned with length two. Neither positive search proves corpus-wide recall. CI 47099573832 passed 63 tests; audit 47099573820 passed on 012e514.
+
+## Wordlist HTTP, 2026-12-03
+
+[Diagnostic 47176345213](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47176345213) returned HTTP 200 application/json (785 bytes) for exact reduced spelling ܕܪܕ, limit five rows, page one. One row, frq 34, relfreq 1.27111, total=1, totalfrq=34, lastpage=1, wllimit=0; matching request echo, wlattr_label=lc. reldocf requested but missing from row. This is a reduced-form count, not the earlier basic search's 38 lc-or-lemma matches. Independent exact CQL comparison and live MCP wordlist replay pending.
+
+[Wordlist MCP comparison 47177253383](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47177253383), based on 9b2e87b, passed formatting, lint, 69 tests, build and smoke. Exact lc wordlist returned one row, 34 tokens, relfreq 1.27111, all_reported_rows_returned in 0.539 s. After 10.2 seconds, equivalent [lc="ܕܪܕ"] CQL returned finished counts 34/34. Both agree. Native candidate matrix 47177090094 passed on all three platforms. Other wordlist modes remain unverified.
