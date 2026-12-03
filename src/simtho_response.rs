@@ -29,6 +29,8 @@ struct Echo {
     pagesize: NumberOrString,
     concordance_query: Value,
     attrs: Option<String>,
+    kwicleftctx: Option<String>,
+    kwicrightctx: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -55,6 +57,10 @@ pub struct SimthoConcordance {
     pub requested_query: Value,
     pub requested_attributes: &'static str,
     pub echoed_attributes: Option<String>,
+    pub requested_left_context: String,
+    pub requested_right_context: String,
+    pub echoed_left_context: Option<String>,
+    pub echoed_right_context: Option<String>,
     pub lexical_annotation_note: &'static str,
     pub effective_queries: Option<Vec<String>>,
     pub page: u32,
@@ -210,6 +216,10 @@ pub fn decode_concordance(
             .as_deref()
             .is_some_and(|a| a != request.attributes())
         || (request.attributes() != "word" && wire.request.attrs.is_none())
+        || (request.explicit_left_context()
+            && wire.request.kwicleftctx.as_deref() != Some(request.left_context_width().as_str()))
+        || (request.explicit_right_context()
+            && wire.request.kwicrightctx.as_deref() != Some(request.right_context_width().as_str()))
     {
         return Err(DecodeError::Contradictory);
     }
@@ -242,7 +252,11 @@ pub fn decode_concordance(
         requested_query,
         requested_attributes: request.attributes(),
         echoed_attributes: wire.request.attrs,
-        lexical_annotation_note: "Raw attr strings are provider-rendered; lemma accuracy, separator semantics and contextual disambiguation are not established. A search match is not a validated morphological analysis.",
+        requested_left_context: request.left_context_width(),
+        requested_right_context: request.right_context_width(),
+        echoed_left_context: wire.request.kwicleftctx,
+        echoed_right_context: wire.request.kwicrightctx,
+        lexical_annotation_note: "Raw attr strings are provider-rendered; lemma/POS accuracy, separator semantics and contextual disambiguation are not established. Context widths use provider # units, not verified token counts. A search match is not a validated morphological analysis.",
         effective_queries: wire.q,
         page,
         page_size,
@@ -504,5 +518,26 @@ mod tests {
         let result = decode_concordance(&request, &serde_json::to_vec(&body).unwrap()).unwrap();
         assert_eq!(result.corpus, "simthoV2");
         assert_eq!(result.reported_version, "0.2");
+    }
+    #[test]
+    fn explicit_display_requires_matching_attributes_and_width_echo() {
+        let request = request().with_display(true, Some(3), Some(7)).unwrap();
+        let mut body = fixture();
+        body["request"]["attrs"] = json!("word,lc,lemma,pos");
+        body["request"]["kwicleftctx"] = json!("3#");
+        body["request"]["kwicrightctx"] = json!("7#");
+        let result = decode_concordance(&request, &serde_json::to_vec(&body).unwrap()).unwrap();
+        assert_eq!(result.requested_left_context, "3#");
+        assert_eq!(result.echoed_right_context.as_deref(), Some("7#"));
+        body["request"]["kwicrightctx"] = json!("8#");
+        assert_eq!(
+            decode_concordance(&request, &serde_json::to_vec(&body).unwrap()).unwrap_err(),
+            DecodeError::Contradictory
+        );
+        body["request"]["kwicrightctx"] = json!(null);
+        assert_eq!(
+            decode_concordance(&request, &serde_json::to_vec(&body).unwrap()).unwrap_err(),
+            DecodeError::Contradictory
+        );
     }
 }

@@ -28,6 +28,9 @@ pub struct BasicRequest {
     page: u32,
     page_size: u32,
     lexical_attributes: bool,
+    pos_attributes: bool,
+    left_context: Option<u32>,
+    right_context: Option<u32>,
 }
 
 impl BasicRequest {
@@ -50,6 +53,9 @@ impl BasicRequest {
             page,
             page_size,
             lexical_attributes: false,
+            pos_attributes: false,
+            left_context: None,
+            right_context: None,
         })
     }
 
@@ -111,12 +117,39 @@ impl BasicRequest {
     /// Opt in to the observed word/lc/lemma display. The extra attribute
     /// string is provider-rendered and its separators are not interpreted.
     pub fn with_lexical_attributes(mut self, enabled: bool) -> Self {
-        self.lexical_attributes = enabled;
+        self.lexical_attributes = enabled || self.pos_attributes;
         self
     }
 
+    /// Display only observed attribute combinations. POS implies lexical display.
+    /// The # suffix is provider syntax; its unit has not been independently established.
+    pub fn with_display(
+        mut self,
+        include_pos: bool,
+        left: Option<u32>,
+        right: Option<u32>,
+    ) -> Result<Self, &'static str> {
+        if [left, right]
+            .into_iter()
+            .flatten()
+            .any(|width| !(1..=50).contains(&width))
+        {
+            return Err("Explicit context widths must be 1–50 in the provider's # units.");
+        }
+        if include_pos && self.corpus != CorpusId::V4 {
+            return Err("POS display is unavailable in the older corpus schemas.");
+        }
+        self.pos_attributes = include_pos;
+        self.lexical_attributes |= include_pos;
+        self.left_context = left;
+        self.right_context = right;
+        Ok(self)
+    }
+
     pub fn attributes(&self) -> &'static str {
-        if self.lexical_attributes {
+        if self.pos_attributes {
+            "word,lc,lemma,pos"
+        } else if self.lexical_attributes {
             "word,lc,lemma"
         } else {
             "word"
@@ -129,6 +162,24 @@ impl BasicRequest {
         } else {
             "100#"
         }
+    }
+
+    pub fn left_context_width(&self) -> String {
+        self.left_context
+            .map_or_else(|| self.context_width().into(), |n| format!("{n}#"))
+    }
+
+    pub fn right_context_width(&self) -> String {
+        self.right_context
+            .map_or_else(|| self.context_width().into(), |n| format!("{n}#"))
+    }
+
+    pub fn explicit_left_context(&self) -> bool {
+        self.left_context.is_some()
+    }
+
+    pub fn explicit_right_context(&self) -> bool {
+        self.right_context.is_some()
     }
 
     /// Pass these to an HTTP client's query serializer exactly once.
@@ -144,8 +195,8 @@ impl BasicRequest {
             ("structs", "s,g".into()),
             ("fromp", self.page.to_string()),
             ("pagesize", self.page_size.to_string()),
-            ("kwicleftctx", self.context_width().into()),
-            ("kwicrightctx", self.context_width().into()),
+            ("kwicleftctx", self.left_context_width()),
+            ("kwicrightctx", self.right_context_width()),
             ("json", query.to_string()),
         ]
     }
@@ -193,6 +244,8 @@ pub enum FrequencyAttribute {
     Author,
     Period,
     Translation,
+    Genre,
+    Meter,
 }
 
 impl FrequencyAttribute {
@@ -205,6 +258,8 @@ impl FrequencyAttribute {
             Self::Author => "doc.Author",
             Self::Period => "doc.Period",
             Self::Translation => "doc.Translation",
+            Self::Genre => "doc.Genre",
+            Self::Meter => "doc.Meter",
         }
     }
 }
@@ -224,13 +279,17 @@ impl FrequencyRequest {
         page: u32,
         limit: u32,
     ) -> Result<Self, &'static str> {
-        if attributes.is_empty() || attributes.len() > 2 {
-            return Err("Expected one or two frequency attributes.");
+        if attributes.is_empty() || attributes.len() > 3 {
+            return Err("Expected one to three frequency attributes.");
         }
         if !(1..=MAX_PAGE).contains(&page) || !(1..=MAX_FREQUENCY_ITEMS).contains(&limit) {
             return Err("Frequency page or limit outside offline contract bounds.");
         }
-        if attributes.len() == 2 && attributes[0] == attributes[1] {
+        if attributes
+            .iter()
+            .enumerate()
+            .any(|(i, a)| attributes[..i].contains(a))
+        {
             return Err("Frequency attributes must be distinct.");
         }
         Ok(Self {
@@ -511,6 +570,71 @@ mod tests {
                 .unwrap()
                 .with_corpus(CorpusId::V2)
                 .is_err()
+        );
+    }
+    #[test]
+    fn extended_display_preserves_defaults_and_rejects_legacy_pos() {
+        let request = BasicRequest::new("ܕܪܕ".into(), 1, 1)
+            .unwrap()
+            .with_display(true, Some(3), Some(7))
+            .unwrap();
+        let params: BTreeMap<_, _> = request.query_parameters().into_iter().collect();
+        assert_eq!(params["attrs"], "word,lc,lemma,pos");
+        assert_eq!(params["kwicleftctx"], "3#");
+        assert_eq!(params["kwicrightctx"], "7#");
+        assert!(request.clone().with_corpus(CorpusId::V2).is_err());
+        assert!(request.clone().with_display(true, Some(0), None).is_err());
+        assert!(request.with_display(true, None, Some(51)).is_err());
+    }
+
+    #[test]
+    fn three_distinct_frequency_levels_preserve_order() {
+        let input = QueryInput {
+            kind: QueryKind::Cql,
+            text: "[word=\"ܕܪܕ\"]".into(),
+        };
+        let request = FrequencyRequest::new(
+            &input,
+            vec![
+                FrequencyAttribute::Genre,
+                FrequencyAttribute::Meter,
+                FrequencyAttribute::Word,
+            ],
+            1,
+            5,
+        )
+        .unwrap();
+        let params: BTreeMap<_, _> = request.query_parameters().into_iter().collect();
+        assert_eq!(params["freqlevel"], "3");
+        assert_eq!(params["ml1attr"], "doc.Genre");
+        assert_eq!(params["ml2attr"], "doc.Meter");
+        assert_eq!(params["ml3attr"], "word");
+        assert!(
+            FrequencyRequest::new(
+                &input,
+                vec![
+                    FrequencyAttribute::Genre,
+                    FrequencyAttribute::Meter,
+                    FrequencyAttribute::Genre
+                ],
+                1,
+                5
+            )
+            .is_err()
+        );
+        assert!(
+            FrequencyRequest::new(
+                &input,
+                vec![
+                    FrequencyAttribute::Genre,
+                    FrequencyAttribute::Meter,
+                    FrequencyAttribute::Word,
+                    FrequencyAttribute::Author
+                ],
+                1,
+                5
+            )
+            .is_err()
         );
     }
 }

@@ -8,11 +8,11 @@ Status at 2026-12-03, feature/corpus-discovery. This describes the development s
 | Exact word and expert CQL | concordance | simtho_search, simtho_search_cql | [V4 live](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/46987510252); [V2/V3b exact word live](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47182688965); other CQL candidate | #5, #23 |
 | Lemma / reduced phrase | concordance | simtho_search | [V4 live](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47099624712); attributes not present in legacy schemas | #6, #16, #23 |
 | Paging / explicit zero | concordance | simtho_search, simtho_search_cql | [Pages](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47099014634), [zero](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47099624712); zero is not proof of global absence | #20 |
-| Lexical display | concordance | include_lexical_attributes | [V4 live](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47083667224); raw annotations only | #16, #27 |
+| Lexical display | concordance | include_lexical_attributes | [V4 live](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47083667224); raw annotations only; [POS + asymmetric context HTTP verified](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47214758296) | #16, #27 |
 | Citation metadata | fullref | simtho_hit_metadata | [V4 live](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47074826989); [V2/V3b live](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47182688965); bibliography not independently verified | #13 |
 | Image crops | concordance | source_locators | V4 observed IIIF URLs; no scan fetching or page inference | #12 |
 | Wider context | widectx | simtho_get_context | [V4 live](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47080365010); document boundaries unverified | #15 |
-| Frequency distribution | freqml | simtho_frequency | [V4 live](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47078975849); limited grouping and context options | #14, #27 |
+| Frequency distribution | freqml | simtho_frequency | [V4 live](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47078975849); [one and three grouping levels incl. genre/meter HTTP verified](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47214758296); neighboring context/sort pending | #14, #27 |
 | Vocabulary list | wordlist | simtho_wordlist | [V4 exact lc live](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47177253383), count agrees with CQL; other modes candidate | #22 |
 | Corpus list | corpora | simtho_list_corpora | [Live](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47179123367), three known IDs | #23 |
 | Corpus schema | corp_info | simtho_live_corpus_info | Same live run, all three schemas; V2/V3b word only, V4 word/lc/lemma/pos | #23 |
