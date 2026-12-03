@@ -53,6 +53,13 @@ pub struct SearchInput {
     /// Request the provider's raw word/lc/lemma display; shorter context.
     #[serde(default)]
     pub include_lexical_attributes: bool,
+    /// Include raw POS display along with word/lc/lemma (v1.0 only).
+    #[serde(default)]
+    pub include_pos: bool,
+    /// Optional left context width, 1–50 in provider # units, not verified token counts.
+    pub left_context: Option<u32>,
+    /// Optional right context width, 1–50 in provider # units.
+    pub right_context: Option<u32>,
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
@@ -69,6 +76,13 @@ pub struct CqlInput {
     /// Request raw word/lc/lemma display, not disambiguated morphological analysis.
     #[serde(default)]
     pub include_lexical_attributes: bool,
+    /// Include raw POS display along with word/lc/lemma (v1.0 only).
+    #[serde(default)]
+    pub include_pos: bool,
+    /// Optional left context width, 1–50 in provider # units, not verified token counts.
+    pub left_context: Option<u32>,
+    /// Optional right context width, 1–50 in provider # units.
+    pub right_context: Option<u32>,
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
@@ -89,7 +103,7 @@ pub struct FrequencyInput {
     pub corpus: CorpusId,
     /// Selective CQL. Avoid broad or corpus-wide queries.
     pub cql: String,
-    /// One or two distinct grouping attributes.
+    /// One to three distinct grouping attributes.
     pub attributes: Vec<FrequencyAttribute>,
     #[serde(default = "default_page")]
     pub page: u32,
@@ -259,7 +273,7 @@ impl Simtho {
             "published_positional_attributes": ["word", "lc", "lemma"],
             "documented_structural_attributes": ["doc.id", "doc.Author", "doc.Period", "doc.Translation"],
             "observed_structures": ["doc", "chapter", "para", "title", "section", "verse", "note", "book", "psalm", "subsection", "letter", "page", "line", "lemma", "sublemma", "folio", "column", "volume", "margin", "heading", "footnotes", "s", "stanza", "question", "red", "arabic"],
-            "verified_modes": ["basic", "document_restricted_cql", "fullref_http", "hit_metadata_mcp", "frequency_http", "frequency_mcp", "context_http", "context_mcp", "lexical_attributes_http", "lemma_frequency_http", "lexical_attributes_mcp", "pagination_mcp", "zero_mcp", "lemma_mcp", "reduced_phrase_mcp", "wordlist_http", "wordlist_mcp", "corpora_http", "corp_info_http", "corpus_discovery_mcp", "legacy_word_metadata_mcp", "metadata_values_http", "metadata_values_mcp", "document_anchor_http", "document_catalogue_mcp", "collx_http", "collx_mcp", "keywords_http", "keywords_mcp"],
+            "verified_modes": ["basic", "document_restricted_cql", "fullref_http", "hit_metadata_mcp", "frequency_http", "frequency_mcp", "context_http", "context_mcp", "lexical_attributes_http", "lemma_frequency_http", "lexical_attributes_mcp", "pagination_mcp", "zero_mcp", "lemma_mcp", "reduced_phrase_mcp", "wordlist_http", "wordlist_mcp", "corpora_http", "corp_info_http", "corpus_discovery_mcp", "legacy_word_metadata_mcp", "metadata_values_http", "metadata_values_mcp", "document_anchor_http", "document_catalogue_mcp", "collx_http", "collx_mcp", "keywords_http", "keywords_mcp", "extended_frequency_display_http"],
             "validation_date": "2026-12-03",
             "validation_run": "https://github.com/alexsosn/SIMTHO-MCP/actions/runs/46981178083",
             "cql_validation_run": "https://github.com/alexsosn/SIMTHO-MCP/actions/runs/46987510252",
@@ -285,6 +299,7 @@ impl Simtho {
             "collx_mcp_validation_run": "https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47210890981",
             "keywords_http_validation_run": "https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47211334263",
             "keywords_mcp_validation_run": "https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47212054711",
+            "extended_frequency_display_http_validation_run": "https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47214758296",
             "observed_positional_attributes": ["word", "lc", "lemma", "pos"],
             "lemma_disambiguation": "not established; see corpus-provided raw attr values and docs/lemma-semantics.md",
             "observed_api_version": "open-5.63.9",
@@ -377,7 +392,8 @@ impl Simtho {
             Ok(request) => {
                 match request
                     .with_lexical_attributes(input.include_lexical_attributes)
-                    .with_corpus(input.corpus)
+                    .with_display(input.include_pos, input.left_context, input.right_context)
+                    .and_then(|request| request.with_corpus(input.corpus))
                 {
                     Ok(request) => self.execute(request).await,
                     Err(message) => error("invalid_query", message),
@@ -419,7 +435,7 @@ impl Simtho {
     }
 
     #[tool(
-        description = "Return one bounded frequency table for a selective CQL query, grouped by one or two corpus attributes. Frequencies are provider-reported matches, not unique attestations. No automatic pagination. Live access must be enabled."
+        description = "Return one bounded frequency table for a selective CQL query, grouped by one to three corpus attributes. Frequencies are provider-reported matches, not unique attestations. No automatic pagination. Live access must be enabled."
     )]
     async fn simtho_frequency(
         &self,
@@ -693,7 +709,8 @@ impl Simtho {
             Ok(request) => {
                 match request
                     .with_lexical_attributes(input.include_lexical_attributes)
-                    .with_corpus(input.corpus)
+                    .with_display(input.include_pos, input.left_context, input.right_context)
+                    .and_then(|request| request.with_corpus(input.corpus))
                 {
                     Ok(request) => self.execute(request).await,
                     Err(message) => error("invalid_query", message),
@@ -772,6 +789,9 @@ mod tests {
                 page: 1,
                 page_size: 2,
                 include_lexical_attributes: false,
+                include_pos: false,
+                left_context: None,
+                right_context: None,
             }))
             .await;
         let result = serde_json::to_value(result).unwrap();
