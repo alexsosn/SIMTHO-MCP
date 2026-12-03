@@ -32,7 +32,9 @@ impl ContextRequest {
             || left_tokens + right_tokens == 0
             || token_position.checked_add(u64::from(hit_length)).is_none()
         {
-            return Err("Context requires hit_length 1–12, 0–50 tokens per side and at least one context token.");
+            return Err(
+                "Context requires hit_length 1–12, 0–50 tokens per side and at least one context token.",
+            );
         }
         Ok(Self {
             token_position,
@@ -81,7 +83,10 @@ pub struct ExtendedContext {
     pub scope: &'static str,
 }
 
-pub fn decode_context(request: &ContextRequest, bytes: &[u8]) -> Result<ExtendedContext, DecodeError> {
+pub fn decode_context(
+    request: &ContextRequest,
+    bytes: &[u8],
+) -> Result<ExtendedContext, DecodeError> {
     if bytes.len() > MAX_CONTEXT_BYTES {
         return Err(DecodeError::Oversized);
     }
@@ -110,9 +115,11 @@ pub fn decode_context(request: &ContextRequest, bytes: &[u8]) -> Result<Extended
     {
         return Err(DecodeError::Oversized);
     }
-    if !wire.content.iter().any(|segment| {
-        segment.class.as_deref() == Some("coll") && !segment.text.trim().is_empty()
-    }) {
+    if !wire
+        .content
+        .iter()
+        .any(|segment| segment.class.as_deref() == Some("coll") && !segment.text.trim().is_empty())
+    {
         return Err(DecodeError::Contradictory);
     }
     Ok(ExtendedContext {
