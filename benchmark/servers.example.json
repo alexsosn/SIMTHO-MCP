@@ -1,0 +1,32 @@
+{
+  "cal": {
+    "command": [
+      "/absolute/path/to/cal-mcp"
+    ],
+    "tools": [
+      "cal_convert_to_code",
+      "cal_lexicon_lookup",
+      "cal_kwic_dialect",
+      "cal_kwic_texts",
+      "cal_kwic_full_context",
+      "cal_text_information",
+      "cal_lexicon_citation_context",
+      "cal_external_citations"
+    ]
+  },
+  "simtho": {
+    "command": [
+      "/absolute/path/to/simtho-mcp"
+    ],
+    "tools": [
+      "simtho_status",
+      "simtho_corpus_info",
+      "simtho_preview_query",
+      "simtho_search",
+      "simtho_search_cql",
+      "simtho_hit_metadata",
+      "simtho_frequency",
+      "simtho_get_context"
+    ]
+  }
+}
