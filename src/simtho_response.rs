@@ -82,6 +82,15 @@ pub enum ResultCoverage {
     Unknown,
 }
 
+/// Navigation hints for a single explicit page. Never fetch the next page automatically.
+#[derive(Debug, Serialize, PartialEq, Eq)]
+pub struct PageNavigation {
+    pub offset: u64,
+    pub next_page: Option<u32>,
+    pub previous_page: Option<u32>,
+    pub end_of_reported_results: Option<bool>,
+}
+
 #[derive(Debug, Serialize, PartialEq, Eq)]
 pub struct PossibleDuplicate {
     /// An exact image URL shared by multiple hits with matching KWIC/context.
@@ -110,8 +119,39 @@ impl SimthoConcordance {
         }
     }
 
+    pub fn page_navigation(&self) -> PageNavigation {
+        let offset = u64::from(self.page - 1) * u64::from(self.page_size);
+        let end = offset + self.hits.len() as u64;
+        let known_total = match self.completion {
+            Completion::ReportedFinished => self.reported_occurrences,
+            _ => None,
+        };
+        let end_of_reported_results = known_total.map(|total| end >= total);
+        let next_page = if self.hits.len() as u32 == self.page_size
+            && self.page < crate::bonito::MAX_PAGE
+            && known_total.is_some_and(|total| total > end)
+        {
+            Some(self.page + 1)
+        } else {
+            None
+        };
+        PageNavigation {
+            offset,
+            next_page,
+            previous_page: self.page.checked_sub(1).filter(|&p| p > 0),
+            end_of_reported_results,
+        }
+    }
+
+    /// Explicit finished zero counts, not a proof of exhaustive search.
+    /// The observed empty response omits size_limit and effective queries.
     pub fn reported_zero(&self) -> bool {
-        self.hits.is_empty() && self.result_coverage() == ResultCoverage::AllReportedHitsReturned
+        self.page == 1
+            && self.hits.is_empty()
+            && self.completion == Completion::ReportedFinished
+            && self.reported_occurrences == Some(0)
+            && self.reported_fullsize == Some(0)
+            && matches!(self.reported_size_limit, None | Some(0))
     }
 
     /// Never remove or collapse occurrences. Only flag same-image, same-context
@@ -184,7 +224,12 @@ pub fn decode_concordance(
         Some(Finished::Number(_)) => return Err(DecodeError::InvalidJsonOrShape),
         None => Completion::Unknown,
     };
-    if wire.concsize.is_some_and(|n| n < wire.lines.len() as u64)
+    let offset = u64::from(page - 1) * u64::from(page_size);
+    let returned_end = offset + wire.lines.len() as u64;
+    if (!wire.lines.is_empty()
+        && completion == Completion::ReportedFinished
+        && wire.concsize.is_some_and(|n| n < returned_end))
+        || wire.concsize.is_some_and(|n| n < wire.lines.len() as u64)
         || wire.fullsize.is_some_and(|n| n < wire.lines.len() as u64)
         || wire
             .lines
@@ -300,6 +345,17 @@ mod tests {
         zero["concsize"] = json!(0);
         zero["fullsize"] = json!(0);
         assert!(decode(&zero).unwrap().reported_zero());
+        let mut observed = zero.clone();
+        observed
+            .as_object_mut()
+            .unwrap()
+            .remove("concordance_size_limit");
+        observed.as_object_mut().unwrap().remove("q");
+        let response = decode(&observed).unwrap();
+        assert!(response.reported_zero());
+        assert_eq!(response.reported_size_limit, None);
+        assert_eq!(response.effective_queries, None);
+        assert_eq!(response.result_coverage(), ResultCoverage::Unknown);
         for (field, value) in [
             ("finished", json!(0)),
             ("fullsize", json!(null)),
@@ -375,5 +431,59 @@ mod tests {
             decode_concordance(&request, &serde_json::to_vec(&body).unwrap()).unwrap_err(),
             DecodeError::Contradictory
         );
+    }
+    #[test]
+    fn navigation_distinguishes_last_page_and_empty_later_page() {
+        let first = decode(&fixture()).unwrap();
+        assert_eq!(first.page_navigation().next_page, Some(2));
+        assert_eq!(first.page_navigation().end_of_reported_results, Some(false));
+
+        let request = BasicRequest::new("ܡܠܟܐ".into(), 2, 2).unwrap();
+        let mut body = fixture();
+        body["request"]["fromp"] = json!("2");
+        body["Lines"].as_array_mut().unwrap().truncate(1);
+        let response = decode_concordance(&request, &serde_json::to_vec(&body).unwrap()).unwrap();
+        assert_eq!(response.page_navigation().offset, 2);
+        assert_eq!(response.page_navigation().previous_page, Some(1));
+        assert_eq!(response.page_navigation().next_page, None);
+        assert_eq!(
+            response.page_navigation().end_of_reported_results,
+            Some(true)
+        );
+        assert!(!response.reported_zero());
+
+        let request = BasicRequest::new("ܡܠܟܐ".into(), 3, 2).unwrap();
+        body["request"]["fromp"] = json!("3");
+        body["Lines"] = json!([]);
+        let response = decode_concordance(&request, &serde_json::to_vec(&body).unwrap()).unwrap();
+        assert_eq!(response.page_navigation().offset, 4);
+        assert_eq!(
+            response.page_navigation().end_of_reported_results,
+            Some(true)
+        );
+        assert!(!response.reported_zero());
+        assert_eq!(response.result_coverage(), ResultCoverage::Subset);
+    }
+
+    #[test]
+    fn rejects_nonempty_page_beyond_reported_finished_count() {
+        let request = BasicRequest::new("ܡܠܟܐ".into(), 2, 2).unwrap();
+        let mut body = fixture();
+        body["request"]["fromp"] = json!("2");
+        assert_eq!(
+            decode_concordance(&request, &serde_json::to_vec(&body).unwrap()).unwrap_err(),
+            DecodeError::Contradictory
+        );
+    }
+
+    #[test]
+    fn unknown_or_unfinished_counts_do_not_offer_next_page() {
+        let mut response = decode(&fixture()).unwrap();
+        response.completion = Completion::ReportedUnfinished;
+        assert_eq!(response.page_navigation().next_page, None);
+        assert_eq!(response.page_navigation().end_of_reported_results, None);
+        response.completion = Completion::ReportedFinished;
+        response.reported_occurrences = None;
+        assert_eq!(response.page_navigation().end_of_reported_results, None);
     }
 }

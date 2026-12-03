@@ -11,8 +11,17 @@ def main():
     env = dict(os.environ)
     env.pop("SIMTHO_ENABLE_LIVE", None)
     env.pop("SIMTHO_ACCESS_POLICY_REVIEWED", None)
+    binary = sys.argv[1]
+    for flag, expected in [("--help", "Usage: simtho-mcp"), ("--version", "simtho-mcp ")]:
+        cli = subprocess.run([binary, flag], capture_output=True, text=True, encoding="utf-8", env=env, timeout=10)
+        assert cli.returncode == 0 and cli.stdout.startswith(expected if flag == "--version" else "SIMTHO-MCP"), cli
+        assert expected in cli.stdout, cli
+    invalid_cli = subprocess.run([binary, "--unknown"], capture_output=True, text=True, encoding="utf-8", env=env, timeout=10)
+    assert invalid_cli.returncode != 0 and not invalid_cli.stdout, invalid_cli
+    # Explicit offline mode must override legacy environment settings.
+    env.update(SIMTHO_ENABLE_LIVE="1", SIMTHO_ACCESS_POLICY_REVIEWED="1")
     with subprocess.Popen(
-        [sys.argv[1]], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+        [binary, "--offline"], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
         text=True, encoding="utf-8", bufsize=1, env=env,
     ) as proc:
         lines = queue.Queue()
@@ -92,7 +101,7 @@ def main():
             profile = json.loads(profile["content"][0]["text"])
             assert profile["corpus"] == "simthoV4"
             assert profile["profile_is_static"] is True
-            assert profile["verified_modes"] == ["basic", "document_restricted_cql", "fullref_http", "hit_metadata_mcp", "frequency_http", "frequency_mcp", "context_http", "context_mcp", "lexical_attributes_http", "lemma_frequency_http", "lexical_attributes_mcp"]
+            assert profile["verified_modes"] == ["basic", "document_restricted_cql", "fullref_http", "hit_metadata_mcp", "frequency_http", "frequency_mcp", "context_http", "context_mcp", "lexical_attributes_http", "lemma_frequency_http", "lexical_attributes_mcp", "pagination_mcp", "zero_mcp", "lemma_mcp", "reduced_phrase_mcp"]
             invalid_page = request(9, "tools/call", {
                 "name": "simtho_search",
                 "arguments": {"text": "ܡܠܟܐ", "page_size": 1000},

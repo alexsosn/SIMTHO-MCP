@@ -4,6 +4,17 @@ A Rust MCP adapter for [SIMTHO: The Syriac Thesaurus](https://simtho.bethmarduth
 
 **Status: experimental, offline by default.** [Live basic and document-restricted CQL diagnostics](docs/live-validation.md) succeeded without cookies or API keys. The principal read-only routes have been verified; further bounded testing is ongoing. No corpus content is included or redistributed.
 
+## Installation
+
+Build from this checkout with stable Rust:
+
+```sh
+cargo install --locked --path .
+simtho-mcp --version
+```
+
+Configure your MCP client to start the installed executable with `--live` for bounded live research. It is offline by default. See [installation and first queries](docs/installation.md) for executable paths, Windows configuration, CLI flags and release-candidate archives.
+
 ## Development
 
 Install stable Rust with rustfmt and clippy. Run:
@@ -19,7 +30,7 @@ cargo install cargo-audit --version 0.23.0 --locked
 cargo audit --file Cargo.lock --deny warnings
 ```
 
-The local server uses stdio; never print logs to stdout.
+The local server uses stdio; server-mode stdout is reserved for MCP.
 
 ```json
 {"mcpServers":{"simtho":{"command":"/absolute/path/to/target/debug/simtho-mcp"}}}
@@ -29,24 +40,24 @@ The local server uses stdio; never print logs to stdout.
 
 - `simtho_status`: reports whether live access is configured and identifies the provider.
 - `simtho_corpus_info`: offline corpus profile, documented attributes, observed structures and validation evidence; no live refresh.
-- `simtho_preview_query`: creates candidate CQL using exact surface forms (`word`), reduced surface forms (`lc`), lemmas (`lemma`), adjacent phrases or raw CQL. It does not execute searches. Reduced input must be unmarked; the adapter never silently strips marks. The word and doc.id attributes have been tested together in one live CQL query; other attribute combinations still need validation.
+- `simtho_preview_query`: creates candidate CQL using exact surface forms (`word`), reduced surface forms (`lc`), lemmas (`lemma`), adjacent phrases or raw CQL. It does not execute searches. Reduced input must be unmarked; the adapter never silently strips marks. The word and doc.id attributes, lemma mode, reduced phrase mode and explicit pagination have been tested live. Other combinations still need validation.
 
 - `simtho_search`: basic search or explicit `kind` = word, reduced_word, lemma, phrase, reduced_phrase. Required text, optional page (default 1), page_size (default 5, max 20).
 - `simtho_search_cql`: selective expert CQL, same page bounds. Required cql.
 - `simtho_hit_metadata`: retrieve provider-reported bibliographic and structural fields for one hit, using its `token_position` and `document_id`. Direct fullref HTTP route and live MCP integration verified. No automatic enrichment. The `citation_fields` projection labels each bibliographic field as `reported`, `absent`, `placeholder_like` or `conflicting`; raw `fields` remain intact. Do not infer edition or printed page from scan names.
 - `simtho_frequency`: bounded frequency table over selective CQL with one or two distinct grouping attributes (`word`, `lemma`, `reduced_word`, `document_id`, `author`, `period`, `translation`), optional page and limit (max 50). Direct HTTP and Rust MCP diagnostics verified for the document_id/word pair. Other grouping combinations remain unverified. Counts refer to matches, not unique passages.
 
-Search tools return structured JSON as MCP text content with reported counts, effective queries, unmodified segments, references and IIIF URLs. The machine-readable result coverage distinguishes a returned subset from all reported hits or unknown coverage. Even all reported hits are limited to the exact corpus and query. Each returned hit has a source locator with doc.id (if unambiguous), corpus token position and recognized SIMTHO IIIF pixel crops. The scan identifier is not the printed page number; full bibliography remains unverified. Possible duplicate groups are hints; all corpus occurrences are retained. Offline calls return an explicit tool error.
+Search tools return structured JSON as MCP text content with reported counts, effective queries, unmodified segments, references and IIIF URLs. The machine-readable result coverage distinguishes a returned subset from all reported hits or unknown coverage. Even all reported hits are limited to the exact corpus and query. `page_navigation` gives an explicit next-page hint only for a full returned page with a known finished count and within local bounds. An empty later page is not a zero-attestation result. `reported_zero` denotes an explicit finished zero in both provider counts on page one. The observed empty response omits the size-limit field; `result_coverage` remains `unknown` when that field is missing. This is not a proof of global non-attestation. No automatic navigation. Each returned hit has a source locator with doc.id (if unambiguous), corpus token position and recognized SIMTHO IIIF pixel crops. The scan identifier is not the printed page number; full bibliography remains unverified. Possible duplicate groups are hints; all corpus occurrences are retained. Offline calls return an explicit tool error.
 
 ### Experimental operator-controlled access
 
-For ordinary bounded testing of the public interface, explicitly enable live access in the local MCP client:
+For ordinary bounded research on the public interface, explicitly enable live access in the local MCP client with `--live` (the legacy environment flags remain supported):
 
 ```json
-{"mcpServers":{"simtho":{"command":"/absolute/path/to/target/debug/simtho-mcp","env":{"SIMTHO_ENABLE_LIVE":"1","SIMTHO_ACCESS_POLICY_REVIEWED":"1"}}}}
+{"mcpServers":{"simtho":{"command":"/absolute/path/to/simtho-mcp","args":["--live"]}}}
 ```
 
-These settings acknowledge the documented limits, not a provider-issued API license. Development testing does not require separate approval for every ordinary bounded query. The shared client permits at most six request starts per minute in total across all endpoints (one every ten seconds), one in flight, no automatic retries or pagination, and stops on 401/403/429/503. Keep one live client/process at a time; do not parallelize diagnostic jobs. Follow any stricter provider instructions. No automatic live calls at startup, routine CI or background harvesting. Raw CQL can be expensive even with small output; use selective queries only. Large-scale extraction, unattended deployment and redistribution are outside this development policy.
+This opt-in acknowledges the documented limits, not a provider-issued API license. Development testing does not require separate approval for every ordinary bounded query. The shared client permits at most six request starts per minute in total across all endpoints (one every ten seconds), one in flight, no automatic retries or pagination, and stops on 401/403/429/503. Keep one live client/process at a time; do not parallelize diagnostic jobs. Follow any stricter provider instructions. No automatic live calls at startup, routine CI or background harvesting. Raw CQL can be expensive even with small output; use selective queries only. Large-scale extraction, unattended deployment and redistribution are outside this development policy.
 
 For a bounded diagnostic, using the same MCP stdio interface as an agent:
 
