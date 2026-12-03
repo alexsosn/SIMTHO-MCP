@@ -296,7 +296,7 @@ impl Simtho {
         description = "Return the documented SIMTHO corpus profile and dated validation evidence without contacting the provider. Distinguishes observed schema from published attributes."
     )]
     fn simtho_corpus_info(&self) -> String {
-        let verified_modes = [
+        let verified_modes: &[&str] = &[
             "basic",
             "document_restricted_cql",
             "fullref_http",
