@@ -42,3 +42,11 @@ Run only independently useful, narrowly scoped diagnostics following the access 
 ## Extended context HTTP, 2026-12-03
 
 [Isolated diagnostic 47079843422](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47079843422) returned HTTP 200 application/json (2020 bytes), matching all six echoed request fields for position 4571901, hitlen 1, 25 tokens each side, structs=s,g. Three text segments, classes empty/coll/empty, lengths 145/3/144 characters; highlighted surface matched the known query. Response has maxcontext (integer), righttoleft, wrapdetail, leftlink/rightlink, versions, position and request. No doc.id in response. No text persisted. New Rust decoder uses this observed schema and never follows expansion links or claims document boundaries. Direct route verified; new MCP handler pending CI/live test.
+
+## Context MCP, 2026-12-03
+
+[Isolated validation 47080365010](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47080365010), based on 68159cd, passed all 57 tests, formatting, Clippy, locked build and stdio smoke. One live context call returned the expected highlight, three segments, 292 characters, 0.329 s, document_boundary_verified=false. [CI 47080280872](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47080280872) and [RustSec 47080280686](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47080280686) passed.
+
+## Lexical attributes and lemma distribution, 2026-12-03
+
+[Isolated direct HTTP diagnostic 47081460572](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47081460572), two bounded requests for the reduced form ܥܒܕ in Nars:Hom, returned HTTP 200 on both. Concordance with attrs=word,lc,lemma yielded five hits of 115; first two KWIC segments have raw attr=/ܥܒܕ/ܥܒܕ. Other labels were redacted by the diagnostic filter. Grouping by lc,lemma reported six rows, totalfrq=115; first five frequencies 58,44,7,4,1, lastpage=0, wllimit=0. One row not returned. Some grouping labels redacted; no inference about their identity or correctness. See docs/lemma-semantics.md. New optional lexical display in MCP not yet independently replayed.

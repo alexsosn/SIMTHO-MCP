@@ -40,6 +40,9 @@ pub struct SearchInput {
     /// Maximum number of returned hits, 1–20.
     #[serde(default = "default_page_size")]
     pub page_size: u32,
+    /// Request the provider's raw word/lc/lemma display; shorter context.
+    #[serde(default)]
+    pub include_lexical_attributes: bool,
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
@@ -50,6 +53,9 @@ pub struct CqlInput {
     pub page: u32,
     #[serde(default = "default_page_size")]
     pub page_size: u32,
+    /// Request raw word/lc/lemma display, not disambiguated morphological analysis.
+    #[serde(default)]
+    pub include_lexical_attributes: bool,
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
@@ -165,7 +171,7 @@ impl Simtho {
             "published_positional_attributes": ["word", "lc", "lemma"],
             "documented_structural_attributes": ["doc.id", "doc.Author", "doc.Period", "doc.Translation"],
             "observed_structures": ["doc", "chapter", "para", "title", "section", "verse", "note", "book", "psalm", "subsection", "letter", "page", "line", "lemma", "sublemma", "folio", "column", "volume", "margin", "heading", "footnotes", "s", "stanza", "question", "red", "arabic"],
-            "verified_modes": ["basic", "document_restricted_cql", "fullref_http", "hit_metadata_mcp", "frequency_http", "frequency_mcp", "context_http"],
+            "verified_modes": ["basic", "document_restricted_cql", "fullref_http", "hit_metadata_mcp", "frequency_http", "frequency_mcp", "context_http", "context_mcp", "lexical_attributes_http", "lemma_frequency_http"],
             "validation_date": "2026-12-03",
             "validation_run": "https://github.com/alexsosn/SIMTHO-MCP/actions/runs/46981178083",
             "cql_validation_run": "https://github.com/alexsosn/SIMTHO-MCP/actions/runs/46987510252",
@@ -173,9 +179,12 @@ impl Simtho {
             "metadata_frequency_validation_run": "https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47074826989",
             "frequency_mcp_validation_run": "https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47078975849",
             "context_http_validation_run": "https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47079843422",
+            "context_mcp_validation_run": "https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47080365010",
+            "lexical_attribute_validation_run": "https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47081460572",
+            "lemma_disambiguation": "not established; see corpus-provided raw attr values and docs/lemma-semantics.md",
             "observed_api_version": "open-5.63.9",
             "observed_manatee_version": "2.36.7-open-2.223.6",
-            "limitations": "Static evidence, not a live schema refresh; Basic and one document-restricted CQL query, fullref through MCP and one two-level frequency query through both HTTP and MCP have been independently replayed. Corpus matches are not unique literary attestations. Provider metadata is not independently verified. One direct widectx request is verified; its response does not establish document boundaries."
+            "limitations": "Static evidence, not a live schema refresh; Basic and one document-restricted CQL query, fullref through MCP and one two-level frequency query through both HTTP and MCP have been independently replayed. Corpus matches are not unique literary attestations. Provider metadata is not independently verified. One widectx request through HTTP and MCP is verified; its response does not establish document boundaries. Raw lexical attribute display and one lc/lemma frequency request have been directly verified; morphological disambiguation has not."
         }).to_string()
     }
 
@@ -210,7 +219,10 @@ impl Simtho {
             ),
         };
         match request {
-            Ok(request) => self.execute(request).await,
+            Ok(request) => {
+                self.execute(request.with_lexical_attributes(input.include_lexical_attributes))
+                    .await
+            }
             Err(message) => error("invalid_query", message),
         }
     }
@@ -331,7 +343,10 @@ impl Simtho {
             input.page_size,
         );
         match request {
-            Ok(request) => self.execute(request).await,
+            Ok(request) => {
+                self.execute(request.with_lexical_attributes(input.include_lexical_attributes))
+                    .await
+            }
             Err(message) => error("invalid_query", message),
         }
     }
@@ -403,6 +418,7 @@ mod tests {
                 kind: None,
                 page: 1,
                 page_size: 2,
+                include_lexical_attributes: false,
             }))
             .await;
         let result = serde_json::to_value(result).unwrap();

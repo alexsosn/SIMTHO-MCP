@@ -30,6 +30,7 @@ struct Echo {
     fromp: NumberOrString,
     pagesize: NumberOrString,
     concordance_query: Value,
+    attrs: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -54,6 +55,9 @@ pub struct SimthoConcordance {
     pub corpus: &'static str,
     pub reported_version: &'static str,
     pub requested_query: Value,
+    pub requested_attributes: &'static str,
+    pub echoed_attributes: Option<String>,
+    pub lexical_annotation_note: &'static str,
     pub effective_queries: Option<Vec<String>>,
     pub page: u32,
     pub page_size: u32,
@@ -162,6 +166,8 @@ pub fn decode_concordance(
         || page != request.page()
         || page_size != request.page_size()
         || wire.request.concordance_query != requested_query
+        || wire.request.attrs.as_deref().is_some_and(|a| a != request.attributes())
+        || (request.attributes() != "word" && wire.request.attrs.is_none())
     {
         return Err(DecodeError::Contradictory);
     }
@@ -187,6 +193,9 @@ pub fn decode_concordance(
         corpus: REPORTED_CORPUS,
         reported_version: REPORTED_VERSION,
         requested_query,
+        requested_attributes: request.attributes(),
+        echoed_attributes: wire.request.attrs,
+        lexical_annotation_note: "Raw attr strings are provider-rendered; lemma accuracy, separator semantics and contextual disambiguation are not established. A search match is not a validated morphological analysis.",
         effective_queries: wire.q,
         page,
         page_size,
@@ -339,5 +348,28 @@ mod tests {
         response.reported_fullsize = Some(2);
         response.page = 2;
         assert_eq!(response.result_coverage(), ResultCoverage::Subset);
+    }
+
+    #[test]
+    fn lexical_display_is_preserved_and_echo_checked() {
+        let request = request().with_lexical_attributes(true);
+        let mut body = fixture();
+        body["request"]["attrs"] = json!("word,lc,lemma");
+        body["Lines"][0]["Kwic"][0]["attr"] = json!("/ܡܠܟܐ/ܡܠܟܐ");
+        let response = decode_concordance(&request, &serde_json::to_vec(&body).unwrap()).unwrap();
+        assert_eq!(response.requested_attributes, "word,lc,lemma");
+        assert_eq!(response.echoed_attributes.as_deref(), Some("word,lc,lemma"));
+        assert_eq!(response.hits[0].kwic[0].attr.as_deref(), Some("/ܡܠܟܐ/ܡܠܟܐ"));
+        assert!(response.hits[1].kwic[0].attr.is_none());
+        body["request"]["attrs"] = json!("word");
+        assert_eq!(
+            decode_concordance(&request, &serde_json::to_vec(&body).unwrap()).unwrap_err(),
+            DecodeError::Contradictory
+        );
+        body["request"].as_object_mut().unwrap().remove("attrs");
+        assert_eq!(
+            decode_concordance(&request, &serde_json::to_vec(&body).unwrap()).unwrap_err(),
+            DecodeError::Contradictory
+        );
     }
 }

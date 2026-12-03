@@ -23,6 +23,7 @@ pub struct BasicRequest {
     query: String,
     page: u32,
     page_size: u32,
+    lexical_attributes: bool,
 }
 
 impl BasicRequest {
@@ -42,6 +43,7 @@ impl BasicRequest {
             query,
             page,
             page_size,
+            lexical_attributes: false,
         })
     }
 
@@ -76,12 +78,31 @@ impl BasicRequest {
         self.page_size
     }
 
+    /// Opt in to the observed word/lc/lemma display. The extra attribute
+    /// string is provider-rendered and its separators are not interpreted.
+    pub fn with_lexical_attributes(mut self, enabled: bool) -> Self {
+        self.lexical_attributes = enabled;
+        self
+    }
+
+    pub fn attributes(&self) -> &'static str {
+        if self.lexical_attributes {
+            "word,lc,lemma"
+        } else {
+            "word"
+        }
+    }
+
+    pub fn context_width(&self) -> &'static str {
+        if self.lexical_attributes { "5#" } else { "100#" }
+    }
+
     /// Pass these to an HTTP client's query serializer exactly once.
     pub fn query_parameters(&self) -> Vec<(&'static str, String)> {
         let query = json!({"concordance_query": [self.query_row()]});
         vec![
             ("corpname", REPORTED_CORPUS.into()),
-            ("attrs", "word".into()),
+            ("attrs", self.attributes().into()),
             ("refs", "=doc.id".into()),
             ("attr_allpos", "all".into()),
             ("viewmode", "kwic".into()),
@@ -89,8 +110,8 @@ impl BasicRequest {
             ("structs", "s,g".into()),
             ("fromp", self.page.to_string()),
             ("pagesize", self.page_size.to_string()),
-            ("kwicleftctx", "100#".into()),
-            ("kwicrightctx", "100#".into()),
+            ("kwicleftctx", self.context_width().into()),
+            ("kwicrightctx", self.context_width().into()),
             ("json", query.to_string()),
         ]
     }
@@ -385,5 +406,17 @@ mod tests {
             .is_err()
         );
         assert!(FrequencyRequest::new(&input, vec![FrequencyAttribute::Word], 1, 5000).is_err());
+    }
+
+    #[test]
+    fn lexical_display_uses_observed_attributes_and_short_context() {
+        let request = BasicRequest::new("ܥܒܕ".into(), 1, 5)
+            .unwrap()
+            .with_lexical_attributes(true);
+        let params: BTreeMap<_, _> = request.query_parameters().into_iter().collect();
+        assert_eq!(params["attrs"], "word,lc,lemma");
+        assert_eq!(params["attr_allpos"], "all");
+        assert_eq!(params["kwicleftctx"], "5#");
+        assert_eq!(params["kwicrightctx"], "5#");
     }
 }

@@ -92,7 +92,7 @@ def main():
             profile = json.loads(profile["content"][0]["text"])
             assert profile["corpus"] == "simthoV4"
             assert profile["profile_is_static"] is True
-            assert profile["verified_modes"] == ["basic", "document_restricted_cql", "fullref_http", "hit_metadata_mcp", "frequency_http", "frequency_mcp", "context_http"]
+            assert profile["verified_modes"] == ["basic", "document_restricted_cql", "fullref_http", "hit_metadata_mcp", "frequency_http", "frequency_mcp", "context_http", "context_mcp", "lexical_attributes_http", "lemma_frequency_http"]
             invalid_page = request(9, "tools/call", {
                 "name": "simtho_search",
                 "arguments": {"text": "ܡܠܟܐ", "page_size": 1000},

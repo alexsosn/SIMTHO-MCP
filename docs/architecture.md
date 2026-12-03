@@ -29,3 +29,5 @@ Frequency is implemented in src/frequency.rs against the observed freqml respons
 Metadata citation_fields is an additive projection over exact Refs IDs, preserving the raw list. Missing, placeholder-like and conflicting values are distinguished; no additional HTTP requests or bibliography synthesis. Citation verification remains a separate research task.
 
 Extended context uses the observed widectx GET route (src/context.rs). Position and request echo are validated; original segment order and class markers preserved. No UI link traversal or HTML wrapper rendering; document boundary verification explicitly false because the observed response lacks doc.id. Width, hit length, byte, segment and character limits; shared upstream gate. See live-validation.md.
+
+Lexical display is opt-in via BasicRequest::with_lexical_attributes, using the observed attrs=word,lc,lemma and 5# context width. Segment.attr is preserved verbatim (if present), including separators and markers. Require the exact attrs echo for opt-in; never assert lexical IDs, disambiguation, or POS from raw rendered strings. No new endpoint or dependency.

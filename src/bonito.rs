@@ -59,6 +59,9 @@ pub struct Segment {
     pub text: String,
     pub class: Option<String>,
     pub coll: Option<u64>,
+    /// Raw provider-rendered lexical attributes, not a parsed morphological analysis.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub attr: Option<String>,
 }
 
 #[derive(Debug, Deserialize, Serialize, PartialEq)]

@@ -63,4 +63,8 @@ The code license does not apply to the upstream corpus or its editions.
 
 ### Extended context (experimental)
 
-`simtho_get_context` takes `token_position`, `hit_length` from an existing concordance hit and optional `left_tokens`/`right_tokens` (default 25 each, max 50). Returns provider text segments with the `coll` highlight intact. No automatic expansion, no following UI links. The direct HTTP route is verified; current MCP integration awaits CI and live replay. Document boundaries are not established by this endpoint, so use fullref/concordance to attribute the hit, not the entire surrounding window.
+`simtho_get_context` takes `token_position`, `hit_length` from an existing concordance hit and optional `left_tokens`/`right_tokens` (default 25 each, max 50). Returns provider text segments with the `coll` highlight intact. No automatic expansion, no following UI links. Direct HTTP and Rust MCP context calls are live verified. Document boundaries are not established by this endpoint, so use fullref/concordance to attribute the hit, not the entire surrounding window.
+
+### Lexical annotation display
+
+Optional `include_lexical_attributes: true` on `simtho_search` and `simtho_search_cql` requests `word,lc,lemma` with five tokens of context per side. The original `attr` strings are preserved in segments; they are not split, normalized or promoted to disambiguated lexical IDs. The direct HTTP attribute display is verified; the new MCP option awaits CI/live verification. See [lemma semantics](docs/lemma-semantics.md).
