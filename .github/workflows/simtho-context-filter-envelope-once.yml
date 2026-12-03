@@ -1,0 +1,20 @@
+name: Bounded context filter envelope diagnostic
+on:
+  push:
+    branches: [probe/simtho-context-filter-envelope-20261204]
+    paths: [.github/workflows/simtho-context-filter-envelope-once.yml]
+permissions:
+  contents: read
+concurrency:
+  group: simtho-development-live
+  cancel-in-progress: false
+jobs:
+  probe:
+    if: github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: python3 scripts/probe_context_filter_envelope_once.py
