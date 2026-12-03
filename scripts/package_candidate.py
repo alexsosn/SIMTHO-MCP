@@ -11,7 +11,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--binary", type=Path, required=True)
     parser.add_argument("--target", required=True, choices=[
-        "x86_64-unknown-linux-gnu", "aarch64-apple-darwin", "x86_64-pc-windows-msvc",
+        "x86_64-unknown-linux-gnu", "aarch64-apple-darwin",
+        "x86_64-apple-darwin", "x86_64-pc-windows-msvc",
     ])
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()

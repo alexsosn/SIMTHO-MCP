@@ -13,12 +13,12 @@ Cargo normally installs under ~/.cargo/bin (Unix) or %USERPROFILE%\.cargo\bin (W
 
 ## Candidate binaries
 
-The release-candidate workflow builds native archives on Linux x86_64, macOS arm64 and Windows x86_64. Download the matching artifact from a successful GitHub Actions run (or an approved release when available), extract the archive and verify SHA-256 against its .sha256 file. On Unix, mark the binary executable if extraction did not preserve permissions:
+The release-candidate workflow builds native archives on Linux x86_64, macOS arm64 and Intel x86_64, and Windows x86_64. Download the matching artifact from a successful GitHub Actions run (or an approved release when available), extract the archive and verify SHA-256 against its .sha256 file. On Unix, mark the binary executable if extraction did not preserve permissions:
 
     chmod +x simtho-mcp
     ./simtho-mcp --version
 
-On Windows use simtho-mcp.exe. On macOS, local Gatekeeper policy may require a trusted source build; these candidate archives are not signed or notarized. Do not bypass platform security warnings without verifying provenance. These are native candidate builds, not a guarantee of compatibility with every OS version.
+For Intel Macs select x86_64-apple-darwin; for Apple Silicon select aarch64-apple-darwin. Check your architecture with uname -m. The native Intel candidate is tested on macOS 15; older macOS compatibility is not yet verified. On Windows use simtho-mcp.exe. On macOS, local Gatekeeper policy may require a trusted source build; these candidate archives are not signed or notarized. Do not bypass platform security warnings without verifying provenance. These are native candidate builds, not a guarantee of compatibility with every OS version.
 
 ## Configure an MCP client
 
