@@ -1,0 +1,33 @@
+name: One-shot SIMTHO metadata and frequency validation
+on:
+  push:
+    branches: [probe/simtho-metadata-frequency-20261203]
+    paths: [.github/workflows/simtho-metadata-frequency.yml]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: simtho-metadata-frequency-20261203
+  cancel-in-progress: false
+
+jobs:
+  probe:
+    if: github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: cargo build --locked
+      - run: python3 scripts/smoke.py target/debug/simtho-mcp
+      - name: One metadata MCP call for known hit
+        env:
+          SIMTHO_ENABLE_LIVE: '1'
+          SIMTHO_ACCESS_POLICY_REVIEWED: '1'
+        run: python3 scripts/probe_metadata_once.py target/debug/simtho-mcp --confirm-reviewed-access
+      - name: One bounded frequency request (only after metadata success)
+        run: |
+          sleep 2
+          python3 scripts/probe_frequency_once.py
