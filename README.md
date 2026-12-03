@@ -91,3 +91,7 @@ Optional `include_lexical_attributes: true` on `simtho_search` and `simtho_searc
 ### Structural metadata values
 
 `simtho_metadata_values` returns a bounded page of values for one structural field. Example: `{"attribute":"document_id","value":"Nars:Hom"}`. Exact document ID and author prefix verified through MCP; other fields are candidate modes. Counts are provider frequencies of structural values, not verified token or unique-document counts. This tool cannot associate an author with a document ID. Use hit metadata for that association. Joint struct_wordlist returned an upstream application error and is not implemented.
+
+### Document catalogue
+
+`simtho_list_documents` accepts a selective `field` (`document_id`, `author`, `working_title`, `genre`, `period`), `value`, optional `prefix`, corpus, page and limit (max 5). It projects a structural concordance to associated document metadata only, retaining repeated IDs at distinct corpus-local token positions. Example: `{"field":"document_id","value":"Nars:Hom","limit":2}`. Exact ID and author prefix verified through MCP; matching fullref verified. Other fields and legacy corpus modes still require validation. Use the returned corpus, token_position and document_id with simtho_hit_metadata for fuller bibliography. No claim of unique documents or verified edition identities; no corpus text in catalogue output.

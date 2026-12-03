@@ -1,5 +1,6 @@
 //! Bounded HTTPS adapter. The MCP entrypoint defaults to offline.
 use crate::bonito::{DecodeError, MAX_RESPONSE_BYTES};
+use crate::catalogue::{CataloguePage, CatalogueRequest, MAX_CATALOGUE_BYTES, decode_catalogue};
 use crate::context::{
     CONTEXT_URL, ContextRequest, ExtendedContext, MAX_CONTEXT_BYTES, decode_context,
 };
@@ -131,6 +132,21 @@ impl SimthoClient {
             .form(&request.form_parameters());
         self.fetch(builder, MAX_RESPONSE_BYTES, |body| {
             decode_concordance(request, body)
+        })
+        .await
+    }
+
+    pub async fn catalogue(
+        &self,
+        request: &CatalogueRequest,
+    ) -> Result<CataloguePage, TransportError> {
+        let builder = self
+            .client
+            .post(&self.endpoint)
+            .query(&request.query_parameters())
+            .form(&request.form_parameters());
+        self.fetch(builder, MAX_CATALOGUE_BYTES, |body| {
+            decode_catalogue(request, body)
         })
         .await
     }
@@ -682,5 +698,25 @@ pub(crate) mod tests {
                 .unwrap()
                 .starts_with("GET /corp_info?corpname=simthoV4&format=json")
         );
+    }
+    #[tokio::test]
+    async fn catalogue_uses_concordance_gate_and_returns_joint_metadata() {
+        let (client, server) = fixed(
+            "200 OK",
+            include_bytes!("../tests/fixtures/synthetic_catalogue.json").to_vec(),
+            "",
+        );
+        let page = client
+            .catalogue(&crate::catalogue::tests::request())
+            .await
+            .unwrap();
+        assert_eq!(page.records.len(), 2);
+        assert_eq!(
+            client.search(&request()).await.unwrap_err(),
+            TransportError::Cooldown
+        );
+        let raw = server.join().unwrap();
+        assert!(raw.starts_with("POST "));
+        assert!(raw.contains("refs=%3Ddoc.id%2C%3Ddoc.Author%2C%3Ddoc.WorkingTitle"));
     }
 }
