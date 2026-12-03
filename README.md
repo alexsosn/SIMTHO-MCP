@@ -90,4 +90,4 @@ Optional `include_lexical_attributes: true` on `simtho_search` and `simtho_searc
 
 ### Structural metadata values
 
-`simtho_metadata_values` returns a bounded page of values for one structural field. Example: `{"attribute":"document_id","value":"Nars:Hom"}`. Exact document ID verified at HTTP level; prefix and other fields are candidate modes. Counts are provider frequencies of structural values, not verified token or unique-document counts. This tool cannot associate an author with a document ID. Use hit metadata for that association. Joint struct_wordlist returned an upstream application error and is not implemented.
+`simtho_metadata_values` returns a bounded page of values for one structural field. Example: `{"attribute":"document_id","value":"Nars:Hom"}`. Exact document ID and author prefix verified through MCP; other fields are candidate modes. Counts are provider frequencies of structural values, not verified token or unique-document counts. This tool cannot associate an author with a document ID. Use hit metadata for that association. Joint struct_wordlist returned an upstream application error and is not implemented.
