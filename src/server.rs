@@ -1,5 +1,6 @@
 //! MCP tool layer. Live requests are opt-in at process startup.
 use crate::bonito::{DecodeError, REPORTED_CORPUS};
+use crate::context::ContextRequest;
 use crate::metadata::MetadataRequest;
 use crate::provenance::{SourceLocator, source_locators};
 use crate::query::{QueryInput, QueryKind, preview};
@@ -70,6 +71,24 @@ pub struct FrequencyInput {
     /// One explicit page of at most 50 rows; default 5.
     #[serde(default = "default_page_size")]
     pub limit: u32,
+}
+
+fn default_context_width() -> u32 {
+    25
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+pub struct ContextInput {
+    /// Corpus token position from an existing concordance hit.
+    pub token_position: u64,
+    /// Hit length from that same result, 1–12 tokens.
+    pub hit_length: u32,
+    /// Requested left context, 0–50 tokens.
+    #[serde(default = "default_context_width")]
+    pub left_tokens: u32,
+    /// Requested right context, 0–50 tokens.
+    #[serde(default = "default_context_width")]
+    pub right_tokens: u32,
 }
 
 #[derive(Serialize)]
@@ -146,16 +165,17 @@ impl Simtho {
             "published_positional_attributes": ["word", "lc", "lemma"],
             "documented_structural_attributes": ["doc.id", "doc.Author", "doc.Period", "doc.Translation"],
             "observed_structures": ["doc", "chapter", "para", "title", "section", "verse", "note", "book", "psalm", "subsection", "letter", "page", "line", "lemma", "sublemma", "folio", "column", "volume", "margin", "heading", "footnotes", "s", "stanza", "question", "red", "arabic"],
-            "verified_modes": ["basic", "document_restricted_cql", "fullref_http", "hit_metadata_mcp", "frequency_http", "frequency_mcp"],
+            "verified_modes": ["basic", "document_restricted_cql", "fullref_http", "hit_metadata_mcp", "frequency_http", "frequency_mcp", "context_http"],
             "validation_date": "2026-12-03",
             "validation_run": "https://github.com/alexsosn/SIMTHO-MCP/actions/runs/46981178083",
             "cql_validation_run": "https://github.com/alexsosn/SIMTHO-MCP/actions/runs/46987510252",
             "fullref_validation_run": "https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47006526925",
             "metadata_frequency_validation_run": "https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47074826989",
             "frequency_mcp_validation_run": "https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47078975849",
+            "context_http_validation_run": "https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47079843422",
             "observed_api_version": "open-5.63.9",
             "observed_manatee_version": "2.36.7-open-2.223.6",
-            "limitations": "Static evidence, not a live schema refresh; Basic and one document-restricted CQL query, fullref through MCP and one two-level frequency query through both HTTP and MCP have been independently replayed. Corpus matches are not unique literary attestations. Provider metadata is not independently verified."
+            "limitations": "Static evidence, not a live schema refresh; Basic and one document-restricted CQL query, fullref through MCP and one two-level frequency query through both HTTP and MCP have been independently replayed. Corpus matches are not unique literary attestations. Provider metadata is not independently verified. One direct widectx request is verified; its response does not establish document boundaries."
         }).to_string()
     }
 
@@ -256,6 +276,40 @@ impl Simtho {
                     "serialization_error",
                     "Could not serialize frequency table.",
                 ),
+            },
+            Err(failure) => {
+                let (code, message) = describe_failure(&failure);
+                error(code, message)
+            }
+        }
+    }
+
+    #[tool(
+        description = "Retrieve bounded extended context around an existing concordance token position and hit length. Preserves highlighted segments; no automatic expansion. Document boundaries are not verified by this endpoint; use metadata for the hit's source. Live access must be enabled."
+    )]
+    async fn simtho_get_context(
+        &self,
+        Parameters(input): Parameters<ContextInput>,
+    ) -> CallToolResult {
+        let request = match ContextRequest::new(
+            input.token_position,
+            input.hit_length,
+            input.left_tokens,
+            input.right_tokens,
+        ) {
+            Ok(request) => request,
+            Err(message) => return error("invalid_query", message),
+        };
+        let Some(client) = &self.client else {
+            return error(
+                "live_disabled",
+                "No live retrieval. Operator must review upstream access conditions and explicitly enable live access.",
+            );
+        };
+        match client.context(&request).await {
+            Ok(context) => match serde_json::to_string(&context) {
+                Ok(body) => CallToolResult::success(vec![ContentBlock::text(body)]),
+                Err(_) => error("serialization_error", "Could not serialize context."),
             },
             Err(failure) => {
                 let (code, message) = describe_failure(&failure);
@@ -529,6 +583,33 @@ mod tests {
         assert_eq!(body["rows"][0]["frq"], 7);
         assert_eq!(body["row_coverage"], "all_reported_rows_returned");
         assert!(body["scope"].as_str().unwrap().contains("not unique"));
+        server.join().unwrap();
+    }
+
+    #[tokio::test]
+    async fn context_handler_keeps_anchor_and_disclaims_document_boundaries() {
+        let (client, server) = fixed(
+            "200 OK",
+            include_bytes!("../tests/fixtures/synthetic_context.json").to_vec(),
+            "",
+        );
+        let service = Simtho::new(Some(client));
+        let result = service
+            .simtho_get_context(Parameters(ContextInput {
+                token_position: 42,
+                hit_length: 1,
+                left_tokens: 25,
+                right_tokens: 25,
+            }))
+            .await;
+        let result = serde_json::to_value(result).unwrap();
+        assert_ne!(result["isError"], true);
+        let body: serde_json::Value =
+            serde_json::from_str(result["content"][0]["text"].as_str().unwrap()).unwrap();
+        assert_eq!(body["token_position"], 42);
+        assert_eq!(body["segments"][1]["class"], "coll");
+        assert_eq!(body["document_boundary_verified"], false);
+        assert!(body.get("leftlink").is_none());
         server.join().unwrap();
     }
 }

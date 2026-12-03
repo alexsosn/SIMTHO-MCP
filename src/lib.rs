@@ -1,4 +1,5 @@
 pub mod bonito;
+pub mod context;
 pub mod frequency;
 pub mod metadata;
 pub mod provenance;

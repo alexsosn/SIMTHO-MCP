@@ -38,3 +38,7 @@ Run only independently useful, narrowly scoped diagnostics following the access 
 ## Frequency MCP, 2026-12-03
 
 [Isolated validation 47078975849](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47078975849), based on dc3e090, passed all 49 tests, locked build, Clippy, rustfmt and stdio smoke before a single live request. Same selective document-restricted CQL as the earlier diagnostic; grouped by doc.id and word. Returned success in 0.395 s, total rows=1, total frequency=5, concordance size=5, returned rows=1, row sum=5, row_coverage=all_reported_rows_returned. One query/attribute pair only; other modes, relative metric semantics and zero behavior remain unverified. No new corpus passages persisted.
+
+## Extended context HTTP, 2026-12-03
+
+[Isolated diagnostic 47079843422](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47079843422) returned HTTP 200 application/json (2020 bytes), matching all six echoed request fields for position 4571901, hitlen 1, 25 tokens each side, structs=s,g. Three text segments, classes empty/coll/empty, lengths 145/3/144 characters; highlighted surface matched the known query. Response has maxcontext (integer), righttoleft, wrapdetail, leftlink/rightlink, versions, position and request. No doc.id in response. No text persisted. New Rust decoder uses this observed schema and never follows expansion links or claims document boundaries. Direct route verified; new MCP handler pending CI/live test.

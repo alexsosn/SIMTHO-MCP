@@ -1,5 +1,8 @@
 //! Bounded HTTPS adapter. The MCP entrypoint defaults to offline.
 use crate::bonito::{DecodeError, MAX_RESPONSE_BYTES};
+use crate::context::{
+    CONTEXT_URL, ContextRequest, ExtendedContext, MAX_CONTEXT_BYTES, decode_context,
+};
 use crate::frequency::{FrequencyTable, MAX_FREQUENCY_BYTES, decode_frequency};
 use crate::metadata::{
     FULLREF_URL, HitMetadata, MAX_METADATA_BYTES, MetadataRequest, decode_fullref,
@@ -45,6 +48,7 @@ pub struct SimthoClient {
     endpoint: String,
     metadata_endpoint: String,
     frequency_endpoint: String,
+    context_endpoint: String,
     gate: Arc<Mutex<Gate>>,
 }
 
@@ -56,6 +60,7 @@ impl SimthoClient {
             CONCORDANCE_URL.to_owned(),
             FULLREF_URL.to_owned(),
             FREQUENCY_URL.to_owned(),
+            CONTEXT_URL.to_owned(),
             DEADLINE,
         )
     }
@@ -64,6 +69,7 @@ impl SimthoClient {
         endpoint: String,
         metadata_endpoint: String,
         frequency_endpoint: String,
+        context_endpoint: String,
         timeout: Duration,
     ) -> Result<Self, TransportError> {
         let client = Client::builder()
@@ -80,6 +86,7 @@ impl SimthoClient {
             endpoint,
             metadata_endpoint,
             frequency_endpoint,
+            context_endpoint,
             gate: Arc::new(Mutex::new(Gate::default())),
         })
     }
@@ -121,6 +128,20 @@ impl SimthoClient {
             .form(&request.form_parameters());
         self.fetch(builder, MAX_FREQUENCY_BYTES, |body| {
             decode_frequency(request, body)
+        })
+        .await
+    }
+
+    pub async fn context(
+        &self,
+        request: &ContextRequest,
+    ) -> Result<ExtendedContext, TransportError> {
+        let builder = self
+            .client
+            .get(&self.context_endpoint)
+            .query(&request.query_parameters());
+        self.fetch(builder, MAX_CONTEXT_BYTES, |body| {
+            decode_context(request, body)
         })
         .await
     }
@@ -265,6 +286,7 @@ pub(crate) mod tests {
             format!("http://{address}/concordance"),
             format!("http://{address}/fullref"),
             format!("http://{address}/freqml"),
+            format!("http://{address}/widectx"),
             DEADLINE,
         )
         .unwrap();
@@ -430,6 +452,7 @@ pub(crate) mod tests {
             client.endpoint,
             client.metadata_endpoint,
             client.frequency_endpoint,
+            client.context_endpoint,
             Duration::from_millis(50),
         )
         .unwrap();
@@ -494,5 +517,26 @@ pub(crate) mod tests {
         assert!(raw.starts_with("POST /freqml?"));
         assert!(raw.contains("ml1attr=doc.id"));
         assert!(raw.contains("fmaxitems=5"));
+    }
+
+    #[tokio::test]
+    async fn context_get_shares_gate_and_ignores_expansion_links() {
+        let (client, server) = fixed(
+            "200 OK",
+            include_bytes!("../tests/fixtures/synthetic_context.json").to_vec(),
+            "",
+        );
+        let context = crate::context::tests::request();
+        let response = client.context(&context).await.unwrap();
+        assert_eq!(response.segments.len(), 3);
+        assert_eq!(response.token_position, 42);
+        assert_eq!(
+            client.search(&request()).await.unwrap_err(),
+            TransportError::Cooldown
+        );
+        let raw = server.join().unwrap();
+        assert!(raw.starts_with("GET /widectx?"));
+        assert!(raw.contains("detail_left_ctx=25"));
+        assert!(raw.contains("detail_right_ctx=25"));
     }
 }

@@ -27,3 +27,5 @@ Fullref metadata request and decoder in src/metadata.rs are based on the publish
 Frequency is implemented in src/frequency.rs against the observed freqml response, with strict request echo and grouping header checks, row/size bounds and conservative table coverage. It uses the same shared request gate as search and fullref. No automatic pagination, no interpretation of returned filter expressions, no extra dependency. See docs/frequency.md.
 
 Metadata citation_fields is an additive projection over exact Refs IDs, preserving the raw list. Missing, placeholder-like and conflicting values are distinguished; no additional HTTP requests or bibliography synthesis. Citation verification remains a separate research task.
+
+Extended context uses the observed widectx GET route (src/context.rs). Position and request echo are validated; original segment order and class markers preserved. No UI link traversal or HTML wrapper rendering; document boundary verification explicitly false because the observed response lacks doc.id. Width, hit length, byte, segment and character limits; shared upstream gate. See live-validation.md.

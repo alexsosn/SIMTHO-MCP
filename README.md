@@ -60,3 +60,7 @@ The probe requests one result, reports only corpus/version/counts and presence o
 See [upstream evidence](docs/discovery.md), [architecture](docs/architecture.md), [upstream policy](docs/upstream.md), and [agent workflow](AGENTS.md). Follow GitHub issues for active work.
 
 The code license does not apply to the upstream corpus or its editions.
+
+### Extended context (experimental)
+
+`simtho_get_context` takes `token_position`, `hit_length` from an existing concordance hit and optional `left_tokens`/`right_tokens` (default 25 each, max 50). Returns provider text segments with the `coll` highlight intact. No automatic expansion, no following UI links. The direct HTTP route is verified; current MCP integration awaits CI and live replay. Document boundaries are not established by this endpoint, so use fullref/concordance to attribute the hit, not the entire surrounding window.

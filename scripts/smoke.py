@@ -50,7 +50,7 @@ def main():
             names = {tool["name"] for tool in tools["tools"]}
             assert names == {"simtho_status", "simtho_preview_query",
                              "simtho_search", "simtho_search_cql", "simtho_corpus_info",
-                             "simtho_hit_metadata", "simtho_frequency"}, names
+                             "simtho_hit_metadata", "simtho_frequency", "simtho_get_context"}, names
             result = request(3, "tools/call", {
                 "name": "simtho_preview_query",
                 "arguments": {"kind": "word", "text": "ܐܣܛܠܐ"},
@@ -79,6 +79,7 @@ def main():
                 (8, "simtho_search_cql", {"cql": '[lemma="ܡܠܟܐ"]'}),
                 (11, "simtho_hit_metadata", {"token_position": 42, "document_id": "SYNTHETIC"}),
                 (12, "simtho_frequency", {"cql": '[word="ܡܠܟܐ"]', "attributes": ["document_id", "word"]}),
+                (13, "simtho_get_context", {"token_position": 42, "hit_length": 1}),
             ]:
                 disabled = request(index, "tools/call", {
                     "name": name, "arguments": args,
@@ -91,7 +92,7 @@ def main():
             profile = json.loads(profile["content"][0]["text"])
             assert profile["corpus"] == "simthoV4"
             assert profile["profile_is_static"] is True
-            assert profile["verified_modes"] == ["basic", "document_restricted_cql", "fullref_http", "hit_metadata_mcp", "frequency_http", "frequency_mcp"]
+            assert profile["verified_modes"] == ["basic", "document_restricted_cql", "fullref_http", "hit_metadata_mcp", "frequency_http", "frequency_mcp", "context_http"]
             invalid_page = request(9, "tools/call", {
                 "name": "simtho_search",
                 "arguments": {"text": "ܡܠܟܐ", "page_size": 1000},
