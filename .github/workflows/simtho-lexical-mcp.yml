@@ -1,0 +1,23 @@
+name: One-shot lexical attributes MCP validation
+on:
+  push:
+    branches: [probe/simtho-lexical-mcp-20261203]
+    paths: [.github/workflows/simtho-lexical-mcp.yml]
+permissions:
+  contents: read
+jobs:
+  probe:
+    if: github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: cargo build --locked
+      - run: python3 scripts/smoke.py target/debug/simtho-mcp
+      - name: One selective lexical display call
+        env:
+          SIMTHO_ENABLE_LIVE: '1'
+          SIMTHO_ACCESS_POLICY_REVIEWED: '1'
+        run: python3 scripts/probe_lexical_mcp_once.py target/debug/simtho-mcp --confirm-reviewed-access
