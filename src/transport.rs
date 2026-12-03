@@ -130,9 +130,14 @@ impl SimthoClient {
         request: &BasicRequest,
     ) -> Result<SimthoConcordance, TransportError> {
         let builder = if request.is_sorted() {
-            self.client.get(format!("{}view", self.discovery_base)).query(&request.view_parameters())
+            self.client
+                .get(format!("{}view", self.discovery_base))
+                .query(&request.view_parameters())
         } else {
-            self.client.post(&self.endpoint).query(&request.query_parameters()).form(&request.form_parameters())
+            self.client
+                .post(&self.endpoint)
+                .query(&request.query_parameters())
+                .form(&request.form_parameters())
         };
         self.fetch(builder, MAX_RESPONSE_BYTES, |body| {
             decode_concordance(request, body)
@@ -793,14 +798,30 @@ pub(crate) mod tests {
     }
     #[tokio::test]
     async fn sorted_view_uses_shared_gate_and_repeated_query_parameters() {
-        let (client, server) = fixed("200 OK", include_bytes!("../tests/fixtures/synthetic_sorted_view.json").to_vec(), "");
-        let sorted = BasicRequest::cql(&crate::query::QueryInput { kind: crate::query::QueryKind::Word, text: "ܡܠܟܐ".into() }, 1, 2).unwrap().with_right_word_sort(true).unwrap();
+        let (client, server) = fixed(
+            "200 OK",
+            include_bytes!("../tests/fixtures/synthetic_sorted_view.json").to_vec(),
+            "",
+        );
+        let sorted = BasicRequest::cql(
+            &crate::query::QueryInput {
+                kind: crate::query::QueryKind::Word,
+                text: "ܡܠܟܐ".into(),
+            },
+            1,
+            2,
+        )
+        .unwrap()
+        .with_right_word_sort(true)
+        .unwrap();
         let result = client.search(&sorted).await.unwrap();
         assert_eq!(result.hits[0].toknum, Some(84));
-        assert_eq!(client.search(&request()).await.unwrap_err(), TransportError::Cooldown);
+        assert_eq!(
+            client.search(&request()).await.unwrap_err(),
+            TransportError::Cooldown
+        );
         let raw = server.join().unwrap();
         assert!(raw.starts_with("GET /view?"));
         assert!(raw.contains("&q=sword%2F+1%3E0"));
     }
-
 }

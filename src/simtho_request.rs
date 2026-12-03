@@ -74,7 +74,12 @@ impl BasicRequest {
         Ok(request)
     }
 
-    pub fn filtered(input: &QueryInput, filters: &[MetadataFilter], page: u32, page_size: u32) -> Result<Self, &'static str> {
+    pub fn filtered(
+        input: &QueryInput,
+        filters: &[MetadataFilter],
+        page: u32,
+        page_size: u32,
+    ) -> Result<Self, &'static str> {
         let mut request = Self::cql(input, page, page_size)?;
         request.query = filtered_literal(input, filters)?;
         Ok(request)
@@ -82,10 +87,16 @@ impl BasicRequest {
 
     /// The one verified view operation: sort by the word immediately after KWIC.
     pub fn with_right_word_sort(mut self, enabled: bool) -> Result<Self, &'static str> {
-        if enabled && (self.kind != SearchKind::Cql || self.corpus != CorpusId::V4
-            || self.lexical_attributes || self.left_context.is_some() || self.right_context.is_some())
+        if enabled
+            && (self.kind != SearchKind::Cql
+                || self.corpus != CorpusId::V4
+                || self.lexical_attributes
+                || self.left_context.is_some()
+                || self.right_context.is_some())
         {
-            return Err("Server sorting currently requires V4 CQL, word display and default view widths.");
+            return Err(
+                "Server sorting currently requires V4 CQL, word display and default view widths.",
+            );
         }
         self.server_sort = enabled;
         Ok(self)
@@ -210,13 +221,17 @@ impl BasicRequest {
     }
 
     pub fn left_context_width(&self) -> String {
-        if self.server_sort { return "-1".into(); }
+        if self.server_sort {
+            return "-1".into();
+        }
         self.left_context
             .map_or_else(|| self.context_width().into(), |n| format!("{n}#"))
     }
 
     pub fn right_context_width(&self) -> String {
-        if self.server_sort { return "1".into(); }
+        if self.server_sort {
+            return "1".into();
+        }
         self.right_context
             .map_or_else(|| self.context_width().into(), |n| format!("{n}#"))
     }

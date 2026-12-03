@@ -119,23 +119,33 @@ pub struct MetadataFilter {
     pub value: String,
 }
 
-pub fn filtered_literal(input: &QueryInput, filters: &[MetadataFilter]) -> Result<String, &'static str> {
+pub fn filtered_literal(
+    input: &QueryInput,
+    filters: &[MetadataFilter],
+) -> Result<String, &'static str> {
     if filters.is_empty() {
         return preview(input);
     }
     if matches!(input.kind, QueryKind::Cql) || filters.len() > 3 {
-        return Err("Metadata filters require a typed lexical query and at most three conditions; use explicit CQL for advanced combinations.");
+        return Err(
+            "Metadata filters require a typed lexical query and at most three conditions; use explicit CQL for advanced combinations.",
+        );
     }
     let base = preview(input)?;
     let mut clauses = Vec::new();
     for (index, filter) in filters.iter().enumerate() {
         let v = &filter.value;
-        if v.trim() != v || v.chars().count() > 128
+        if v.trim() != v
+            || v.chars().count() > 128
             || !v.chars().any(char::is_alphanumeric)
-            || !v.chars().all(|c| c.is_alphanumeric() || matches!(c, ' ' | ':' | '-' | '_' | '\'' | '’'))
+            || !v
+                .chars()
+                .all(|c| c.is_alphanumeric() || matches!(c, ' ' | ':' | '-' | '_' | '\'' | '’'))
             || filters[..index].iter().any(|f| f.field == filter.field)
         {
-            return Err("Metadata filters require distinct fields and safe exact values; use expert CQL for other punctuation or regex.");
+            return Err(
+                "Metadata filters require distinct fields and safe exact values; use expert CQL for other punctuation or regex.",
+            );
         }
         clauses.push(format!("{}=\"{}\"", filter.field.name(), v));
     }
@@ -217,17 +227,46 @@ mod tests {
     }
     #[test]
     fn typed_filters_compile_to_same_document_constraints() {
-        let input = QueryInput { kind: QueryKind::Word, text: "ܕܪܕ".into() };
+        let input = QueryInput {
+            kind: QueryKind::Word,
+            text: "ܕܪܕ".into(),
+        };
         let filters = [
-            MetadataFilter { field: MetadataField::DocumentId, value: "Nars:Hom".into() },
-            MetadataFilter { field: MetadataField::Author, value: "Narsai".into() },
+            MetadataFilter {
+                field: MetadataField::DocumentId,
+                value: "Nars:Hom".into(),
+            },
+            MetadataFilter {
+                field: MetadataField::Author,
+                value: "Narsai".into(),
+            },
         ];
-        assert_eq!(filtered_literal(&input, &filters).unwrap(), "[word=\"ܕܪܕ\"] within <doc id=\"Nars:Hom\" & Author=\"Narsai\"/>");
-        assert!(filtered_literal(&QueryInput { kind: QueryKind::Cql, text: "[]".into() }, &filters).is_err());
+        assert_eq!(
+            filtered_literal(&input, &filters).unwrap(),
+            "[word=\"ܕܪܕ\"] within <doc id=\"Nars:Hom\" & Author=\"Narsai\"/>"
+        );
+        assert!(
+            filtered_literal(
+                &QueryInput {
+                    kind: QueryKind::Cql,
+                    text: "[]".into()
+                },
+                &filters
+            )
+            .is_err()
+        );
         assert!(filtered_literal(&input, &[filters[0].clone(), filters[0].clone()]).is_err());
         for v in ["", ".*", "a.b", "a\"b", "a\\b", " a", "a\nb"] {
-            assert!(filtered_literal(&input, &[MetadataFilter { field: MetadataField::Author, value: v.into() }]).is_err());
+            assert!(
+                filtered_literal(
+                    &input,
+                    &[MetadataFilter {
+                        field: MetadataField::Author,
+                        value: v.into()
+                    }]
+                )
+                .is_err()
+            );
         }
     }
-
 }

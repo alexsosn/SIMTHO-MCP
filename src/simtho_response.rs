@@ -215,13 +215,14 @@ pub fn decode_concordance(
         || page != request.page()
         || page_size != request.page_size()
         || (!request.is_sorted() && wire.request.concordance_query != requested_query)
-        || (request.is_sorted() && (wire.request.q.as_ref() != Some(&request.sort_chain())
-            || wire.q.as_ref() != Some(&request.sort_chain())
-            || wire.request.refs.as_deref() != Some("=doc.id")
-            || wire.request.viewmode.as_deref() != Some("kwic")
-            || wire.request.attrs.as_deref() != Some("word")
-            || wire.request.kwicleftctx.as_deref() != Some("-1")
-            || wire.request.kwicrightctx.as_deref() != Some("1")))
+        || (request.is_sorted()
+            && (wire.request.q.as_ref() != Some(&request.sort_chain())
+                || wire.q.as_ref() != Some(&request.sort_chain())
+                || wire.request.refs.as_deref() != Some("=doc.id")
+                || wire.request.viewmode.as_deref() != Some("kwic")
+                || wire.request.attrs.as_deref() != Some("word")
+                || wire.request.kwicleftctx.as_deref() != Some("-1")
+                || wire.request.kwicrightctx.as_deref() != Some("1")))
         || wire
             .request
             .attrs
@@ -555,7 +556,17 @@ mod tests {
     }
     #[test]
     fn sorted_view_preserves_server_order_and_requires_both_chains() {
-        let request = BasicRequest::cql(&crate::query::QueryInput { kind: crate::query::QueryKind::Word, text: "ܡܠܟܐ".into() }, 1, 2).unwrap().with_right_word_sort(true).unwrap();
+        let request = BasicRequest::cql(
+            &crate::query::QueryInput {
+                kind: crate::query::QueryKind::Word,
+                text: "ܡܠܟܐ".into(),
+            },
+            1,
+            2,
+        )
+        .unwrap()
+        .with_right_word_sort(true)
+        .unwrap();
         let bytes = include_bytes!("../tests/fixtures/synthetic_sorted_view.json");
         let page = decode_concordance(&request, bytes).unwrap();
         assert_eq!(page.server_sort, Some("word_after_kwic"));
@@ -563,10 +574,15 @@ mod tests {
         assert_eq!(page.result_coverage(), ResultCoverage::Subset);
         let mut body: Value = serde_json::from_slice(bytes).unwrap();
         body["q"][1] = json!("sword/ 0");
-        assert_eq!(decode_concordance(&request, &serde_json::to_vec(&body).unwrap()).unwrap_err(), DecodeError::Contradictory);
+        assert_eq!(
+            decode_concordance(&request, &serde_json::to_vec(&body).unwrap()).unwrap_err(),
+            DecodeError::Contradictory
+        );
         body = serde_json::from_slice(bytes).unwrap();
         body["request"]["q"] = Value::Null;
-        assert_eq!(decode_concordance(&request, &serde_json::to_vec(&body).unwrap()).unwrap_err(), DecodeError::Contradictory);
+        assert_eq!(
+            decode_concordance(&request, &serde_json::to_vec(&body).unwrap()).unwrap_err(),
+            DecodeError::Contradictory
+        );
     }
-
 }

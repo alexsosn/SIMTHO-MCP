@@ -453,7 +453,12 @@ impl Simtho {
     )]
     async fn simtho_search(&self, Parameters(input): Parameters<SearchInput>) -> CallToolResult {
         let request = match input.kind {
-            None if !input.metadata_filters.is_empty() => return error("invalid_query", "Metadata filters require an explicit literal kind."),
+            None if !input.metadata_filters.is_empty() => {
+                return error(
+                    "invalid_query",
+                    "Metadata filters require an explicit literal kind.",
+                );
+            }
             None => BasicRequest::new(input.text, input.page, input.page_size),
             Some(QueryKind::Cql) => {
                 return error("invalid_query", "Use simtho_search_cql for expert CQL.");
