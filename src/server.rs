@@ -1,6 +1,7 @@
 //! MCP tool layer. Live requests are opt-in at process startup.
 use crate::bonito::{DecodeError, REPORTED_CORPUS};
 use crate::context::ContextRequest;
+use crate::corpus::CorpusId;
 use crate::metadata::MetadataRequest;
 use crate::provenance::{SourceLocator, source_locators};
 use crate::query::{QueryInput, QueryKind, preview};
@@ -105,6 +106,13 @@ pub struct WordlistInput {
     pub include_nonwords: bool,
 }
 
+#[derive(Debug, Deserialize, JsonSchema)]
+pub struct CorpusInfoInput {
+    /// Explicit discovered corpus identifier. Defaults to v1.0.
+    #[serde(default)]
+    pub corpus: CorpusId,
+}
+
 fn default_context_width() -> u32 {
     25
 }
@@ -199,7 +207,7 @@ impl Simtho {
             "published_positional_attributes": ["word", "lc", "lemma"],
             "documented_structural_attributes": ["doc.id", "doc.Author", "doc.Period", "doc.Translation"],
             "observed_structures": ["doc", "chapter", "para", "title", "section", "verse", "note", "book", "psalm", "subsection", "letter", "page", "line", "lemma", "sublemma", "folio", "column", "volume", "margin", "heading", "footnotes", "s", "stanza", "question", "red", "arabic"],
-            "verified_modes": ["basic", "document_restricted_cql", "fullref_http", "hit_metadata_mcp", "frequency_http", "frequency_mcp", "context_http", "context_mcp", "lexical_attributes_http", "lemma_frequency_http", "lexical_attributes_mcp", "pagination_mcp", "zero_mcp", "lemma_mcp", "reduced_phrase_mcp", "wordlist_http", "wordlist_mcp"],
+            "verified_modes": ["basic", "document_restricted_cql", "fullref_http", "hit_metadata_mcp", "frequency_http", "frequency_mcp", "context_http", "context_mcp", "lexical_attributes_http", "lemma_frequency_http", "lexical_attributes_mcp", "pagination_mcp", "zero_mcp", "lemma_mcp", "reduced_phrase_mcp", "wordlist_http", "wordlist_mcp", "corpora_http", "corp_info_http"],
             "validation_date": "2026-12-03",
             "validation_run": "https://github.com/alexsosn/SIMTHO-MCP/actions/runs/46981178083",
             "cql_validation_run": "https://github.com/alexsosn/SIMTHO-MCP/actions/runs/46987510252",
@@ -214,11 +222,54 @@ impl Simtho {
             "zero_lemma_phrase_validation_run": "https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47099624712",
             "wordlist_http_validation_run": "https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47176345213",
             "wordlist_mcp_validation_run": "https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47177253383",
+            "corpus_discovery_validation_run": "https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47178254627",
+            "observed_positional_attributes": ["word", "lc", "lemma", "pos"],
             "lemma_disambiguation": "not established; see corpus-provided raw attr values and docs/lemma-semantics.md",
             "observed_api_version": "open-5.63.9",
             "observed_manatee_version": "2.36.7-open-2.223.6",
             "limitations": "Static evidence, not a live schema refresh; Basic and one document-restricted CQL query, fullref through MCP and one two-level frequency query through both HTTP and MCP have been independently replayed. Corpus matches are not unique literary attestations. Provider metadata is not independently verified. One widectx request through HTTP and MCP is verified; its response does not establish document boundaries. Raw lexical attribute display through HTTP and MCP, and one lc/lemma frequency HTTP request have been verified; morphological disambiguation has not. Pagination, explicit finished zero, literal lemma and reduced phrase queries were also validated in bounded MCP diagnostics."
         }).to_string()
+    }
+
+    #[tool(
+        description = "List live public SIMTHO corpora with provider-reported word, token and document counts. Older corpus retrieval is not yet validated. Live access must be enabled."
+    )]
+    async fn simtho_list_corpora(&self) -> CallToolResult {
+        let Some(client) = &self.client else {
+            return error("live_disabled", "Enable bounded live access to refresh the corpus list.");
+        };
+        match client.list_corpora().await {
+            Ok(value) => match serde_json::to_string(&value) {
+                Ok(body) => CallToolResult::success(vec![ContentBlock::text(body)]),
+                Err(_) => error("serialization_error", "Could not serialize corpus list."),
+            },
+            Err(failure) => {
+                let (code, message) = describe_failure(&failure);
+                error(code, message)
+            }
+        }
+    }
+
+    #[tool(
+        description = "Get the live positional and structural attribute schema for a selected SIMTHO corpus. Schema presence does not establish annotation quality or retrieval compatibility. Live access must be enabled."
+    )]
+    async fn simtho_live_corpus_info(
+        &self,
+        Parameters(input): Parameters<CorpusInfoInput>,
+    ) -> CallToolResult {
+        let Some(client) = &self.client else {
+            return error("live_disabled", "Enable bounded live access to refresh corpus information.");
+        };
+        match client.corpus_info(input.corpus).await {
+            Ok(value) => match serde_json::to_string(&value) {
+                Ok(body) => CallToolResult::success(vec![ContentBlock::text(body)]),
+                Err(_) => error("serialization_error", "Could not serialize corpus information."),
+            },
+            Err(failure) => {
+                let (code, message) = describe_failure(&failure);
+                error(code, message)
+            }
+        }
     }
 
     #[tool(

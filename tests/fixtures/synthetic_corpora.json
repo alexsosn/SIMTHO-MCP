@@ -1,0 +1,56 @@
+{
+  "data": [
+    {
+      "corpname": "simthoV4",
+      "name": "Synthetic corpus 0",
+      "language_name": "Syriac",
+      "sizes": {
+        "tokencount": "120",
+        "wordcount": "100",
+        "doccount": 3,
+        "sentcount": 2,
+        "parcount": "0"
+      },
+      "user_can_read": true,
+      "is_error_corpus": false,
+      "compilation_status": "COMPILED",
+      "aligned": []
+    },
+    {
+      "corpname": "simthoV3b",
+      "name": "Synthetic corpus 1",
+      "language_name": "Syriac",
+      "sizes": {
+        "tokencount": "120",
+        "wordcount": "100",
+        "doccount": 3,
+        "sentcount": 2,
+        "parcount": "0"
+      },
+      "user_can_read": true,
+      "is_error_corpus": false,
+      "compilation_status": "COMPILED",
+      "aligned": []
+    },
+    {
+      "corpname": "simthoV2",
+      "name": "Synthetic corpus 2",
+      "language_name": "Syriac",
+      "sizes": {
+        "tokencount": "120",
+        "wordcount": "100",
+        "doccount": 3,
+        "sentcount": 2,
+        "parcount": "0"
+      },
+      "user_can_read": true,
+      "is_error_corpus": false,
+      "compilation_status": "COMPILED",
+      "aligned": []
+    }
+  ],
+  "request": {
+    "format": "json"
+  },
+  "api_version": "synthetic"
+}
