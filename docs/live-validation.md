@@ -26,3 +26,7 @@ This establishes basic-search compatibility for this query only. See below for t
 ## Further checks
 
 Run only independently useful, narrowly scoped diagnostics following the access review, never in ordinary CI or a schedule. Full bibliographic metadata and frequency response decoding await separate evidence. Citation locators can be projected from existing doc.id and IIIF URLs without a network call.
+
+## Fullref metadata, 2026-12-03 (EET)
+
+[Isolated direct HTTP diagnostic 47006526925](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47006526925) returned HTTP 200, application/json, 5306 bytes for the known position 4571901. Echo corpus simthoV4 and position agreed; doc.id Nars:Hom confirmed. Refs fields all strings. Field labels/types and two known identifiers logged, no passages or other values. This establishes route and schema, not live verification of the new Rust MCP metadata handler or population/accuracy of individual bibliographic fields.

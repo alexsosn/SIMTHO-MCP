@@ -1,8 +1,9 @@
 //! Bounded HTTPS adapter. The MCP entrypoint defaults to offline.
 use crate::bonito::{DecodeError, MAX_RESPONSE_BYTES};
+use crate::metadata::{FULLREF_URL, HitMetadata, MAX_METADATA_BYTES, MetadataRequest, decode_fullref};
 use crate::simtho_request::{BasicRequest, CONCORDANCE_URL};
 use crate::simtho_response::{SimthoConcordance, decode_concordance};
-use reqwest::{Client, StatusCode, header};
+use reqwest::{Client, RequestBuilder, StatusCode, header};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 use tokio::sync::Mutex;
@@ -39,6 +40,7 @@ struct Gate {
 pub struct SimthoClient {
     client: Client,
     endpoint: String,
+    metadata_endpoint: String,
     gate: Arc<Mutex<Gate>>,
 }
 
@@ -46,10 +48,14 @@ impl SimthoClient {
     /// Construction is inert. Do not call search against the provider until
     /// the documented access-policy and independent replay gates are satisfied.
     pub fn for_simtho() -> Result<Self, TransportError> {
-        Self::build(CONCORDANCE_URL.to_owned(), DEADLINE)
+        Self::build(CONCORDANCE_URL.to_owned(), FULLREF_URL.to_owned(), DEADLINE)
     }
 
-    fn build(endpoint: String, timeout: Duration) -> Result<Self, TransportError> {
+    fn build(
+        endpoint: String,
+        metadata_endpoint: String,
+        timeout: Duration,
+    ) -> Result<Self, TransportError> {
         let client = Client::builder()
             .user_agent(concat!("simtho-mcp/", env!("CARGO_PKG_VERSION")))
             .redirect(reqwest::redirect::Policy::none())
@@ -62,6 +68,7 @@ impl SimthoClient {
         Ok(Self {
             client,
             endpoint,
+            metadata_endpoint,
             gate: Arc::new(Mutex::new(Gate::default())),
         })
     }
@@ -70,6 +77,34 @@ impl SimthoClient {
         &self,
         request: &BasicRequest,
     ) -> Result<SimthoConcordance, TransportError> {
+        let builder = self
+            .client
+            .post(&self.endpoint)
+            .query(&request.query_parameters())
+            .form(&request.form_parameters());
+        self.fetch(builder, MAX_RESPONSE_BYTES, |body| {
+            decode_concordance(request, body)
+        })
+        .await
+    }
+
+    pub async fn metadata(&self, request: &MetadataRequest) -> Result<HitMetadata, TransportError> {
+        let builder = self
+            .client
+            .get(&self.metadata_endpoint)
+            .query(&request.query_parameters());
+        self.fetch(builder, MAX_METADATA_BYTES, |body| {
+            decode_fullref(request, body)
+        })
+        .await
+    }
+
+    async fn fetch<T>(
+        &self,
+        builder: RequestBuilder,
+        limit: usize,
+        decode: impl FnOnce(&[u8]) -> Result<T, DecodeError>,
+    ) -> Result<T, TransportError> {
         let mut gate = self.gate.try_lock().map_err(|_| TransportError::Busy)?;
         if gate.stopped {
             return Err(TransportError::Stopped);
@@ -78,14 +113,9 @@ impl SimthoClient {
         if gate.next_start.is_some_and(|next| next > now) {
             return Err(TransportError::Cooldown);
         }
-        // Reserve the interval before the await so cancellation cannot skip it.
         gate.next_start = Some(now + COOLDOWN);
-        let mut response = self
-            .client
-            .post(&self.endpoint)
+        let mut response = builder
             .header(header::ACCEPT, "application/json")
-            .query(&request.query_parameters())
-            .form(&request.form_parameters())
             .send()
             .await
             .map_err(request_error)?;
@@ -126,19 +156,19 @@ impl SimthoClient {
         }
         if response
             .content_length()
-            .is_some_and(|size| size > MAX_RESPONSE_BYTES as u64)
+            .is_some_and(|size| size > limit as u64)
         {
             return Err(TransportError::Oversized);
         }
         let mut body = Vec::new();
         while let Some(chunk) = response.chunk().await.map_err(request_error)? {
-            if chunk.len() > MAX_RESPONSE_BYTES - body.len() {
+            if chunk.len() > limit - body.len() {
                 return Err(TransportError::Oversized);
             }
             body.extend_from_slice(&chunk);
         }
         // Keep the gate held through decoding. Never turn errors into zero hits.
-        decode_concordance(request, &body).map_err(TransportError::Decode)
+        decode(&body).map_err(TransportError::Decode)
     }
 }
 
@@ -192,7 +222,7 @@ pub(crate) mod tests {
                 .filter_map(|line| line.split_once(':'))
                 .find(|(name, _)| name.eq_ignore_ascii_case("content-length"))
                 .map(|(_, value)| value.trim().parse::<usize>().unwrap())
-                .unwrap();
+                .unwrap_or(0);
             let mut form = vec![0; length];
             reader.read_exact(&mut form).unwrap();
             drop(reader);
@@ -205,8 +235,12 @@ pub(crate) mod tests {
             head.push_str(&String::from_utf8(form).unwrap());
             head
         });
-        let client =
-            SimthoClient::build(format!("http://{address}/concordance"), DEADLINE).unwrap();
+        let client = SimthoClient::build(
+            format!("http://{address}/concordance"),
+            format!("http://{address}/fullref"),
+            DEADLINE,
+        )
+        .unwrap();
         (client, handle)
     }
 
@@ -365,10 +399,50 @@ pub(crate) mod tests {
             b"{}".to_vec(),
             Duration::from_millis(250),
         );
-        let client = SimthoClient::build(client.endpoint, Duration::from_millis(50)).unwrap();
+        let client = SimthoClient::build(
+            client.endpoint,
+            client.metadata_endpoint,
+            Duration::from_millis(50),
+        )
+        .unwrap();
         assert_eq!(
             client.search(&request()).await.unwrap_err(),
             TransportError::Timeout
+        );
+        server.join().unwrap();
+    }
+
+    #[tokio::test]
+    async fn metadata_uses_get_and_shares_search_cooldown() {
+        let (client, server) = fixed(
+            "200 OK",
+            include_bytes!("../tests/fixtures/synthetic_fullref.json").to_vec(),
+            "",
+        );
+        let metadata_request = MetadataRequest::new(42, "SYNTHETIC".into()).unwrap();
+        let response = client.metadata(&metadata_request).await.unwrap();
+        assert_eq!(response.document_id, "SYNTHETIC");
+        assert_eq!(response.token_position, 42);
+        assert_eq!(
+            client.search(&request()).await.unwrap_err(),
+            TransportError::Cooldown
+        );
+        let raw = server.join().unwrap();
+        assert!(raw.starts_with("GET /fullref?corpname=simthoV4&pos=42 "));
+        assert!(!raw.to_ascii_lowercase().contains("\ncookie:"));
+    }
+
+    #[tokio::test]
+    async fn metadata_refusal_stops_concordance_access() {
+        let (client, server) = fixed("403 Forbidden", Vec::new(), "");
+        let metadata_request = MetadataRequest::new(42, "SYNTHETIC".into()).unwrap();
+        assert_eq!(
+            client.metadata(&metadata_request).await.unwrap_err(),
+            TransportError::AccessDenied
+        );
+        assert_eq!(
+            client.search(&request()).await.unwrap_err(),
+            TransportError::Stopped
         );
         server.join().unwrap();
     }

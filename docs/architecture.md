@@ -22,4 +22,4 @@ Verification layers: the in-memory MCP test exercises initialization, discovery,
 
 The provenance module projects source_locators from each returned Hit using only the requested doc.id reference and recognized provider IIIF crop URLs. It preserves hit order, keeps raw fields unchanged, and never derives printed pages or a complete bibliography from filenames. No extra HTTP requests.
 
-Candidate fullref metadata request and decoder are implemented offline in src/metadata.rs from the published API schema. See docs/metadata-discovery.md; no MCP metadata tool until deployment-specific shape is checked. Fullref is scoped to a token position.
+Fullref metadata request and decoder in src/metadata.rs are based on the published API and one successful deployment-specific HTTP diagnostic. simtho_hit_metadata uses the same shared request gate, a 64 KiB cap and strict document/position validation. No automatic enrichment or doc.id-only cache. Live Rust MCP metadata replay remains outstanding.

@@ -1,5 +1,6 @@
 //! MCP tool layer. Live requests are opt-in at process startup.
 use crate::bonito::{DecodeError, REPORTED_CORPUS};
+use crate::metadata::MetadataRequest;
 use crate::provenance::{SourceLocator, source_locators};
 use crate::query::{QueryInput, QueryKind, preview};
 use crate::simtho_request::BasicRequest;
@@ -48,6 +49,14 @@ pub struct CqlInput {
     pub page: u32,
     #[serde(default = "default_page_size")]
     pub page_size: u32,
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+pub struct MetadataInput {
+    /// Token position from the source locator of a returned concordance hit.
+    pub token_position: u64,
+    /// Exact document_id from the same hit. Reject mismatches.
+    pub document_id: String,
 }
 
 #[derive(Serialize)]
@@ -124,13 +133,14 @@ impl Simtho {
             "published_positional_attributes": ["word", "lc", "lemma"],
             "documented_structural_attributes": ["doc.id", "doc.Author", "doc.Period", "doc.Translation"],
             "observed_structures": ["doc", "chapter", "para", "title", "section", "verse", "note", "book", "psalm", "subsection", "letter", "page", "line", "lemma", "sublemma", "folio", "column", "volume", "margin", "heading", "footnotes", "s", "stanza", "question", "red", "arabic"],
-            "verified_modes": ["basic", "document_restricted_cql"],
+            "verified_modes": ["basic", "document_restricted_cql", "fullref_http"],
             "validation_date": "2026-12-03",
             "validation_run": "https://github.com/alexsosn/SIMTHO-MCP/actions/runs/46981178083",
             "cql_validation_run": "https://github.com/alexsosn/SIMTHO-MCP/actions/runs/46987510252",
+            "fullref_validation_run": "https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47006526925",
             "observed_api_version": "open-5.63.9",
             "observed_manatee_version": "2.36.7-open-2.223.6",
-            "limitations": "Static evidence, not a live schema refresh; Only basic and one document-restricted CQL query have been independently replayed. Corpus matches are not unique literary attestations. No full bibliographic schema verified."
+            "limitations": "Static evidence, not a live schema refresh; Basic and one document-restricted CQL query, plus a direct fullref HTTP lookup, have been independently replayed. Corpus matches are not unique literary attestations. Provider metadata is not independently verified."
         }).to_string()
     }
 
@@ -167,6 +177,35 @@ impl Simtho {
         match request {
             Ok(request) => self.execute(request).await,
             Err(message) => error("invalid_query", message),
+        }
+    }
+
+    #[tool(
+        description = "Retrieve provider-reported metadata for one concordance hit, using its token_position and exact document_id. Includes available edition, author, page, line and tagging fields. Values may be missing; verify bibliography independently. Live access must be enabled."
+    )]
+    async fn simtho_hit_metadata(
+        &self,
+        Parameters(input): Parameters<MetadataInput>,
+    ) -> CallToolResult {
+        let request = match MetadataRequest::new(input.token_position, input.document_id) {
+            Ok(request) => request,
+            Err(message) => return error("invalid_query", message),
+        };
+        let Some(client) = &self.client else {
+            return error(
+                "live_disabled",
+                "No live retrieval. Operator must review upstream access conditions and explicitly enable live access.",
+            );
+        };
+        match client.metadata(&request).await {
+            Ok(metadata) => match serde_json::to_string(&metadata) {
+                Ok(body) => CallToolResult::success(vec![ContentBlock::text(body)]),
+                Err(_) => error("serialization_error", "Could not serialize metadata."),
+            },
+            Err(failure) => {
+                let (code, message) = describe_failure(&failure);
+                error(code, message)
+            }
         }
     }
 
@@ -382,5 +421,30 @@ mod tests {
             .expect("MCP service did not stop")
             .unwrap();
         http_server.join().unwrap();
+    }
+
+    #[tokio::test]
+    async fn metadata_handler_preserves_provider_reference_fields() {
+        let (client, server) = fixed(
+            "200 OK",
+            include_bytes!("../tests/fixtures/synthetic_fullref.json").to_vec(),
+            "",
+        );
+        let service = Simtho::new(Some(client));
+        let result = service
+            .simtho_hit_metadata(Parameters(MetadataInput {
+                token_position: 42,
+                document_id: "SYNTHETIC".into(),
+            }))
+            .await;
+        let result = serde_json::to_value(result).unwrap();
+        assert_ne!(result["isError"], true);
+        let body: serde_json::Value =
+            serde_json::from_str(result["content"][0]["text"].as_str().unwrap()).unwrap();
+        assert_eq!(body["document_id"], "SYNTHETIC");
+        assert_eq!(body["fields"][4]["id"], "doc.Reference");
+        assert_eq!(body["fields"][5]["val"], "17");
+        assert_eq!(body["bibliography_verified"], false);
+        server.join().unwrap();
     }
 }

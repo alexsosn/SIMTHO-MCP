@@ -1,5 +1,5 @@
-//! Candidate fullref contract from Sketch Engine's published OpenAPI schema.
-//! The SIMTHO deployment must be verified before wiring this into a live tool.
+//! Fullref contract confirmed by the one-position SIMTHO diagnostic.
+//! Metadata is provider-reported, not independently verified.
 use crate::bonito::{DecodeError, REPORTED_CORPUS};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
