@@ -468,12 +468,18 @@ impl Simtho {
             Err(message) => return error("invalid_query", message),
         };
         let Some(client) = &self.client else {
-            return error("live_disabled", "Enable bounded live access for collocations.");
+            return error(
+                "live_disabled",
+                "Enable bounded live access for collocations.",
+            );
         };
         match client.collocations(&request).await {
             Ok(table) => match serde_json::to_string(&table) {
                 Ok(body) => CallToolResult::success(vec![ContentBlock::text(body)]),
-                Err(_) => error("serialization_error", "Could not serialize collocation table."),
+                Err(_) => error(
+                    "serialization_error",
+                    "Could not serialize collocation table.",
+                ),
             },
             Err(failure) => {
                 let (code, message) = describe_failure(&failure);

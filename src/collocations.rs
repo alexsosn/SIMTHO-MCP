@@ -108,8 +108,14 @@ impl CollocationRequest {
             return Err("Older SIMTHO corpora expose only word.");
         }
         let search = BasicRequest::cql(
-            &QueryInput { kind: QueryKind::Cql, text: options.cql.clone() }, 1, 1
-        )?.with_corpus(options.corpus)?;
+            &QueryInput {
+                kind: QueryKind::Cql,
+                text: options.cql.clone(),
+            },
+            1,
+            1,
+        )?
+        .with_corpus(options.corpus)?;
         Ok(Self { search, options })
     }
 
@@ -137,7 +143,10 @@ impl CollocationRequest {
         // Repeated query parameters, not a comma-joined string.
         params.push(("cbgrfns", "t".into()));
         params.push(("cbgrfns", "m".into()));
-        params.push(("json", json!({"concordance_query": self.requested_query()}).to_string()));
+        params.push((
+            "json",
+            json!({"concordance_query": self.requested_query()}).to_string(),
+        ));
         params
     }
 
@@ -213,14 +222,20 @@ fn stat(row: &WireRow, name: &str) -> Result<f64, DecodeError> {
     if matches.next().is_some() {
         return Err(DecodeError::Contradictory);
     }
-    let score = value.s.parse::<f64>().map_err(|_| DecodeError::InvalidJsonOrShape)?;
+    let score = value
+        .s
+        .parse::<f64>()
+        .map_err(|_| DecodeError::InvalidJsonOrShape)?;
     if !score.is_finite() {
         return Err(DecodeError::InvalidJsonOrShape);
     }
     Ok(score)
 }
 
-pub fn decode_collocations(request: &CollocationRequest, bytes: &[u8]) -> Result<CollocationTable, DecodeError> {
+pub fn decode_collocations(
+    request: &CollocationRequest,
+    bytes: &[u8],
+) -> Result<CollocationTable, DecodeError> {
     if bytes.len() > MAX_COLLOCATION_BYTES {
         return Err(DecodeError::Oversized);
     }
@@ -241,12 +256,22 @@ pub fn decode_collocations(request: &CollocationRequest, bytes: &[u8]) -> Result
     {
         return Err(DecodeError::Contradictory);
     }
-    let expected_head = [("", None), ("Cooccurrence count", Some("f")), ("Candidate count", Some("F")), ("T-score", Some("t")), ("MI", Some("m"))];
+    let expected_head = [
+        ("", None),
+        ("Cooccurrence count", Some("f")),
+        ("Candidate count", Some("F")),
+        ("T-score", Some("t")),
+        ("MI", Some("m")),
+    ];
     if wire.head.len() != expected_head.len()
-        || !wire.head.iter().zip(expected_head).all(|(actual, (label, code))| {
-            actual.get("n").and_then(Value::as_str) == Some(label)
-                && actual.get("s").and_then(Value::as_str) == code
-        })
+        || !wire
+            .head
+            .iter()
+            .zip(expected_head)
+            .all(|(actual, (label, code))| {
+                actual.get("n").and_then(Value::as_str) == Some(label)
+                    && actual.get("s").and_then(Value::as_str) == code
+            })
     {
         return Err(DecodeError::Contradictory);
     }
@@ -299,11 +324,17 @@ pub(crate) mod tests {
     use serde_json::json;
 
     pub(crate) fn request() -> CollocationRequest {
-        CollocationRequest::new(serde_json::from_value(json!({"cql":"[word=\"ܡܠܟܐ\"]","limit":5})).unwrap()).unwrap()
+        CollocationRequest::new(
+            serde_json::from_value(json!({"cql":"[word=\"ܡܠܟܐ\"]","limit":5})).unwrap(),
+        )
+        .unwrap()
     }
 
     fn fixture() -> Value {
-        serde_json::from_slice(include_bytes!("../tests/fixtures/synthetic_collocations.json")).unwrap()
+        serde_json::from_slice(include_bytes!(
+            "../tests/fixtures/synthetic_collocations.json"
+        ))
+        .unwrap()
     }
 
     fn decode(body: &Value) -> Result<CollocationTable, DecodeError> {
@@ -313,7 +344,14 @@ pub(crate) mod tests {
     #[test]
     fn request_bounds_and_repeated_measure_parameters() {
         let params = request().query_parameters();
-        assert_eq!(params.iter().filter(|(k,_)| *k=="cbgrfns").map(|(_,v)|v.as_str()).collect::<Vec<_>>(), ["t","m"]);
+        assert_eq!(
+            params
+                .iter()
+                .filter(|(k, _)| *k == "cbgrfns")
+                .map(|(_, v)| v.as_str())
+                .collect::<Vec<_>>(),
+            ["t", "m"]
+        );
         for options in [
             json!({"cql":"x","left":6}),
             json!({"cql":"x","left":0,"right":0}),
@@ -360,7 +398,13 @@ pub(crate) mod tests {
         body = fixture();
         body["Items"][0]["Stats"] = json!([]);
         assert_eq!(decode(&body).unwrap_err(), DecodeError::Contradictory);
-        assert_eq!(decode(&json!({"error":"unavailable"})).unwrap_err(), DecodeError::UpstreamError);
-        assert_eq!(decode_collocations(&request(), &vec![0; MAX_COLLOCATION_BYTES+1]).unwrap_err(), DecodeError::Oversized);
+        assert_eq!(
+            decode(&json!({"error":"unavailable"})).unwrap_err(),
+            DecodeError::UpstreamError
+        );
+        assert_eq!(
+            decode_collocations(&request(), &vec![0; MAX_COLLOCATION_BYTES + 1]).unwrap_err(),
+            DecodeError::Oversized
+        );
     }
 }
