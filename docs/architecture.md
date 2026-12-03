@@ -21,3 +21,5 @@ CI requires the tracked lockfile and uses --locked. The exact lockfile resolved 
 Verification layers: the in-memory MCP test exercises initialization, discovery, tools/call, real loopback HTTP and response parsing, while scripts/smoke.py checks the compiled binary over stdio with networking disabled. scripts/live_probe.py is a separate operator-initiated one-request diagnostic. The RustSec security workflow audits the exact committed lockfile, independently from deterministic CI; no upstream corpus requests in ordinary CI.
 
 The provenance module projects source_locators from each returned Hit using only the requested doc.id reference and recognized provider IIIF crop URLs. It preserves hit order, keeps raw fields unchanged, and never derives printed pages or a complete bibliography from filenames. No extra HTTP requests.
+
+Candidate fullref metadata request and decoder are implemented offline in src/metadata.rs from the published API schema. See docs/metadata-discovery.md; no MCP metadata tool until deployment-specific shape is checked. Fullref is scoped to a token position.

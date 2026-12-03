@@ -92,12 +92,7 @@ pub fn source_locators(hits: &[Hit]) -> Vec<SourceLocator> {
             document_id: document_id(hit),
             token_position: hit.toknum,
             hit_length: hit.hitlen,
-            image_crops: hit
-                .links
-                .iter()
-                .flatten()
-                .filter_map(image_crop)
-                .collect(),
+            image_crops: hit.links.iter().flatten().filter_map(image_crop).collect(),
             printed_page: None,
             bibliography_verified: false,
         })
