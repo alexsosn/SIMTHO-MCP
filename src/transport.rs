@@ -1,6 +1,8 @@
 //! Bounded HTTPS adapter. The MCP entrypoint defaults to offline.
 use crate::bonito::{DecodeError, MAX_RESPONSE_BYTES};
-use crate::metadata::{FULLREF_URL, HitMetadata, MAX_METADATA_BYTES, MetadataRequest, decode_fullref};
+use crate::metadata::{
+    FULLREF_URL, HitMetadata, MAX_METADATA_BYTES, MetadataRequest, decode_fullref,
+};
 use crate::simtho_request::{BasicRequest, CONCORDANCE_URL};
 use crate::simtho_response::{SimthoConcordance, decode_concordance};
 use reqwest::{Client, RequestBuilder, StatusCode, header};
