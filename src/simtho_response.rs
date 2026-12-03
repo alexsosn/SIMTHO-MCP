@@ -27,7 +27,11 @@ struct Echo {
     corpname: String,
     fromp: NumberOrString,
     pagesize: NumberOrString,
+    #[serde(default)]
     concordance_query: Value,
+    q: Option<Vec<String>>,
+    refs: Option<String>,
+    viewmode: Option<String>,
     attrs: Option<String>,
     kwicleftctx: Option<String>,
     kwicrightctx: Option<String>,
@@ -63,6 +67,7 @@ pub struct SimthoConcordance {
     pub echoed_right_context: Option<String>,
     pub lexical_annotation_note: &'static str,
     pub effective_queries: Option<Vec<String>>,
+    pub server_sort: Option<&'static str>,
     pub page: u32,
     pub page_size: u32,
     pub reported_occurrences: Option<u64>,
@@ -209,7 +214,14 @@ pub fn decode_concordance(
     if wire.request.corpname != request.corpus().name()
         || page != request.page()
         || page_size != request.page_size()
-        || wire.request.concordance_query != requested_query
+        || (!request.is_sorted() && wire.request.concordance_query != requested_query)
+        || (request.is_sorted() && (wire.request.q.as_ref() != Some(&request.sort_chain())
+            || wire.q.as_ref() != Some(&request.sort_chain())
+            || wire.request.refs.as_deref() != Some("=doc.id")
+            || wire.request.viewmode.as_deref() != Some("kwic")
+            || wire.request.attrs.as_deref() != Some("word")
+            || wire.request.kwicleftctx.as_deref() != Some("-1")
+            || wire.request.kwicrightctx.as_deref() != Some("1")))
         || wire
             .request
             .attrs
@@ -256,8 +268,9 @@ pub fn decode_concordance(
         requested_right_context: request.right_context_width(),
         echoed_left_context: wire.request.kwicleftctx,
         echoed_right_context: wire.request.kwicrightctx,
-        lexical_annotation_note: "Raw attr strings are provider-rendered; lemma/POS accuracy, separator semantics and contextual disambiguation are not established. Context widths use provider # units, not verified token counts. A search match is not a validated morphological analysis.",
+        lexical_annotation_note: "Sorted view uses signed token widths per provider documentation; ordinary concordance uses # units. Raw attr strings are provider-rendered; lemma/POS accuracy, separator semantics and contextual disambiguation are not established. Context widths use provider # units, not verified token counts. A search match is not a validated morphological analysis.",
         effective_queries: wire.q,
+        server_sort: request.is_sorted().then_some("word_after_kwic"),
         page,
         page_size,
         reported_occurrences: wire.concsize,
@@ -540,4 +553,20 @@ mod tests {
             DecodeError::Contradictory
         );
     }
+    #[test]
+    fn sorted_view_preserves_server_order_and_requires_both_chains() {
+        let request = BasicRequest::cql(&crate::query::QueryInput { kind: crate::query::QueryKind::Word, text: "ܡܠܟܐ".into() }, 1, 2).unwrap().with_right_word_sort(true).unwrap();
+        let bytes = include_bytes!("../tests/fixtures/synthetic_sorted_view.json");
+        let page = decode_concordance(&request, bytes).unwrap();
+        assert_eq!(page.server_sort, Some("word_after_kwic"));
+        assert_eq!(page.hits[0].toknum, Some(84));
+        assert_eq!(page.result_coverage(), ResultCoverage::Subset);
+        let mut body: Value = serde_json::from_slice(bytes).unwrap();
+        body["q"][1] = json!("sword/ 0");
+        assert_eq!(decode_concordance(&request, &serde_json::to_vec(&body).unwrap()).unwrap_err(), DecodeError::Contradictory);
+        body = serde_json::from_slice(bytes).unwrap();
+        body["request"]["q"] = Value::Null;
+        assert_eq!(decode_concordance(&request, &serde_json::to_vec(&body).unwrap()).unwrap_err(), DecodeError::Contradictory);
+    }
+
 }

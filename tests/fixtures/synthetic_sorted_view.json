@@ -1,0 +1,120 @@
+{
+  "Lines": [
+    {
+      "toknum": 84,
+      "hitlen": 1,
+      "Refs": [
+        "SYNTHETIC"
+      ],
+      "Tbl_refs": [
+        "SYNTHETIC"
+      ],
+      "Left": [
+        {
+          "str": "ܐ"
+        },
+        {
+          "str": "--"
+        }
+      ],
+      "Kwic": [
+        {
+          "str": "ܡܠܟ̈ܐ",
+          "coll": 1
+        }
+      ],
+      "Right": [
+        {
+          "str": "ܒ"
+        },
+        {
+          "str": "100"
+        }
+      ],
+      "Links": [
+        {
+          "url": "https://example.invalid/iiif/3/SYNTHETIC.png/1,2,3,4/max/0/default.jpg",
+          "mediatype": "image"
+        }
+      ],
+      "linegroup": "_",
+      "linegroup_id": 0
+    },
+    {
+      "toknum": 42,
+      "hitlen": 1,
+      "Refs": [
+        "SYNTHETIC"
+      ],
+      "Tbl_refs": [
+        "SYNTHETIC"
+      ],
+      "Left": [
+        {
+          "str": "ܐ"
+        },
+        {
+          "str": "--"
+        }
+      ],
+      "Kwic": [
+        {
+          "str": "ܡܠܟ̈ܐ",
+          "coll": 1
+        }
+      ],
+      "Right": [
+        {
+          "str": "ܒ"
+        },
+        {
+          "str": "100"
+        }
+      ],
+      "Links": [
+        {
+          "url": "https://example.invalid/iiif/3/SYNTHETIC.png/1,2,3,4/max/0/default.jpg",
+          "mediatype": "image"
+        }
+      ],
+      "linegroup": "_",
+      "linegroup_id": 0
+    }
+  ],
+  "concsize": 3,
+  "fullsize": 3,
+  "concordance_size_limit": 0,
+  "relsize": 0.1,
+  "finished": 1,
+  "righttoleft": true,
+  "q": [
+    "q[word=\"ܡܠܟܐ\"]",
+    "sword/ 1>0"
+  ],
+  "api_version": "open-synthetic",
+  "manatee_version": "synthetic",
+  "sc_strcts": [
+    [
+      "doc",
+      "doc"
+    ],
+    [
+      "page",
+      "page"
+    ]
+  ],
+  "request": {
+    "corpname": "simthoV4",
+    "fromp": "1",
+    "pagesize": "2",
+    "q": [
+      "q[word=\"ܡܠܟܐ\"]",
+      "sword/ 1>0"
+    ],
+    "refs": "=doc.id",
+    "viewmode": "kwic",
+    "attrs": "word",
+    "kwicleftctx": "-1",
+    "kwicrightctx": "1"
+  }
+}

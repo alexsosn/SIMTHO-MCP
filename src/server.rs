@@ -8,7 +8,7 @@ use crate::export::{PageExport, export_page};
 use crate::keywords::{KeywordOptions, KeywordRequest};
 use crate::metadata::MetadataRequest;
 use crate::provenance::{SourceLocator, source_locators};
-use crate::query::{QueryInput, QueryKind, preview};
+use crate::query::{MetadataFilter, QueryInput, QueryKind, preview};
 use crate::simtho_request::{BasicRequest, FrequencyAttribute, FrequencyRequest};
 use crate::simtho_response::{
     PageNavigation, PossibleDuplicate, ResultCoverage, SimthoConcordance,
@@ -38,6 +38,12 @@ fn default_page_size() -> u32 {
 
 #[derive(Debug, Deserialize, JsonSchema)]
 pub struct SearchInput {
+    /// ANDed exact metadata conditions; requires explicit literal kind.
+    #[serde(default)]
+    pub metadata_filters: Vec<MetadataFilter>,
+    /// Sort globally by word immediately following KWIC (V4 CQL mode only).
+    #[serde(default)]
+    pub sort_right_word: bool,
     /// Also serialize this retrieved page as TSV with JSON cells. No additional requests.
     #[serde(default)]
     pub export_tsv: bool,
@@ -68,6 +74,9 @@ pub struct SearchInput {
 
 #[derive(Debug, Deserialize, JsonSchema)]
 pub struct CqlInput {
+    /// Sort globally by word immediately following KWIC (V4, word display, fixed context).
+    #[serde(default)]
+    pub sort_right_word: bool,
     /// Also serialize this retrieved page as TSV with JSON cells. No additional requests.
     #[serde(default)]
     pub export_tsv: bool,
@@ -246,7 +255,7 @@ impl Simtho {
                 };
                 let output = SearchOutput {
                     query_url: request.query_url(),
-                    query_url_scope: "Locally generated SIMTHO link to reopen the original query; UI replay, exact page and display settings not independently verified.",
+                    query_url_scope: "Locally generated SIMTHO link to reopen the original query; does not encode server sorting, and UI replay, exact page and display settings are not independently verified.",
                     page_export,
                     page_export_error,
                     scope: "One SIMTHO response page; occurrence counts are not unique literary attestations. reported_zero means the provider explicitly reported a finished zero count, not independently established absence. Coverage can remain unknown. Verify OCR and edition locators against the source.",
@@ -319,6 +328,7 @@ impl Simtho {
             "keywords_mcp",
             "extended_frequency_display_http",
             "extended_frequency_display_mcp",
+            "server_sort_http",
         ];
         let mut profile = serde_json::json!({
             "corpus": REPORTED_CORPUS,
@@ -443,15 +453,17 @@ impl Simtho {
     )]
     async fn simtho_search(&self, Parameters(input): Parameters<SearchInput>) -> CallToolResult {
         let request = match input.kind {
+            None if !input.metadata_filters.is_empty() => return error("invalid_query", "Metadata filters require an explicit literal kind."),
             None => BasicRequest::new(input.text, input.page, input.page_size),
             Some(QueryKind::Cql) => {
                 return error("invalid_query", "Use simtho_search_cql for expert CQL.");
             }
-            Some(kind) => BasicRequest::cql(
+            Some(kind) => BasicRequest::filtered(
                 &QueryInput {
                     kind,
                     text: input.text,
                 },
+                &input.metadata_filters,
                 input.page,
                 input.page_size,
             ),
@@ -462,6 +474,7 @@ impl Simtho {
                     .with_lexical_attributes(input.include_lexical_attributes)
                     .with_display(input.include_pos, input.left_context, input.right_context)
                     .and_then(|request| request.with_corpus(input.corpus))
+                    .and_then(|request| request.with_right_word_sort(input.sort_right_word))
                 {
                     Ok(request) => self.execute(request, input.export_tsv).await,
                     Err(message) => error("invalid_query", message),
@@ -779,6 +792,7 @@ impl Simtho {
                     .with_lexical_attributes(input.include_lexical_attributes)
                     .with_display(input.include_pos, input.left_context, input.right_context)
                     .and_then(|request| request.with_corpus(input.corpus))
+                    .and_then(|request| request.with_right_word_sort(input.sort_right_word))
                 {
                     Ok(request) => self.execute(request, input.export_tsv).await,
                     Err(message) => error("invalid_query", message),
@@ -852,6 +866,8 @@ mod tests {
         let result = service
             .simtho_search(Parameters(SearchInput {
                 export_tsv: true,
+                metadata_filters: vec![],
+                sort_right_word: false,
                 corpus: CorpusId::V4,
                 text: "ܡܠܟܐ".into(),
                 kind: None,
