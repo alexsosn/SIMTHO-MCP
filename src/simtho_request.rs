@@ -1,7 +1,9 @@
 //! Request construction from the user-supplied SIMTHO browser network capture.
-//! No networking. Response compatibility and cookie-free replay remain unverified.
+//! No networking. See docs/live-validation.md for independently replayed modes.
 use crate::bonito::{MAX_PAGE, MAX_PAGE_SIZE, REPORTED_CORPUS};
 use crate::query::{QueryInput, preview};
+use schemars::JsonSchema;
+use serde::Deserialize;
 use serde_json::{Value, json};
 use std::fmt::Write;
 
@@ -21,6 +23,7 @@ pub struct BasicRequest {
     query: String,
     page: u32,
     page_size: u32,
+    lexical_attributes: bool,
 }
 
 impl BasicRequest {
@@ -40,6 +43,7 @@ impl BasicRequest {
             query,
             page,
             page_size,
+            lexical_attributes: false,
         })
     }
 
@@ -74,12 +78,35 @@ impl BasicRequest {
         self.page_size
     }
 
+    /// Opt in to the observed word/lc/lemma display. The extra attribute
+    /// string is provider-rendered and its separators are not interpreted.
+    pub fn with_lexical_attributes(mut self, enabled: bool) -> Self {
+        self.lexical_attributes = enabled;
+        self
+    }
+
+    pub fn attributes(&self) -> &'static str {
+        if self.lexical_attributes {
+            "word,lc,lemma"
+        } else {
+            "word"
+        }
+    }
+
+    pub fn context_width(&self) -> &'static str {
+        if self.lexical_attributes {
+            "5#"
+        } else {
+            "100#"
+        }
+    }
+
     /// Pass these to an HTTP client's query serializer exactly once.
     pub fn query_parameters(&self) -> Vec<(&'static str, String)> {
         let query = json!({"concordance_query": [self.query_row()]});
         vec![
             ("corpname", REPORTED_CORPUS.into()),
-            ("attrs", "word".into()),
+            ("attrs", self.attributes().into()),
             ("refs", "=doc.id".into()),
             ("attr_allpos", "all".into()),
             ("viewmode", "kwic".into()),
@@ -87,8 +114,8 @@ impl BasicRequest {
             ("structs", "s,g".into()),
             ("fromp", self.page.to_string()),
             ("pagesize", self.page_size.to_string()),
-            ("kwicleftctx", "100#".into()),
-            ("kwicrightctx", "100#".into()),
+            ("kwicleftctx", self.context_width().into()),
+            ("kwicrightctx", self.context_width().into()),
             ("json", query.to_string()),
         ]
     }
@@ -112,8 +139,9 @@ impl BasicRequest {
             "id": 1
         }]);
         let results_url = format!(
-            "https://simtho.bethmardutho.org/#concordance?corpname={REPORTED_CORPUS}&tab=basic&keyword={}&attrs=word&viewmode=kwic&attr_allpos=all&itemsPerPage={}&structs=s%2Cg&refs=%3Ddoc.id&operations={}&showresults=1",
+            "https://simtho.bethmardutho.org/#concordance?corpname={REPORTED_CORPUS}&tab=basic&keyword={}&attrs={}&viewmode=kwic&attr_allpos=all&itemsPerPage={}&structs=s%2Cg&refs=%3Ddoc.id&operations={}&showresults=1",
             encode_component(&self.query),
+            encode_component(self.attributes()),
             self.page_size,
             encode_component(&operations.to_string())
         );
@@ -123,7 +151,8 @@ impl BasicRequest {
 
 /// A bounded candidate request for a multi-level frequency table.
 /// Attribute selection is restricted to the captured and documented fields.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
 pub enum FrequencyAttribute {
     Word,
     Lemma,
@@ -135,7 +164,7 @@ pub enum FrequencyAttribute {
 }
 
 impl FrequencyAttribute {
-    fn name(self) -> &'static str {
+    pub fn name(self) -> &'static str {
         match self {
             Self::Word => "word",
             Self::Lemma => "lemma",
@@ -178,6 +207,22 @@ impl FrequencyRequest {
             page,
             limit,
         })
+    }
+
+    pub fn attributes(&self) -> &[FrequencyAttribute] {
+        &self.attributes
+    }
+
+    pub fn page(&self) -> u32 {
+        self.page
+    }
+
+    pub fn limit(&self) -> u32 {
+        self.limit
+    }
+
+    pub(crate) fn requested_query(&self) -> Value {
+        json!([self.search.query_row()])
     }
 
     pub fn query_parameters(&self) -> Vec<(String, String)> {
@@ -366,5 +411,17 @@ mod tests {
             .is_err()
         );
         assert!(FrequencyRequest::new(&input, vec![FrequencyAttribute::Word], 1, 5000).is_err());
+    }
+
+    #[test]
+    fn lexical_display_uses_observed_attributes_and_short_context() {
+        let request = BasicRequest::new("ܥܒܕ".into(), 1, 5)
+            .unwrap()
+            .with_lexical_attributes(true);
+        let params: BTreeMap<_, _> = request.query_parameters().into_iter().collect();
+        assert_eq!(params["attrs"], "word,lc,lemma");
+        assert_eq!(params["attr_allpos"], "all");
+        assert_eq!(params["kwicleftctx"], "5#");
+        assert_eq!(params["kwicrightctx"], "5#");
     }
 }

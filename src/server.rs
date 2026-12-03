@@ -1,0 +1,640 @@
+//! MCP tool layer. Live requests are opt-in at process startup.
+use crate::bonito::{DecodeError, REPORTED_CORPUS};
+use crate::context::ContextRequest;
+use crate::metadata::MetadataRequest;
+use crate::provenance::{SourceLocator, source_locators};
+use crate::query::{QueryInput, QueryKind, preview};
+use crate::simtho_request::{BasicRequest, FrequencyAttribute, FrequencyRequest};
+use crate::simtho_response::{
+    PageNavigation, PossibleDuplicate, ResultCoverage, SimthoConcordance,
+};
+use crate::transport::{SimthoClient, TransportError};
+use rmcp::{
+    handler::server::wrapper::Parameters,
+    model::{CallToolResult, ContentBlock},
+    tool, tool_router,
+};
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+
+#[derive(Clone)]
+pub struct Simtho {
+    client: Option<SimthoClient>,
+}
+
+fn default_page() -> u32 {
+    1
+}
+
+fn default_page_size() -> u32 {
+    5
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+pub struct SearchInput {
+    /// Syriac text. Omit kind for the provider's basic search.
+    pub text: String,
+    /// Optional literal query mode. Raw CQL uses simtho_search_cql.
+    pub kind: Option<QueryKind>,
+    /// Explicit one-based page; no automatic pagination.
+    #[serde(default = "default_page")]
+    pub page: u32,
+    /// Maximum number of returned hits, 1–20.
+    #[serde(default = "default_page_size")]
+    pub page_size: u32,
+    /// Request the provider's raw word/lc/lemma display; shorter context.
+    #[serde(default)]
+    pub include_lexical_attributes: bool,
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+pub struct CqlInput {
+    /// Expert CQL. Use selective lexical constraints; avoid corpus-wide queries.
+    pub cql: String,
+    #[serde(default = "default_page")]
+    pub page: u32,
+    #[serde(default = "default_page_size")]
+    pub page_size: u32,
+    /// Request raw word/lc/lemma display, not disambiguated morphological analysis.
+    #[serde(default)]
+    pub include_lexical_attributes: bool,
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+pub struct MetadataInput {
+    /// Token position from the source locator of a returned concordance hit.
+    pub token_position: u64,
+    /// Exact document_id from the same hit. Reject mismatches.
+    pub document_id: String,
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+pub struct FrequencyInput {
+    /// Selective CQL. Avoid broad or corpus-wide queries.
+    pub cql: String,
+    /// One or two distinct grouping attributes.
+    pub attributes: Vec<FrequencyAttribute>,
+    #[serde(default = "default_page")]
+    pub page: u32,
+    /// One explicit page of at most 50 rows; default 5.
+    #[serde(default = "default_page_size")]
+    pub limit: u32,
+}
+
+fn default_context_width() -> u32 {
+    25
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+pub struct ContextInput {
+    /// Corpus token position from an existing concordance hit.
+    pub token_position: u64,
+    /// Hit length from that same result, 1–12 tokens.
+    pub hit_length: u32,
+    /// Requested left context, 0–50 tokens.
+    #[serde(default = "default_context_width")]
+    pub left_tokens: u32,
+    /// Requested right context, 0–50 tokens.
+    #[serde(default = "default_context_width")]
+    pub right_tokens: u32,
+}
+
+#[derive(Serialize)]
+struct SearchOutput {
+    scope: &'static str,
+    reported_zero: bool,
+    returned_hits: usize,
+    result_coverage: ResultCoverage,
+    page_navigation: PageNavigation,
+    possible_duplicates: Vec<PossibleDuplicate>,
+    source_locators: Vec<SourceLocator>,
+    concordance: SimthoConcordance,
+}
+
+impl Simtho {
+    pub fn new(client: Option<SimthoClient>) -> Self {
+        Self { client }
+    }
+
+    async fn execute(&self, request: BasicRequest) -> CallToolResult {
+        let Some(client) = &self.client else {
+            return error(
+                "live_disabled",
+                "No live retrieval. Explicitly enable bounded live access in the local server configuration.",
+            );
+        };
+        match client.search(&request).await {
+            Ok(concordance) => {
+                let output = SearchOutput {
+                    scope: "One SIMTHO response page; occurrence counts are not unique literary attestations. reported_zero means the provider explicitly reported a finished zero count, not independently established absence. Coverage can remain unknown. Verify OCR and edition locators against the source.",
+                    reported_zero: concordance.reported_zero(),
+                    returned_hits: concordance.hits.len(),
+                    result_coverage: concordance.result_coverage(),
+                    page_navigation: concordance.page_navigation(),
+                    possible_duplicates: concordance.possible_duplicates(),
+                    source_locators: source_locators(&concordance.hits),
+                    concordance,
+                };
+                match serde_json::to_string(&output) {
+                    Ok(body) => CallToolResult::success(vec![ContentBlock::text(body)]),
+                    Err(_) => error("serialization_error", "Could not serialize concordance."),
+                }
+            }
+            Err(failure) => {
+                let (code, message) = describe_failure(&failure);
+                error(code, message)
+            }
+        }
+    }
+}
+
+#[tool_router(server_handler)]
+impl Simtho {
+    #[tool(description = "Report SIMTHO corpus and whether live access is configured.")]
+    fn simtho_status(&self) -> String {
+        let mode = if self.client.is_some() {
+            "Live access configured; basic and document-restricted CQL previously verified, current availability not checked."
+        } else {
+            "No live retrieval; offline mode."
+        };
+        format!("{mode} Provider: https://simtho.bethmardutho.org/. Corpus: {REPORTED_CORPUS}.")
+    }
+
+    #[tool(
+        description = "Return the documented SIMTHO corpus profile and dated validation evidence without contacting the provider. Distinguishes observed schema from published attributes."
+    )]
+    fn simtho_corpus_info(&self) -> String {
+        serde_json::json!({
+            "corpus": REPORTED_CORPUS,
+            "reported_version": "1.0",
+            "provider": "Beth Mardutho",
+            "homepage": "https://simtho.bethmardutho.org/",
+            "source": "https://etcbc.nl/bible/finding-attestations-in-syriac-literature-online-an-assessment-as-of-october-2026/",
+            "profile_is_static": true,
+            "published_word_count": 25150584,
+            "published_positional_attributes": ["word", "lc", "lemma"],
+            "documented_structural_attributes": ["doc.id", "doc.Author", "doc.Period", "doc.Translation"],
+            "observed_structures": ["doc", "chapter", "para", "title", "section", "verse", "note", "book", "psalm", "subsection", "letter", "page", "line", "lemma", "sublemma", "folio", "column", "volume", "margin", "heading", "footnotes", "s", "stanza", "question", "red", "arabic"],
+            "verified_modes": ["basic", "document_restricted_cql", "fullref_http", "hit_metadata_mcp", "frequency_http", "frequency_mcp", "context_http", "context_mcp", "lexical_attributes_http", "lemma_frequency_http", "lexical_attributes_mcp", "pagination_mcp", "zero_mcp", "lemma_mcp", "reduced_phrase_mcp"],
+            "validation_date": "2026-12-03",
+            "validation_run": "https://github.com/alexsosn/SIMTHO-MCP/actions/runs/46981178083",
+            "cql_validation_run": "https://github.com/alexsosn/SIMTHO-MCP/actions/runs/46987510252",
+            "fullref_validation_run": "https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47006526925",
+            "metadata_frequency_validation_run": "https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47074826989",
+            "frequency_mcp_validation_run": "https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47078975849",
+            "context_http_validation_run": "https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47079843422",
+            "context_mcp_validation_run": "https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47080365010",
+            "lexical_attribute_validation_run": "https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47081460572",
+            "lexical_mcp_validation_run": "https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47083667224",
+            "pagination_validation_run": "https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47099014634",
+            "zero_lemma_phrase_validation_run": "https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47099624712",
+            "lemma_disambiguation": "not established; see corpus-provided raw attr values and docs/lemma-semantics.md",
+            "observed_api_version": "open-5.63.9",
+            "observed_manatee_version": "2.36.7-open-2.223.6",
+            "limitations": "Static evidence, not a live schema refresh; Basic and one document-restricted CQL query, fullref through MCP and one two-level frequency query through both HTTP and MCP have been independently replayed. Corpus matches are not unique literary attestations. Provider metadata is not independently verified. One widectx request through HTTP and MCP is verified; its response does not establish document boundaries. Raw lexical attribute display through HTTP and MCP, and one lc/lemma frequency HTTP request have been verified; morphological disambiguation has not. Pagination, explicit finished zero, literal lemma and reduced phrase queries were also validated in bounded MCP diagnostics."
+        }).to_string()
+    }
+
+    #[tool(
+        description = "Preview candidate CQL only. Does not execute a corpus query or verify a hit."
+    )]
+    fn simtho_preview_query(&self, Parameters(input): Parameters<QueryInput>) -> CallToolResult {
+        match preview(&input) {
+            Ok(cql) => CallToolResult::success(vec![ContentBlock::text(format!(
+                "UNEXECUTED candidate CQL (not live-verified): {cql}"
+            ))]),
+            Err(message) => error("invalid_query", message),
+        }
+    }
+
+    #[tool(
+        description = "Search one bounded SIMTHO concordance page using basic search or an explicit literal word, reduced word, lemma or phrase mode. Returns source evidence and original token segments. Live access must be enabled."
+    )]
+    async fn simtho_search(&self, Parameters(input): Parameters<SearchInput>) -> CallToolResult {
+        let request = match input.kind {
+            None => BasicRequest::new(input.text, input.page, input.page_size),
+            Some(QueryKind::Cql) => {
+                return error("invalid_query", "Use simtho_search_cql for expert CQL.");
+            }
+            Some(kind) => BasicRequest::cql(
+                &QueryInput {
+                    kind,
+                    text: input.text,
+                },
+                input.page,
+                input.page_size,
+            ),
+        };
+        match request {
+            Ok(request) => {
+                self.execute(request.with_lexical_attributes(input.include_lexical_attributes))
+                    .await
+            }
+            Err(message) => error("invalid_query", message),
+        }
+    }
+
+    #[tool(
+        description = "Retrieve provider-reported metadata for one concordance hit, using its token_position and exact document_id. Includes available edition, author, page, line and tagging fields. Values may be missing; verify bibliography independently. Live access must be enabled."
+    )]
+    async fn simtho_hit_metadata(
+        &self,
+        Parameters(input): Parameters<MetadataInput>,
+    ) -> CallToolResult {
+        let request = match MetadataRequest::new(input.token_position, input.document_id) {
+            Ok(request) => request,
+            Err(message) => return error("invalid_query", message),
+        };
+        let Some(client) = &self.client else {
+            return error(
+                "live_disabled",
+                "No live retrieval. Explicitly enable bounded live access in the local server configuration.",
+            );
+        };
+        match client.metadata(&request).await {
+            Ok(metadata) => match serde_json::to_string(&metadata) {
+                Ok(body) => CallToolResult::success(vec![ContentBlock::text(body)]),
+                Err(_) => error("serialization_error", "Could not serialize metadata."),
+            },
+            Err(failure) => {
+                let (code, message) = describe_failure(&failure);
+                error(code, message)
+            }
+        }
+    }
+
+    #[tool(
+        description = "Return one bounded frequency table for a selective CQL query, grouped by one or two corpus attributes. Frequencies are provider-reported matches, not unique attestations. No automatic pagination. Live access must be enabled."
+    )]
+    async fn simtho_frequency(
+        &self,
+        Parameters(input): Parameters<FrequencyInput>,
+    ) -> CallToolResult {
+        let request = match FrequencyRequest::new(
+            &QueryInput {
+                kind: QueryKind::Cql,
+                text: input.cql,
+            },
+            input.attributes,
+            input.page,
+            input.limit,
+        ) {
+            Ok(request) => request,
+            Err(message) => return error("invalid_query", message),
+        };
+        let Some(client) = &self.client else {
+            return error(
+                "live_disabled",
+                "No live retrieval. Explicitly enable bounded live access in the local server configuration.",
+            );
+        };
+        match client.frequency(&request).await {
+            Ok(table) => match serde_json::to_string(&table) {
+                Ok(body) => CallToolResult::success(vec![ContentBlock::text(body)]),
+                Err(_) => error(
+                    "serialization_error",
+                    "Could not serialize frequency table.",
+                ),
+            },
+            Err(failure) => {
+                let (code, message) = describe_failure(&failure);
+                error(code, message)
+            }
+        }
+    }
+
+    #[tool(
+        description = "Retrieve bounded extended context around an existing concordance token position and hit length. Preserves highlighted segments; no automatic expansion. Document boundaries are not verified by this endpoint; use metadata for the hit's source. Live access must be enabled."
+    )]
+    async fn simtho_get_context(
+        &self,
+        Parameters(input): Parameters<ContextInput>,
+    ) -> CallToolResult {
+        let request = match ContextRequest::new(
+            input.token_position,
+            input.hit_length,
+            input.left_tokens,
+            input.right_tokens,
+        ) {
+            Ok(request) => request,
+            Err(message) => return error("invalid_query", message),
+        };
+        let Some(client) = &self.client else {
+            return error(
+                "live_disabled",
+                "No live retrieval. Explicitly enable bounded live access in the local server configuration.",
+            );
+        };
+        match client.context(&request).await {
+            Ok(context) => match serde_json::to_string(&context) {
+                Ok(body) => CallToolResult::success(vec![ContentBlock::text(body)]),
+                Err(_) => error("serialization_error", "Could not serialize context."),
+            },
+            Err(failure) => {
+                let (code, message) = describe_failure(&failure);
+                error(code, message)
+            }
+        }
+    }
+
+    #[tool(
+        description = "Execute selective expert CQL against SIMTHO. One bounded page only; no automatic pagination. Query length and output bounds do not guarantee low backend cost. Live access must be enabled."
+    )]
+    async fn simtho_search_cql(&self, Parameters(input): Parameters<CqlInput>) -> CallToolResult {
+        let request = BasicRequest::cql(
+            &QueryInput {
+                kind: QueryKind::Cql,
+                text: input.cql,
+            },
+            input.page,
+            input.page_size,
+        );
+        match request {
+            Ok(request) => {
+                self.execute(request.with_lexical_attributes(input.include_lexical_attributes))
+                    .await
+            }
+            Err(message) => error("invalid_query", message),
+        }
+    }
+}
+
+fn error(code: &str, message: &str) -> CallToolResult {
+    let body = serde_json::json!({"error": code, "message": message});
+    CallToolResult::error(vec![ContentBlock::text(body.to_string())])
+}
+
+fn describe_failure(failure: &TransportError) -> (&'static str, &'static str) {
+    match failure {
+        TransportError::Busy | TransportError::Cooldown => (
+            "local_throttle",
+            "One shared request at a time; allow at least 10 seconds between request starts. Do not retry automatically.",
+        ),
+        TransportError::Stopped | TransportError::AccessDenied => (
+            "access_stopped",
+            "Upstream access denied, rate limited or unavailable; client stopped. Do not circumvent the stop.",
+        ),
+        TransportError::RateLimited { .. } => (
+            "rate_limited",
+            "Upstream rate limited this client; no further requests without operator review.",
+        ),
+        TransportError::Timeout => ("timeout", "The upstream request timed out."),
+        TransportError::Oversized | TransportError::Decode(DecodeError::Oversized) => (
+            "response_too_large",
+            "The response exceeded the configured size limit.",
+        ),
+        TransportError::Decode(_) | TransportError::UnexpectedContentType => (
+            "invalid_response",
+            "Could not verify or decode the response; no attestation conclusion.",
+        ),
+        TransportError::Redirect => ("redirect", "Upstream redirect refused."),
+        TransportError::ClientConfiguration
+        | TransportError::Unavailable
+        | TransportError::HttpStatus(_) => ("upstream_unavailable", "SIMTHO request failed."),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::transport::tests::fixed;
+    use rmcp::ServiceExt;
+    use std::time::Duration;
+    use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+
+    #[test]
+    fn error_categories_do_not_claim_absence() {
+        assert_eq!(
+            describe_failure(&TransportError::Decode(DecodeError::Contradictory)).0,
+            "invalid_response"
+        );
+        assert_eq!(describe_failure(&TransportError::Timeout).0, "timeout");
+    }
+
+    #[tokio::test]
+    async fn search_handler_runs_against_synthetic_http_fixture() {
+        let (client, server) = fixed(
+            "200 OK",
+            include_bytes!("../tests/fixtures/synthetic_simtho.json").to_vec(),
+            "",
+        );
+        let service = Simtho::new(Some(client));
+        let result = service
+            .simtho_search(Parameters(SearchInput {
+                text: "ܡܠܟܐ".into(),
+                kind: None,
+                page: 1,
+                page_size: 2,
+                include_lexical_attributes: false,
+            }))
+            .await;
+        let result = serde_json::to_value(result).unwrap();
+        assert_ne!(result["isError"], true);
+        let body: serde_json::Value =
+            serde_json::from_str(result["content"][0]["text"].as_str().unwrap()).unwrap();
+        assert_eq!(body["returned_hits"], 2);
+        assert_eq!(body["result_coverage"], "subset");
+        assert_eq!(body["page_navigation"]["next_page"], 2);
+        assert_eq!(body["page_navigation"]["end_of_reported_results"], false);
+        assert_eq!(body["concordance"]["reported_occurrences"], 3);
+        assert_eq!(
+            body["possible_duplicates"][0]["token_positions"],
+            serde_json::json!([42, 84])
+        );
+        assert_eq!(body["source_locators"][0]["document_id"], "SYNTHETIC");
+        assert_eq!(body["source_locators"][0]["token_position"], 42);
+        assert!(body["source_locators"][0]["printed_page"].is_null());
+        assert_eq!(body["reported_zero"], false);
+        server.join().unwrap();
+    }
+
+    #[tokio::test]
+    async fn mcp_protocol_routes_search_to_http_and_returns_evidence() {
+        let (client, http_server) = fixed(
+            "200 OK",
+            include_bytes!("../tests/fixtures/synthetic_simtho.json").to_vec(),
+            "",
+        );
+        let (server_io, client_io) = tokio::io::duplex(64 * 1024);
+        let service = tokio::spawn(async move {
+            let service = Simtho::new(Some(client)).serve(server_io).await.unwrap();
+            service.waiting().await.unwrap();
+        });
+        tokio::time::timeout(Duration::from_secs(5), async {
+            let (read, mut write) = tokio::io::split(client_io);
+            let mut reader = BufReader::new(read);
+            let requests = [
+                serde_json::json!({
+                    "jsonrpc": "2.0", "id": 1, "method": "initialize",
+                    "params": {
+                        "protocolVersion": "2025-11-25",
+                        "capabilities": {},
+                        "clientInfo": {"name": "synthetic-e2e", "version": "0.1.0"}
+                    }
+                }),
+                serde_json::json!({
+                    "jsonrpc": "2.0", "method": "notifications/initialized"
+                }),
+                serde_json::json!({
+                    "jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}
+                }),
+                serde_json::json!({
+                    "jsonrpc": "2.0", "id": 3, "method": "tools/call",
+                    "params": {
+                        "name": "simtho_search",
+                        "arguments": {"text": "ܡܠܟܐ", "page_size": 2}
+                    }
+                }),
+                serde_json::json!({
+                    "jsonrpc": "2.0", "id": 4, "method": "tools/call",
+                    "params": {
+                        "name": "simtho_search",
+                        "arguments": {"text": "ܡܠܟܐ", "page_size": 1000}
+                    }
+                }),
+            ];
+            for message in requests {
+                write
+                    .write_all(format!("{message}\n").as_bytes())
+                    .await
+                    .unwrap();
+                write.flush().await.unwrap();
+                let Some(id) = message.get("id") else {
+                    continue;
+                };
+                let response = loop {
+                    let mut line = String::new();
+                    assert_ne!(reader.read_line(&mut line).await.unwrap(), 0);
+                    let response: serde_json::Value = serde_json::from_str(&line).unwrap();
+                    if response.get("id") == Some(id) {
+                        break response;
+                    }
+                };
+                assert!(response.get("error").is_none(), "{response}");
+                let result = &response["result"];
+                match id.as_u64().unwrap() {
+                    1 => assert!(result["serverInfo"].is_object()),
+                    2 => assert!(
+                        result["tools"]
+                            .as_array()
+                            .unwrap()
+                            .iter()
+                            .any(|tool| tool["name"] == "simtho_search")
+                    ),
+                    3 => {
+                        assert_ne!(result["isError"], true);
+                        let body: serde_json::Value =
+                            serde_json::from_str(result["content"][0]["text"].as_str().unwrap())
+                                .unwrap();
+                        assert_eq!(body["returned_hits"], 2);
+                        assert_eq!(body["concordance"]["reported_occurrences"], 3);
+                        assert_eq!(
+                            body["possible_duplicates"][0]["token_positions"],
+                            serde_json::json!([42, 84])
+                        );
+                    }
+                    4 => {
+                        assert_eq!(result["isError"], true);
+                        let body: serde_json::Value =
+                            serde_json::from_str(result["content"][0]["text"].as_str().unwrap())
+                                .unwrap();
+                        assert_eq!(body["error"], "invalid_query");
+                        assert!(body.get("returned_hits").is_none());
+                    }
+                    _ => unreachable!(),
+                }
+            }
+            write.shutdown().await.unwrap();
+            drop(reader);
+            drop(write);
+        })
+        .await
+        .expect("MCP protocol test timed out");
+        tokio::time::timeout(Duration::from_secs(5), service)
+            .await
+            .expect("MCP service did not stop")
+            .unwrap();
+        http_server.join().unwrap();
+    }
+
+    #[tokio::test]
+    async fn metadata_handler_preserves_provider_reference_fields() {
+        let (client, server) = fixed(
+            "200 OK",
+            include_bytes!("../tests/fixtures/synthetic_fullref.json").to_vec(),
+            "",
+        );
+        let service = Simtho::new(Some(client));
+        let result = service
+            .simtho_hit_metadata(Parameters(MetadataInput {
+                token_position: 42,
+                document_id: "SYNTHETIC".into(),
+            }))
+            .await;
+        let result = serde_json::to_value(result).unwrap();
+        assert_ne!(result["isError"], true);
+        let body: serde_json::Value =
+            serde_json::from_str(result["content"][0]["text"].as_str().unwrap()).unwrap();
+        assert_eq!(body["document_id"], "SYNTHETIC");
+        assert_eq!(body["fields"][4]["id"], "doc.Reference");
+        assert_eq!(body["fields"][5]["val"], "17");
+        assert_eq!(body["citation_fields"]["page.nr"]["value"], "17");
+        assert_eq!(body["citation_fields"]["page.nr"]["status"], "reported");
+        assert_eq!(body["citation_fields"]["folio.nr"]["status"], "absent");
+        assert_eq!(body["bibliography_verified"], false);
+        server.join().unwrap();
+    }
+
+    #[tokio::test]
+    async fn frequency_handler_preserves_reported_counts_and_scope() {
+        let (client, server) = fixed(
+            "200 OK",
+            include_bytes!("../tests/fixtures/synthetic_frequency.json").to_vec(),
+            "",
+        );
+        let service = Simtho::new(Some(client));
+        let result = service
+            .simtho_frequency(Parameters(FrequencyInput {
+                cql: r#"[word="ܡܠܟܐ"]"#.into(),
+                attributes: vec![FrequencyAttribute::DocumentId, FrequencyAttribute::Word],
+                page: 1,
+                limit: 5,
+            }))
+            .await;
+        let result = serde_json::to_value(result).unwrap();
+        assert_ne!(result["isError"], true);
+        let body: serde_json::Value =
+            serde_json::from_str(result["content"][0]["text"].as_str().unwrap()).unwrap();
+        assert_eq!(body["rows"][0]["frq"], 7);
+        assert_eq!(body["row_coverage"], "all_reported_rows_returned");
+        assert!(body["scope"].as_str().unwrap().contains("not unique"));
+        server.join().unwrap();
+    }
+
+    #[tokio::test]
+    async fn context_handler_keeps_anchor_and_disclaims_document_boundaries() {
+        let (client, server) = fixed(
+            "200 OK",
+            include_bytes!("../tests/fixtures/synthetic_context.json").to_vec(),
+            "",
+        );
+        let service = Simtho::new(Some(client));
+        let result = service
+            .simtho_get_context(Parameters(ContextInput {
+                token_position: 42,
+                hit_length: 1,
+                left_tokens: 25,
+                right_tokens: 25,
+            }))
+            .await;
+        let result = serde_json::to_value(result).unwrap();
+        assert_ne!(result["isError"], true);
+        let body: serde_json::Value =
+            serde_json::from_str(result["content"][0]["text"].as_str().unwrap()).unwrap();
+        assert_eq!(body["token_position"], 42);
+        assert_eq!(body["segments"][1]["class"], "coll");
+        assert_eq!(body["document_boundary_verified"], false);
+        assert!(body.get("leftlink").is_none());
+        server.join().unwrap();
+    }
+}

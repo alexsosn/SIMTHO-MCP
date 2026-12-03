@@ -1,0 +1,64 @@
+# Live validation
+
+## Basic concordance, 2026-12-03 (EET)
+
+[One-shot diagnostic run 46981178083](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/46981178083), isolated branch probe/simtho-one-hit-20261203, commit 2da9b41984b874f204e63f234a7906c1cff64a4c, built from transport head c5e401d86ed08e12cfe0fcf341feddf2a9a8c584.
+
+- Actual MCP stdio request: basic query ܕܪܕ, page 1, page_size 1.
+- Result: success, 0.512 seconds, simthoV4, API open-5.63.9, Manatee 2.36.7-open-2.223.6.
+- Reported 38 corpus occurrences, finished; one returned hit with a reference, no image link in that hit. Count agrees with maintainer's earlier browser response.
+- HTTP response passed the client's success-status, JSON media-type, size, echo and decoder checks. Exact status code and media type were not logged.
+- No cookies, authentication, browser, automatic retry or image fetch. No text output persisted.
+
+This establishes basic-search compatibility for this query only. See below for the separate CQL check. Later pages, genuine zero results, precise bibliography and frequency results remain to be verified. No statistical claims or unrestricted automation permission follow from this run. See #2 for access review.
+
+[Locked CI 46980884207](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/46980884207) passed on the transport head. [RustSec 46980884199](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/46980884199) scanned 173 dependencies with no denied warnings after the pin-project-lite 0.2.19 update.
+
+## Document-restricted CQL, 2026-12-03 (EET)
+
+[One-shot diagnostic run 46987510252](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/46987510252), isolated commit cdcaa8790ed30c53598b1f806a5ee693e64aae33 from transport head f00460d.
+
+- Actual MCP stdio CQL: `[word="ܕܪܕ"] within <doc id="Nars:Hom"/>`, page 1, page_size 1.
+- Success: 1.166 seconds, same API/Manatee versions, 5 reported occurrences, finished; one returned hit with a reference and an image link.
+- The response passed transport and echo validation. The diagnostic did not fetch the scan or inspect its printed page number.
+- [Locked CI 46987454547](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/46987454547) passed all 32 tests on f00460d.
+
+## Further checks
+
+Run only independently useful, narrowly scoped diagnostics following the access review, never in ordinary CI or a schedule. Full bibliographic metadata and frequency response decoding await separate evidence. Citation locators can be projected from existing doc.id and IIIF URLs without a network call.
+
+## Fullref metadata, 2026-12-03 (EET)
+
+[Isolated direct HTTP diagnostic 47006526925](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47006526925) returned HTTP 200, application/json, 5306 bytes for the known position 4571901. Echo corpus simthoV4 and position agreed; doc.id Nars:Hom confirmed. Refs fields all strings. Field labels/types and two known identifiers logged, no passages or other values. This establishes route and schema, not live verification of the new Rust MCP metadata handler or population/accuracy of individual bibliographic fields.
+
+## Metadata MCP and frequency HTTP, 2026-12-03
+
+[Isolated diagnostic 47074826989](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47074826989) built b3f271e via diagnostic commit 17a8be0. `simtho_hit_metadata` for Nars:Hom token 4571901 succeeded in 0.354 s with 54 fields; provider metadata is not independently verified. Reported descriptors: doc.POSTagging=`None`, doc.DocTagging=`-`, doc.InputMethod=`OCR-Kraken`. These apply to that returned record only; they do not prove how lemmatization or contextual disambiguation works across SIMTHO. The direct freqml POST for `[word="ܕܪܕ"] within <doc id="Nars:Hom"/>` grouped by doc.id and word, first page limit 5, returned HTTP 200 JSON (2194 bytes), one table row, frequency 5, totalfrq 5, concsize/fullsize 5, lastpage 1, wllimit 0. This agrees with the earlier CQL count. No passage output; no retries. The subsequent MCP check below confirms the implemented handler. [CI 47074597841](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47074597841) passed all 43 tests on b3f271e.
+
+## Frequency MCP, 2026-12-03
+
+[Isolated validation 47078975849](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47078975849), based on dc3e090, passed all 49 tests, locked build, Clippy, rustfmt and stdio smoke before a single live request. Same selective document-restricted CQL as the earlier diagnostic; grouped by doc.id and word. Returned success in 0.395 s, total rows=1, total frequency=5, concordance size=5, returned rows=1, row sum=5, row_coverage=all_reported_rows_returned. One query/attribute pair only; other modes, relative metric semantics and zero behavior remain unverified. No new corpus passages persisted.
+
+## Extended context HTTP, 2026-12-03
+
+[Isolated diagnostic 47079843422](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47079843422) returned HTTP 200 application/json (2020 bytes), matching all six echoed request fields for position 4571901, hitlen 1, 25 tokens each side, structs=s,g. Three text segments, classes empty/coll/empty, lengths 145/3/144 characters; highlighted surface matched the known query. Response has maxcontext (integer), righttoleft, wrapdetail, leftlink/rightlink, versions, position and request. No doc.id in response. No text persisted. New Rust decoder uses this observed schema and never follows expansion links or claims document boundaries. Direct route verified; new MCP handler pending CI/live test.
+
+## Context MCP, 2026-12-03
+
+[Isolated validation 47080365010](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47080365010), based on 68159cd, passed all 57 tests, formatting, Clippy, locked build and stdio smoke. One live context call returned the expected highlight, three segments, 292 characters, 0.329 s, document_boundary_verified=false. [CI 47080280872](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47080280872) and [RustSec 47080280686](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47080280686) passed.
+
+## Lexical attributes and lemma distribution, 2026-12-03
+
+[Isolated direct HTTP diagnostic 47081460572](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47081460572), two bounded requests for the reduced form ܥܒܕ in Nars:Hom, returned HTTP 200 on both. Concordance with attrs=word,lc,lemma yielded five hits of 115; first two KWIC segments have raw attr=/ܥܒܕ/ܥܒܕ. Other labels were redacted by the diagnostic filter. Grouping by lc,lemma reported six rows, totalfrq=115; first five frequencies 58,44,7,4,1, lastpage=0, wllimit=0. One row not returned. Some grouping labels redacted; no inference about their identity or correctness. See docs/lemma-semantics.md. New optional lexical display in MCP not yet independently replayed.
+
+## Lexical display MCP, 2026-12-03
+
+[Isolated validation 47083667224](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47083667224) built 4ad9da6 and passed stdio smoke before one lexical-display CQL call for reduced ܥܒܕ in Nars:Hom. The response reported 115 occurrences, five returned hits, all five with raw KWIC attr strings; requested/echoed attributes word,lc,lemma, 0.532 s. No passages or annotation strings logged. [CI 47081970168](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47081970168) passed 59 tests and [RustSec 47081970248](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47081970248) passed. This establishes preservation of provider-rendered annotations, not morphological accuracy or contextual disambiguation.
+
+## Pagination and empty response, 2026-12-03
+
+[Bounded diagnostic 47099014634](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47099014634), based on fa72215, ran three sequential calls, each >10 seconds apart. The known document-restricted word query reported 5 finished matches on both pages, one hit per page, positions 4571901 (page 1, 0.638 s) and 4615128 (page 2, 0.517 s), both subset, no zero claim. The logically impossible same-token conjunction `[word="ܕܪܕ" & word="ܡܠܟܐ"] within <doc id="Nars:Hom"/>` returned 0/0 counts, finished, no hits, 1.101 s; size-limit and effective-query fields were absent/null. The existing client returned reported_zero=false and coverage unknown; diagnostic stopped as designed before lemma/phrase checks. This is observed empty-response metadata, not a test of absence of a natural lexeme. Decoder now accepts explicit reported zero despite omitted size limit while keeping coverage unknown. Synthetic regression mirrors the observed missing fields. No live retry performed yet.
+
+## Corrected zero and lexical search, 2026-12-03
+
+[Diagnostic 47099624712](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47099624712) passed all three paced calls. Impossible same-token conjunction: 0/0, finished, omitted limit, `reported_zero=true`, coverage unknown (0.751 s). Literal lemma ܐܣܛܠܐ: 848 reported hits (0.511 s), matching Benabdellah's published count; one hit returned. Reduced phrase ܡܠܬܐ ܕܐܠܗܐ: 729 reported hits (1.003 s), one hit returned with length two. Neither positive search proves corpus-wide recall. CI 47099573832 passed 63 tests; audit 47099573820 passed on 012e514.

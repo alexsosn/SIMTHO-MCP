@@ -10,7 +10,7 @@ Source: maintainer-supplied browser Copy as cURL captures. These establish brows
 | GET | /bonito-free/run.cgi/wordlist | Word list |
 | POST | /bonito-free/run.cgi/extract_keywords | Corpus comparison / keywords |
 
-Host https://simtho.bethmardutho.org, corpus simthoV4 (comparison corpus simthoV3b). No Authorization header or authentication cookie appeared in the supplied capture; consent cookies were present. Cookie-free replay is not established.
+Host https://simtho.bethmardutho.org, corpus simthoV4 (comparison corpus simthoV3b). No Authorization header or authentication cookie appeared in the supplied capture; consent cookies were present. Cookie-free basic replay was subsequently confirmed; see [live validation](live-validation.md).
 
 ## Concordance
 
@@ -38,7 +38,7 @@ The example is evidence of request shape only; it is a broad query and must not 
 
 The freqml route takes format=json, fmaxitems, fpage, freq_sort=freq, group=0, showpoc=1, showreltt=1, showrel=1, freqlevel=2, ml1attr=doc.Translation, ml2attr=word and ml1ctx=ml2ctx=NaN0. The ctx values are opaque until verified. The UI form body encodes f_freqml as a list of {attr,context:"0",base:"kwic"} objects. The offline candidate builder allows one or two distinct allowlisted attributes and caps fmaxitems at 50, rather than the observed 5000. Output limits do not bound backend query cost.
 
-The response schema and semantics of doc.Translation values are not yet established. No frequency results are implemented.
+A two-level doc.id/word response was independently observed in run 47074826989; see docs/frequency.md. Other attribute combinations and doc.Translation value semantics remain unverified.
 
 ## Observed concordance response (third maintainer capture)
 
@@ -55,8 +55,8 @@ Only synthetic replacement tokens, document IDs and image URLs are retained in t
 
 ## Required next evidence
 
-- Concordance JSON shape captured. HTTP status/content type and independent small cookie-free replay remain unverified.
+- Concordance JSON shape captured; one basic replay passed HTTP and media-type checks. CQL and other response modes remain unverified.
 - HTTP status/content type and redacted frequency response shape (optional for the concordance MVP). The CQL envelope is now captured.
-- Bounded cookie-free replay if allowed, and provider access-policy review.
+- Broader provider access-policy review remains necessary; no automatic corpus harvesting.
 
 No automated traffic, large page sizes, full wordlists or keyword extraction in CI. Do not copy browser cookies into clients.

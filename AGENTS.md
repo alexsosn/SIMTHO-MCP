@@ -16,6 +16,6 @@ Read README.md, docs/architecture.md, docs/upstream.md and the assigned issue be
 - Stable Rust, edition 2024; official rmcp SDK; no custom MCP protocol implementation.
 - No unsafe code, panics on external data, or credentials in logs or repo.
 - Never invent corpus IDs, attributes, hits, counts, metadata, or citation locators. Unknown and zero are different states.
-- Live queries must remain disabled until documented endpoint verification and access-policy review. No scraping, harvesting, automatic pagination, or aggressive retry. No network in default tests or CI.
+- Live access is opt-in. Ordinary small read-only development probes against the public interface are allowed under docs/upstream.md; do not block development on a separate large-scale access agreement. Max six request starts per minute total, across all routes and active development clients; serialize live diagnostics, no scraping, harvesting, automatic pagination, retries, or bypassing refusals. Stop on 401/403/429/503 or signs of overload. Default tests may use loopback but never the provider; ordinary CI never queries the corpus.
 - Use synthetic fixtures only unless redistribution permission is explicitly documented. Preserve exact Syriac text and source attribution. Do not silently normalize diacritics.
 - No autonomous deployment, secret changes, permission changes, or merges. Stop on policy/access blockers and record them in the issue.

@@ -1,5 +1,5 @@
 //! Decode the observed SIMTHO concordance response, offline.
-//! A successful browser response is evidence of the schema, not a live replay.
+//! Basic search independently validated; other modes require separate evidence.
 use crate::bonito::{
     Completion, DecodeError, Finished, Hit, MAX_RESPONSE_BYTES, REPORTED_CORPUS, REPORTED_VERSION,
 };
@@ -30,6 +30,7 @@ struct Echo {
     fromp: NumberOrString,
     pagesize: NumberOrString,
     concordance_query: Value,
+    attrs: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -54,6 +55,9 @@ pub struct SimthoConcordance {
     pub corpus: &'static str,
     pub reported_version: &'static str,
     pub requested_query: Value,
+    pub requested_attributes: &'static str,
+    pub echoed_attributes: Option<String>,
+    pub lexical_annotation_note: &'static str,
     pub effective_queries: Option<Vec<String>>,
     pub page: u32,
     pub page_size: u32,
@@ -69,6 +73,24 @@ pub struct SimthoConcordance {
     pub hits: Vec<Hit>,
 }
 
+/// Coverage of this response only, not a statement of lexical recall.
+#[derive(Debug, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum ResultCoverage {
+    AllReportedHitsReturned,
+    Subset,
+    Unknown,
+}
+
+/// Navigation hints for a single explicit page. Never fetch the next page automatically.
+#[derive(Debug, Serialize, PartialEq, Eq)]
+pub struct PageNavigation {
+    pub offset: u64,
+    pub next_page: Option<u32>,
+    pub previous_page: Option<u32>,
+    pub end_of_reported_results: Option<bool>,
+}
+
 #[derive(Debug, Serialize, PartialEq, Eq)]
 pub struct PossibleDuplicate {
     /// An exact image URL shared by multiple hits with matching KWIC/context.
@@ -78,13 +100,58 @@ pub struct PossibleDuplicate {
 }
 
 impl SimthoConcordance {
+    pub fn result_coverage(&self) -> ResultCoverage {
+        let returned = self.hits.len() as u64;
+        if self.reported_occurrences.is_some_and(|n| n > returned)
+            || self.reported_fullsize.is_some_and(|n| n > returned)
+            || self.page > 1
+        {
+            return ResultCoverage::Subset;
+        }
+        if self.completion == Completion::ReportedFinished
+            && self.reported_occurrences == Some(returned)
+            && self.reported_fullsize == Some(returned)
+            && self.reported_size_limit == Some(0)
+        {
+            ResultCoverage::AllReportedHitsReturned
+        } else {
+            ResultCoverage::Unknown
+        }
+    }
+
+    pub fn page_navigation(&self) -> PageNavigation {
+        let offset = u64::from(self.page - 1) * u64::from(self.page_size);
+        let end = offset + self.hits.len() as u64;
+        let known_total = match self.completion {
+            Completion::ReportedFinished => self.reported_occurrences,
+            _ => None,
+        };
+        let end_of_reported_results = known_total.map(|total| end >= total);
+        let next_page = if self.hits.len() as u32 == self.page_size
+            && self.page < crate::bonito::MAX_PAGE
+            && known_total.is_some_and(|total| total > end)
+        {
+            Some(self.page + 1)
+        } else {
+            None
+        };
+        PageNavigation {
+            offset,
+            next_page,
+            previous_page: self.page.checked_sub(1).filter(|&p| p > 0),
+            end_of_reported_results,
+        }
+    }
+
+    /// Explicit finished zero counts, not a proof of exhaustive search.
+    /// The observed empty response omits size_limit and effective queries.
     pub fn reported_zero(&self) -> bool {
-        self.completion == Completion::ReportedFinished
-            && self.page == 1
+        self.page == 1
+            && self.hits.is_empty()
+            && self.completion == Completion::ReportedFinished
             && self.reported_occurrences == Some(0)
             && self.reported_fullsize == Some(0)
-            && self.reported_size_limit == Some(0)
-            && self.hits.is_empty()
+            && matches!(self.reported_size_limit, None | Some(0))
     }
 
     /// Never remove or collapse occurrences. Only flag same-image, same-context
@@ -139,6 +206,12 @@ pub fn decode_concordance(
         || page != request.page()
         || page_size != request.page_size()
         || wire.request.concordance_query != requested_query
+        || wire
+            .request
+            .attrs
+            .as_deref()
+            .is_some_and(|a| a != request.attributes())
+        || (request.attributes() != "word" && wire.request.attrs.is_none())
     {
         return Err(DecodeError::Contradictory);
     }
@@ -151,7 +224,12 @@ pub fn decode_concordance(
         Some(Finished::Number(_)) => return Err(DecodeError::InvalidJsonOrShape),
         None => Completion::Unknown,
     };
-    if wire.concsize.is_some_and(|n| n < wire.lines.len() as u64)
+    let offset = u64::from(page - 1) * u64::from(page_size);
+    let returned_end = offset + wire.lines.len() as u64;
+    if (!wire.lines.is_empty()
+        && completion == Completion::ReportedFinished
+        && wire.concsize.is_some_and(|n| n < returned_end))
+        || wire.concsize.is_some_and(|n| n < wire.lines.len() as u64)
         || wire.fullsize.is_some_and(|n| n < wire.lines.len() as u64)
         || wire
             .lines
@@ -164,6 +242,9 @@ pub fn decode_concordance(
         corpus: REPORTED_CORPUS,
         reported_version: REPORTED_VERSION,
         requested_query,
+        requested_attributes: request.attributes(),
+        echoed_attributes: wire.request.attrs,
+        lexical_annotation_note: "Raw attr strings are provider-rendered; lemma accuracy, separator semantics and contextual disambiguation are not established. A search match is not a validated morphological analysis.",
         effective_queries: wire.q,
         page,
         page_size,
@@ -264,6 +345,17 @@ mod tests {
         zero["concsize"] = json!(0);
         zero["fullsize"] = json!(0);
         assert!(decode(&zero).unwrap().reported_zero());
+        let mut observed = zero.clone();
+        observed
+            .as_object_mut()
+            .unwrap()
+            .remove("concordance_size_limit");
+        observed.as_object_mut().unwrap().remove("q");
+        let response = decode(&observed).unwrap();
+        assert!(response.reported_zero());
+        assert_eq!(response.reported_size_limit, None);
+        assert_eq!(response.effective_queries, None);
+        assert_eq!(response.result_coverage(), ResultCoverage::Unknown);
         for (field, value) in [
             ("finished", json!(0)),
             ("fullsize", json!(null)),
@@ -293,5 +385,105 @@ mod tests {
         let hit = altered["Lines"][0].clone();
         altered["Lines"].as_array_mut().unwrap().push(hit);
         assert_eq!(decode(&altered).unwrap_err(), DecodeError::TooManyHits);
+    }
+    #[test]
+    fn completion_does_not_imply_all_occurrences_returned() {
+        let mut response = decode(&fixture()).unwrap();
+        assert_eq!(response.completion, Completion::ReportedFinished);
+        assert_eq!(response.result_coverage(), ResultCoverage::Subset);
+        response.reported_occurrences = Some(2);
+        response.reported_fullsize = Some(2);
+        assert_eq!(
+            response.result_coverage(),
+            ResultCoverage::AllReportedHitsReturned
+        );
+        response.reported_size_limit = Some(20);
+        assert_eq!(response.result_coverage(), ResultCoverage::Unknown);
+        response.reported_size_limit = Some(0);
+        response.completion = Completion::ReportedUnfinished;
+        assert_eq!(response.result_coverage(), ResultCoverage::Unknown);
+        response.completion = Completion::ReportedFinished;
+        response.reported_fullsize = None;
+        assert_eq!(response.result_coverage(), ResultCoverage::Unknown);
+        response.reported_fullsize = Some(2);
+        response.page = 2;
+        assert_eq!(response.result_coverage(), ResultCoverage::Subset);
+    }
+
+    #[test]
+    fn lexical_display_is_preserved_and_echo_checked() {
+        let request = request().with_lexical_attributes(true);
+        let mut body = fixture();
+        body["request"]["attrs"] = json!("word,lc,lemma");
+        body["Lines"][0]["Kwic"][0]["attr"] = json!("/ܡܠܟܐ/ܡܠܟܐ");
+        let response = decode_concordance(&request, &serde_json::to_vec(&body).unwrap()).unwrap();
+        assert_eq!(response.requested_attributes, "word,lc,lemma");
+        assert_eq!(response.echoed_attributes.as_deref(), Some("word,lc,lemma"));
+        assert_eq!(response.hits[0].kwic[0].attr.as_deref(), Some("/ܡܠܟܐ/ܡܠܟܐ"));
+        assert!(response.hits[1].kwic[0].attr.is_none());
+        body["request"]["attrs"] = json!("word");
+        assert_eq!(
+            decode_concordance(&request, &serde_json::to_vec(&body).unwrap()).unwrap_err(),
+            DecodeError::Contradictory
+        );
+        body["request"].as_object_mut().unwrap().remove("attrs");
+        assert_eq!(
+            decode_concordance(&request, &serde_json::to_vec(&body).unwrap()).unwrap_err(),
+            DecodeError::Contradictory
+        );
+    }
+    #[test]
+    fn navigation_distinguishes_last_page_and_empty_later_page() {
+        let first = decode(&fixture()).unwrap();
+        assert_eq!(first.page_navigation().next_page, Some(2));
+        assert_eq!(first.page_navigation().end_of_reported_results, Some(false));
+
+        let request = BasicRequest::new("ܡܠܟܐ".into(), 2, 2).unwrap();
+        let mut body = fixture();
+        body["request"]["fromp"] = json!("2");
+        body["Lines"].as_array_mut().unwrap().truncate(1);
+        let response = decode_concordance(&request, &serde_json::to_vec(&body).unwrap()).unwrap();
+        assert_eq!(response.page_navigation().offset, 2);
+        assert_eq!(response.page_navigation().previous_page, Some(1));
+        assert_eq!(response.page_navigation().next_page, None);
+        assert_eq!(
+            response.page_navigation().end_of_reported_results,
+            Some(true)
+        );
+        assert!(!response.reported_zero());
+
+        let request = BasicRequest::new("ܡܠܟܐ".into(), 3, 2).unwrap();
+        body["request"]["fromp"] = json!("3");
+        body["Lines"] = json!([]);
+        let response = decode_concordance(&request, &serde_json::to_vec(&body).unwrap()).unwrap();
+        assert_eq!(response.page_navigation().offset, 4);
+        assert_eq!(
+            response.page_navigation().end_of_reported_results,
+            Some(true)
+        );
+        assert!(!response.reported_zero());
+        assert_eq!(response.result_coverage(), ResultCoverage::Subset);
+    }
+
+    #[test]
+    fn rejects_nonempty_page_beyond_reported_finished_count() {
+        let request = BasicRequest::new("ܡܠܟܐ".into(), 2, 2).unwrap();
+        let mut body = fixture();
+        body["request"]["fromp"] = json!("2");
+        assert_eq!(
+            decode_concordance(&request, &serde_json::to_vec(&body).unwrap()).unwrap_err(),
+            DecodeError::Contradictory
+        );
+    }
+
+    #[test]
+    fn unknown_or_unfinished_counts_do_not_offer_next_page() {
+        let mut response = decode(&fixture()).unwrap();
+        response.completion = Completion::ReportedUnfinished;
+        assert_eq!(response.page_navigation().next_page, None);
+        assert_eq!(response.page_navigation().end_of_reported_results, None);
+        response.completion = Completion::ReportedFinished;
+        response.reported_occurrences = None;
+        assert_eq!(response.page_navigation().end_of_reported_results, None);
     }
 }

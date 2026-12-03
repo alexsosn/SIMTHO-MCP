@@ -1,5 +1,6 @@
 """Offline MCP stdio smoke test; no third-party Python dependencies."""
 import json
+import os
 import queue
 import subprocess
 import sys
@@ -7,9 +8,21 @@ import threading
 
 
 def main():
+    env = dict(os.environ)
+    env.pop("SIMTHO_ENABLE_LIVE", None)
+    env.pop("SIMTHO_ACCESS_POLICY_REVIEWED", None)
+    binary = sys.argv[1]
+    for flag, expected in [("--help", "Usage: simtho-mcp"), ("--version", "simtho-mcp ")]:
+        cli = subprocess.run([binary, flag], capture_output=True, text=True, encoding="utf-8", env=env, timeout=10)
+        assert cli.returncode == 0 and cli.stdout.startswith(expected if flag == "--version" else "SIMTHO-MCP"), cli
+        assert expected in cli.stdout, cli
+    invalid_cli = subprocess.run([binary, "--unknown"], capture_output=True, text=True, encoding="utf-8", env=env, timeout=10)
+    assert invalid_cli.returncode != 0 and not invalid_cli.stdout, invalid_cli
+    # Explicit offline mode must override legacy environment settings.
+    env.update(SIMTHO_ENABLE_LIVE="1", SIMTHO_ACCESS_POLICY_REVIEWED="1")
     with subprocess.Popen(
-        [sys.argv[1]], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-        text=True, encoding="utf-8", bufsize=1,
+        [binary, "--offline"], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+        text=True, encoding="utf-8", bufsize=1, env=env,
     ) as proc:
         lines = queue.Queue()
 
@@ -44,7 +57,9 @@ def main():
             send({"method": "notifications/initialized"})
             tools = request(2, "tools/list", {})
             names = {tool["name"] for tool in tools["tools"]}
-            assert names == {"simtho_status", "simtho_preview_query"}, names
+            assert names == {"simtho_status", "simtho_preview_query",
+                             "simtho_search", "simtho_search_cql", "simtho_corpus_info",
+                             "simtho_hit_metadata", "simtho_frequency", "simtho_get_context"}, names
             result = request(3, "tools/call", {
                 "name": "simtho_preview_query",
                 "arguments": {"kind": "word", "text": "ܐܣܛܠܐ"},
@@ -68,6 +83,31 @@ def main():
             })
             assert "simthoV4" in status["content"][0]["text"], status
             assert "No live retrieval" in status["content"][0]["text"], status
+            for index, name, args in [
+                (7, "simtho_search", {"text": "ܡܠܟܐ"}),
+                (8, "simtho_search_cql", {"cql": '[lemma="ܡܠܟܐ"]'}),
+                (11, "simtho_hit_metadata", {"token_position": 42, "document_id": "SYNTHETIC"}),
+                (12, "simtho_frequency", {"cql": '[word="ܡܠܟܐ"]', "attributes": ["document_id", "word"]}),
+                (13, "simtho_get_context", {"token_position": 42, "hit_length": 1}),
+            ]:
+                disabled = request(index, "tools/call", {
+                    "name": name, "arguments": args,
+                })
+                assert disabled.get("isError"), disabled
+                assert json.loads(disabled["content"][0]["text"])["error"] == "live_disabled"
+            profile = request(10, "tools/call", {
+                "name": "simtho_corpus_info", "arguments": {},
+            })
+            profile = json.loads(profile["content"][0]["text"])
+            assert profile["corpus"] == "simthoV4"
+            assert profile["profile_is_static"] is True
+            assert profile["verified_modes"] == ["basic", "document_restricted_cql", "fullref_http", "hit_metadata_mcp", "frequency_http", "frequency_mcp", "context_http", "context_mcp", "lexical_attributes_http", "lemma_frequency_http", "lexical_attributes_mcp", "pagination_mcp", "zero_mcp", "lemma_mcp", "reduced_phrase_mcp"]
+            invalid_page = request(9, "tools/call", {
+                "name": "simtho_search",
+                "arguments": {"text": "ܡܠܟܐ", "page_size": 1000},
+            })
+            assert invalid_page.get("isError"), invalid_page
+            assert json.loads(invalid_page["content"][0]["text"])["error"] == "invalid_query"
         finally:
             proc.terminate()
             try:
