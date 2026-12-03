@@ -1,0 +1,40 @@
+{
+  "keywords": [
+    {
+      "item": "ܡܠܟܐ",
+      "score": 2,
+      "frq1": 6,
+      "frq2": 2,
+      "rel_frq1": 3,
+      "rel_frq2": 1,
+      "query": "synthetic"
+    }
+  ],
+  "reference_corpus_name": "Synthetic reference",
+  "reference_corpus_size": 2000000,
+  "reference_subcorpus_size": 2000000,
+  "subcorpus_size": 2000000,
+  "corpus_size": 2000000,
+  "total": 100,
+  "totalfrq1": 2000000,
+  "totalfrq2": 1900000,
+  "wllimit": 5,
+  "note": "",
+  "request": {
+    "corpname": "simthoV4",
+    "ref_corpname": "simthoV3b",
+    "alnum": "1",
+    "icase": "0",
+    "k_attr": "word",
+    "attr": "word",
+    "maxfreq": "0",
+    "minfreq": "1",
+    "onealpha": "1",
+    "simple_n": "1",
+    "include_nonwords": "0",
+    "keywords": "1",
+    "wlpat": "ܡܠܟܐ",
+    "max_keywords": "5",
+    "reldocf": "0"
+  }
+}

@@ -99,3 +99,7 @@ Optional `include_lexical_attributes: true` on `simtho_search` and `simtho_searc
 ### Window collocations
 
 `simtho_collocations` takes selective CQL, corpus, attribute (word/reduced_word/lemma), left/right window (0–5 each, not both zero), minimum corpus and cooccurrence frequencies, sort (cooccurrence/t_score/mi) and limit (max 50). Returns distinct provider counts, T-score and MI; row coverage is unknown because the observed response lacks total candidates. No automatic pagination, no grammar inference. Document-restricted word/frequency sort and lemma/MI sort with +/-2 window verified through MCP; other options pending.
+
+### Cross-version keywords
+
+`simtho_keywords` compares a selective literal or edge-wildcard word pattern across two distinct known versions. Example: `{"corpus":"simthoV4","reference_corpus":"simthoV3b","pattern":"ܕܪܕ","limit":5}`. The adapter fixes word, case-sensitive matching and Simple Maths N=1 because older corpora lack lc and lemma; a case-insensitive request failed. Reports raw/relative frequencies, scores, sizes and consistency checks, with unknown row coverage. Exact word V4/V3b verified through MCP against independent wordlists; other pairs and wildcard modes pending. Versions overlap and are not independent samples. No subcorpus mutation or full-vocabulary extraction.

@@ -12,6 +12,7 @@ use crate::corpus::{
     decode_corpus_info,
 };
 use crate::frequency::{FrequencyTable, MAX_FREQUENCY_BYTES, decode_frequency};
+use crate::keywords::{KeywordRequest, KeywordTable, MAX_KEYWORD_BYTES, decode_keywords};
 use crate::metadata::{
     FULLREF_URL, HitMetadata, MAX_METADATA_BYTES, MetadataRequest, decode_fullref,
 };
@@ -216,6 +217,18 @@ impl SimthoClient {
             .form(&request.form_parameters());
         self.fetch(builder, MAX_COLLOCATION_BYTES, |body| {
             decode_collocations(request, body)
+        })
+        .await
+    }
+
+    pub async fn keywords(&self, request: &KeywordRequest) -> Result<KeywordTable, TransportError> {
+        let builder = self
+            .client
+            .post(format!("{}extract_keywords", self.discovery_base))
+            .query(&request.query_parameters())
+            .form(&request.form_parameters());
+        self.fetch(builder, MAX_KEYWORD_BYTES, |body| {
+            decode_keywords(request, body)
         })
         .await
     }
@@ -756,5 +769,26 @@ pub(crate) mod tests {
         let raw = server.join().unwrap();
         assert!(raw.starts_with("POST /collx?"));
         assert!(raw.contains("cbgrfns=t&cbgrfns=m"));
+    }
+    #[tokio::test]
+    async fn keywords_uses_shared_gate_and_explicit_version_pair() {
+        let (client, server) = fixed(
+            "200 OK",
+            include_bytes!("../tests/fixtures/synthetic_keywords.json").to_vec(),
+            "",
+        );
+        let result = client
+            .keywords(&crate::keywords::tests::request())
+            .await
+            .unwrap();
+        assert_eq!(result.rows[0].focus_frequency, 6);
+        assert_eq!(
+            client.search(&request()).await.unwrap_err(),
+            TransportError::Cooldown
+        );
+        let raw = server.join().unwrap();
+        assert!(raw.starts_with("POST /extract_keywords?"));
+        assert!(raw.contains("ref_corpname=simthoV3b"));
+        assert!(raw.contains("icase=0"));
     }
 }
