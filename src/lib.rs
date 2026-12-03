@@ -4,6 +4,7 @@ pub mod collocations;
 pub mod context;
 pub mod corpus;
 pub mod frequency;
+pub mod keywords;
 pub mod metadata;
 pub mod provenance;
 pub mod query;

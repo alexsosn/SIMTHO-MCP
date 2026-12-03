@@ -4,6 +4,7 @@ use crate::catalogue::{CatalogueRequest, DocumentFilter};
 use crate::collocations::{CollocationOptions, CollocationRequest};
 use crate::context::ContextRequest;
 use crate::corpus::CorpusId;
+use crate::keywords::{KeywordOptions, KeywordRequest};
 use crate::metadata::MetadataRequest;
 use crate::provenance::{SourceLocator, source_locators};
 use crate::query::{QueryInput, QueryKind, preview};
@@ -258,7 +259,7 @@ impl Simtho {
             "published_positional_attributes": ["word", "lc", "lemma"],
             "documented_structural_attributes": ["doc.id", "doc.Author", "doc.Period", "doc.Translation"],
             "observed_structures": ["doc", "chapter", "para", "title", "section", "verse", "note", "book", "psalm", "subsection", "letter", "page", "line", "lemma", "sublemma", "folio", "column", "volume", "margin", "heading", "footnotes", "s", "stanza", "question", "red", "arabic"],
-            "verified_modes": ["basic", "document_restricted_cql", "fullref_http", "hit_metadata_mcp", "frequency_http", "frequency_mcp", "context_http", "context_mcp", "lexical_attributes_http", "lemma_frequency_http", "lexical_attributes_mcp", "pagination_mcp", "zero_mcp", "lemma_mcp", "reduced_phrase_mcp", "wordlist_http", "wordlist_mcp", "corpora_http", "corp_info_http", "corpus_discovery_mcp", "legacy_word_metadata_mcp", "metadata_values_http", "metadata_values_mcp", "document_anchor_http", "document_catalogue_mcp", "collx_http", "collx_mcp"],
+            "verified_modes": ["basic", "document_restricted_cql", "fullref_http", "hit_metadata_mcp", "frequency_http", "frequency_mcp", "context_http", "context_mcp", "lexical_attributes_http", "lemma_frequency_http", "lexical_attributes_mcp", "pagination_mcp", "zero_mcp", "lemma_mcp", "reduced_phrase_mcp", "wordlist_http", "wordlist_mcp", "corpora_http", "corp_info_http", "corpus_discovery_mcp", "legacy_word_metadata_mcp", "metadata_values_http", "metadata_values_mcp", "document_anchor_http", "document_catalogue_mcp", "collx_http", "collx_mcp", "keywords_http"],
             "validation_date": "2026-12-03",
             "validation_run": "https://github.com/alexsosn/SIMTHO-MCP/actions/runs/46981178083",
             "cql_validation_run": "https://github.com/alexsosn/SIMTHO-MCP/actions/runs/46987510252",
@@ -282,6 +283,7 @@ impl Simtho {
             "document_catalogue_mcp_validation_run": "https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47188764031",
             "collx_http_validation_run": "https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47189485660",
             "collx_mcp_validation_run": "https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47210890981",
+            "keywords_http_validation_run": "https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47211334263",
             "observed_positional_attributes": ["word", "lc", "lemma", "pos"],
             "lemma_disambiguation": "not established; see corpus-provided raw attr values and docs/lemma-semantics.md",
             "observed_api_version": "open-5.63.9",
@@ -481,6 +483,32 @@ impl Simtho {
                     "serialization_error",
                     "Could not serialize collocation table.",
                 ),
+            },
+            Err(failure) => {
+                let (code, message) = describe_failure(&failure);
+                error(code, message)
+            }
+        }
+    }
+
+    #[tool(
+        description = "Compare a selective case-sensitive Syriac word pattern across two distinct SIMTHO versions, returning focus/reference frequencies and reported Simple Maths keyness (N=1). Versions overlap; no independence or historical-change claim. Exact word V4/V3b HTTP verified; other pairs and patterns are candidates. Live access must be enabled."
+    )]
+    async fn simtho_keywords(
+        &self,
+        Parameters(input): Parameters<KeywordOptions>,
+    ) -> CallToolResult {
+        let request = match KeywordRequest::new(input) {
+            Ok(request) => request,
+            Err(message) => return error("invalid_query", message),
+        };
+        let Some(client) = &self.client else {
+            return error("live_disabled", "Enable bounded live access for keyword comparison.");
+        };
+        match client.keywords(&request).await {
+            Ok(table) => match serde_json::to_string(&table) {
+                Ok(body) => CallToolResult::success(vec![ContentBlock::text(body)]),
+                Err(_) => error("serialization_error", "Could not serialize keyword comparison."),
             },
             Err(failure) => {
                 let (code, message) = describe_failure(&failure);
