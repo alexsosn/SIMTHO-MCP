@@ -57,17 +57,35 @@ def probe(binary, query, mode):
             })
             if "Live access configured" not in status["content"][0]["text"]:
                 raise RuntimeError("Live access is not configured")
-            if mode == "cql":
+            if mode == "frequency":
+                name, args = "simtho_frequency", {
+                    "cql": query, "attributes": ["document_id", "word"],
+                    "page": 1, "limit": 5,
+                }
+            elif mode == "cql":
                 name, args = "simtho_search_cql", {"cql": query}
             else:
                 name, args = "simtho_search", {"text": query}
-            args.update(page=1, page_size=1)
+            if mode != "frequency":
+                args.update(page=1, page_size=1)
             started = time.monotonic()
             result = request(3, "tools/call", {"name": name, "arguments": args})
             elapsed = round(time.monotonic() - started, 3)
             body = json.loads(result["content"][0]["text"])
             if result.get("isError"):
                 return {"ok": False, "error": body.get("error"), "seconds": elapsed}
+            if mode == "frequency":
+                return {
+                    "ok": True, "seconds": elapsed, "corpus": body["corpus"],
+                    "attributes": body["attributes"],
+                    "reported_total_rows": body["reported_total_rows"],
+                    "reported_total_frequency": body["reported_total_frequency"],
+                    "reported_concordance_size": body["reported_concordance_size"],
+                    "row_coverage": body["row_coverage"],
+                    "returned_rows": len(body["rows"]),
+                    "returned_frequency_sum": sum(row["frq"] for row in body["rows"]),
+                    "api_version": body["api_version"],
+                }
             concordance = body["concordance"]
             hits = concordance["hits"]
             return {
@@ -99,9 +117,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("binary")
     parser.add_argument("--query", default="ܕܪܕ")
-    parser.add_argument("--mode", choices=["basic", "cql"], default="basic")
+    parser.add_argument("--mode", choices=["basic", "cql", "frequency"], default="basic")
     parser.add_argument("--confirm-reviewed-access", action="store_true")
     args = parser.parse_args()
+    if args.mode == "frequency" and args.query == "ܕܪܕ":
+        parser.error("Frequency mode requires an explicit selective CQL query.")
     if not args.confirm_reviewed_access or any(
         os.environ.get(key) != "1"
         for key in ("SIMTHO_ENABLE_LIVE", "SIMTHO_ACCESS_POLICY_REVIEWED")

@@ -251,7 +251,10 @@ impl Simtho {
         match client.frequency(&request).await {
             Ok(table) => match serde_json::to_string(&table) {
                 Ok(body) => CallToolResult::success(vec![ContentBlock::text(body)]),
-                Err(_) => error("serialization_error", "Could not serialize frequency table."),
+                Err(_) => error(
+                    "serialization_error",
+                    "Could not serialize frequency table.",
+                ),
             },
             Err(failure) => {
                 let (code, message) = describe_failure(&failure);

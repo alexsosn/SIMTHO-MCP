@@ -112,7 +112,11 @@ pub fn decode_frequency(
     let [block] = wire.blocks.as_slice() else {
         return Err(DecodeError::InvalidJsonOrShape);
     };
-    let attributes: Vec<_> = request.attributes().iter().map(|attr| attr.name()).collect();
+    let attributes: Vec<_> = request
+        .attributes()
+        .iter()
+        .map(|attr| attr.name())
+        .collect();
     if block.head.len() < attributes.len()
         || !block
             .head
@@ -202,7 +206,8 @@ pub(crate) mod tests {
     }
 
     fn fixture() -> Value {
-        serde_json::from_slice(include_bytes!("../tests/fixtures/synthetic_frequency.json")).unwrap()
+        serde_json::from_slice(include_bytes!("../tests/fixtures/synthetic_frequency.json"))
+            .unwrap()
     }
 
     fn decode(value: &Value) -> Result<FrequencyTable, DecodeError> {
