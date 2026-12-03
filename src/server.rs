@@ -503,12 +503,18 @@ impl Simtho {
             Err(message) => return error("invalid_query", message),
         };
         let Some(client) = &self.client else {
-            return error("live_disabled", "Enable bounded live access for keyword comparison.");
+            return error(
+                "live_disabled",
+                "Enable bounded live access for keyword comparison.",
+            );
         };
         match client.keywords(&request).await {
             Ok(table) => match serde_json::to_string(&table) {
                 Ok(body) => CallToolResult::success(vec![ContentBlock::text(body)]),
-                Err(_) => error("serialization_error", "Could not serialize keyword comparison."),
+                Err(_) => error(
+                    "serialization_error",
+                    "Could not serialize keyword comparison.",
+                ),
             },
             Err(failure) => {
                 let (code, message) = describe_failure(&failure);

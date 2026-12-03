@@ -222,8 +222,15 @@ impl SimthoClient {
     }
 
     pub async fn keywords(&self, request: &KeywordRequest) -> Result<KeywordTable, TransportError> {
-        let builder = self.client.post(format!("{}extract_keywords", self.discovery_base)).query(&request.query_parameters()).form(&request.form_parameters());
-        self.fetch(builder, MAX_KEYWORD_BYTES, |body| decode_keywords(request, body)).await
+        let builder = self
+            .client
+            .post(format!("{}extract_keywords", self.discovery_base))
+            .query(&request.query_parameters())
+            .form(&request.form_parameters());
+        self.fetch(builder, MAX_KEYWORD_BYTES, |body| {
+            decode_keywords(request, body)
+        })
+        .await
     }
 
     pub async fn list_corpora(&self) -> Result<CorpusList, TransportError> {
@@ -765,14 +772,23 @@ pub(crate) mod tests {
     }
     #[tokio::test]
     async fn keywords_uses_shared_gate_and_explicit_version_pair() {
-        let (client, server) = fixed("200 OK", include_bytes!("../tests/fixtures/synthetic_keywords.json").to_vec(), "");
-        let result = client.keywords(&crate::keywords::tests::request()).await.unwrap();
+        let (client, server) = fixed(
+            "200 OK",
+            include_bytes!("../tests/fixtures/synthetic_keywords.json").to_vec(),
+            "",
+        );
+        let result = client
+            .keywords(&crate::keywords::tests::request())
+            .await
+            .unwrap();
         assert_eq!(result.rows[0].focus_frequency, 6);
-        assert_eq!(client.search(&request()).await.unwrap_err(), TransportError::Cooldown);
+        assert_eq!(
+            client.search(&request()).await.unwrap_err(),
+            TransportError::Cooldown
+        );
         let raw = server.join().unwrap();
         assert!(raw.starts_with("POST /extract_keywords?"));
         assert!(raw.contains("ref_corpname=simthoV3b"));
         assert!(raw.contains("icase=0"));
     }
-
 }

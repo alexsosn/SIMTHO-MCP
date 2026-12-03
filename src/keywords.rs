@@ -58,7 +58,9 @@ impl KeywordRequest {
             || (options.max_frequency != 0 && options.max_frequency < options.min_frequency)
             || !(1..=MAX_ROWS).contains(&options.limit)
         {
-            return Err("Use a selective Syriac literal or edge wildcard with at least two letters; check frequency and result limits.");
+            return Err(
+                "Use a selective Syriac literal or edge wildcard with at least two letters; check frequency and result limits.",
+            );
         }
         Ok(Self { options })
     }
@@ -85,10 +87,16 @@ impl KeywordRequest {
     }
 
     pub fn form_parameters(&self) -> Vec<(&'static str, String)> {
-        let fragment = self.query_parameters().iter()
+        let fragment = self
+            .query_parameters()
+            .iter()
             .map(|(key, value)| format!("{key}={}", encode_component(value)))
-            .collect::<Vec<_>>().join("&");
-        vec![("results_url", format!("https://simtho.bethmardutho.org/#keywords?{fragment}"))]
+            .collect::<Vec<_>>()
+            .join("&");
+        vec![(
+            "results_url",
+            format!("https://simtho.bethmardutho.org/#keywords?{fragment}"),
+        )]
     }
 
     fn matches(&self, value: &str) -> bool {
@@ -183,7 +191,10 @@ fn near(a: f64, b: f64, tolerance: f64) -> bool {
     (a - b).abs() <= tolerance + b.abs() * 1e-10
 }
 
-pub fn decode_keywords(request: &KeywordRequest, bytes: &[u8]) -> Result<KeywordTable, DecodeError> {
+pub fn decode_keywords(
+    request: &KeywordRequest,
+    bytes: &[u8],
+) -> Result<KeywordTable, DecodeError> {
     if bytes.len() > MAX_KEYWORD_BYTES {
         return Err(DecodeError::Oversized);
     }
@@ -203,8 +214,14 @@ pub fn decode_keywords(request: &KeywordRequest, bytes: &[u8]) -> Result<Keyword
     if wire.keywords.len() > request.options.limit as usize {
         return Err(DecodeError::TooManyHits);
     }
-    if wire.corpus_size.zip(wire.subcorpus_size).is_some_and(|(a,b)| a != b)
-        || wire.reference_corpus_size.zip(wire.reference_subcorpus_size).is_some_and(|(a,b)| a != b)
+    if wire
+        .corpus_size
+        .zip(wire.subcorpus_size)
+        .is_some_and(|(a, b)| a != b)
+        || wire
+            .reference_corpus_size
+            .zip(wire.reference_subcorpus_size)
+            .is_some_and(|(a, b)| a != b)
     {
         return Err(DecodeError::Contradictory);
     }
@@ -225,14 +242,20 @@ pub fn decode_keywords(request: &KeywordRequest, bytes: &[u8]) -> Result<Keyword
         {
             return Err(DecodeError::Contradictory);
         }
-        let simple_maths_matches = row.rel_frq1.zip(row.rel_frq2)
-            .map(|(a,b)| near(row.score, (a + 1.0) / (b + 1.0), 0.00051));
+        let simple_maths_matches = row
+            .rel_frq1
+            .zip(row.rel_frq2)
+            .map(|(a, b)| near(row.score, (a + 1.0) / (b + 1.0), 0.00051));
         let relative_frequencies_match_sizes = match (
-            row.rel_frq1, row.rel_frq2, wire.corpus_size, wire.reference_corpus_size
+            row.rel_frq1,
+            row.rel_frq2,
+            wire.corpus_size,
+            wire.reference_corpus_size,
         ) {
-            (Some(a), Some(b), Some(focus), Some(reference)) if focus > 0 && reference > 0 =>
-                Some(near(a, row.frq1 as f64 / focus as f64 * 1e6, 0.00001)
-                    && near(b, row.frq2 as f64 / reference as f64 * 1e6, 0.00001)),
+            (Some(a), Some(b), Some(focus), Some(reference)) if focus > 0 && reference > 0 => Some(
+                near(a, row.frq1 as f64 / focus as f64 * 1e6, 0.00001)
+                    && near(b, row.frq2 as f64 / reference as f64 * 1e6, 0.00001),
+            ),
             _ => None,
         };
         rows.push(KeywordRow {
@@ -282,9 +305,13 @@ pub(crate) mod tests {
     use serde_json::json;
 
     pub(crate) fn request() -> KeywordRequest {
-        KeywordRequest::new(serde_json::from_value(json!({
-            "reference_corpus":"simthoV3b","pattern":"ܡܠܟܐ"
-        })).unwrap()).unwrap()
+        KeywordRequest::new(
+            serde_json::from_value(json!({
+                "reference_corpus":"simthoV3b","pattern":"ܡܠܟܐ"
+            }))
+            .unwrap(),
+        )
+        .unwrap()
     }
 
     fn fixture() -> Value {
@@ -306,10 +333,11 @@ pub(crate) mod tests {
         ] {
             assert!(KeywordRequest::new(serde_json::from_value(options).unwrap()).is_err());
         }
-        let params: std::collections::BTreeMap<_,_> = request().query_parameters().into_iter().collect();
-        assert_eq!(params["icase"],"0");
-        assert_eq!(params["attr"],"word");
-        assert_eq!(params["ref_corpname"],"simthoV3b");
+        let params: std::collections::BTreeMap<_, _> =
+            request().query_parameters().into_iter().collect();
+        assert_eq!(params["icase"], "0");
+        assert_eq!(params["attr"], "word");
+        assert_eq!(params["ref_corpname"], "simthoV3b");
     }
 
     #[test]
@@ -330,7 +358,10 @@ pub(crate) mod tests {
         body["keywords"][0]["frq2"] = json!(0);
         body["keywords"][0]["rel_frq2"] = json!(0.0);
         body["keywords"][0]["score"] = json!(4.0);
-        assert_eq!(decode(&body).unwrap().rows[0].simple_maths_matches, Some(true));
+        assert_eq!(
+            decode(&body).unwrap().rows[0].simple_maths_matches,
+            Some(true)
+        );
         body["reference_corpus_size"] = json!(null);
         body["keywords"][0]["rel_frq2"] = json!(null);
         let row = &decode(&body).unwrap().rows[0];
@@ -350,7 +381,10 @@ pub(crate) mod tests {
         body = fixture();
         body["reference_subcorpus_size"] = json!(2);
         assert_eq!(decode(&body).unwrap_err(), DecodeError::Contradictory);
-        assert_eq!(decode(&json!({"error":"Invalid FSA source ATTR:lc"})).unwrap_err(), DecodeError::UpstreamError);
+        assert_eq!(
+            decode(&json!({"error":"Invalid FSA source ATTR:lc"})).unwrap_err(),
+            DecodeError::UpstreamError
+        );
     }
 
     #[test]
