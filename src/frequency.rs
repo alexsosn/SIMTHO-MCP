@@ -1,6 +1,6 @@
 //! Decode the observed freqml table schema; never interpret frequencies as
 //! unique literary attestations or assume that a bounded table is exhaustive.
-use crate::bonito::{DecodeError, REPORTED_CORPUS, REPORTED_VERSION};
+use crate::bonito::DecodeError;
 use crate::simtho_request::FrequencyRequest;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -164,8 +164,8 @@ pub fn decode_frequency(
         .next()
         .ok_or(DecodeError::InvalidJsonOrShape)?;
     Ok(FrequencyTable {
-        corpus: REPORTED_CORPUS,
-        reported_version: REPORTED_VERSION,
+        corpus: request.corpus().name(),
+        reported_version: request.corpus().version(),
         requested_query: request.requested_query(),
         attributes,
         page: request.page(),
