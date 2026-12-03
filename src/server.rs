@@ -126,7 +126,7 @@ impl Simtho {
         match client.search(&request).await {
             Ok(concordance) => {
                 let output = SearchOutput {
-                    scope: "One SIMTHO response page; occurrence counts are not unique literary attestations. Verify OCR and edition locators against the source.",
+                    scope: "One SIMTHO response page; occurrence counts are not unique literary attestations. reported_zero means the provider explicitly reported a finished zero count, not independently established absence. Coverage can remain unknown. Verify OCR and edition locators against the source.",
                     reported_zero: concordance.reported_zero(),
                     returned_hits: concordance.hits.len(),
                     result_coverage: concordance.result_coverage(),

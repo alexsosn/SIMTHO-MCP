@@ -143,8 +143,15 @@ impl SimthoConcordance {
         }
     }
 
+    /// Explicit finished zero counts, not a proof of exhaustive search.
+    /// The observed empty response omits size_limit and effective queries.
     pub fn reported_zero(&self) -> bool {
-        self.hits.is_empty() && self.result_coverage() == ResultCoverage::AllReportedHitsReturned
+        self.page == 1
+            && self.hits.is_empty()
+            && self.completion == Completion::ReportedFinished
+            && self.reported_occurrences == Some(0)
+            && self.reported_fullsize == Some(0)
+            && matches!(self.reported_size_limit, None | Some(0))
     }
 
     /// Never remove or collapse occurrences. Only flag same-image, same-context
@@ -338,6 +345,14 @@ mod tests {
         zero["concsize"] = json!(0);
         zero["fullsize"] = json!(0);
         assert!(decode(&zero).unwrap().reported_zero());
+        let mut observed = zero.clone();
+        observed.as_object_mut().unwrap().remove("concordance_size_limit");
+        observed.as_object_mut().unwrap().remove("q");
+        let response = decode(&observed).unwrap();
+        assert!(response.reported_zero());
+        assert_eq!(response.reported_size_limit, None);
+        assert_eq!(response.effective_queries, None);
+        assert_eq!(response.result_coverage(), ResultCoverage::Unknown);
         for (field, value) in [
             ("finished", json!(0)),
             ("fullsize", json!(null)),
