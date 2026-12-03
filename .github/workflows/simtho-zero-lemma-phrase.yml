@@ -1,0 +1,28 @@
+name: Bounded zero and lexical modes diagnostic
+on:
+  push:
+    branches: [probe/simtho-zero-lemma-phrase-20261203]
+    paths: [.github/workflows/simtho-zero-lemma-phrase.yml]
+permissions:
+  contents: read
+concurrency:
+  group: simtho-development-live
+  cancel-in-progress: false
+jobs:
+  probe:
+    if: github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: cargo fmt --all --check
+      - run: cargo test --locked
+      - run: cargo build --locked
+      - run: python3 scripts/smoke.py target/debug/simtho-mcp
+      - name: Three sequential bounded calls
+        env:
+          SIMTHO_ENABLE_LIVE: '1'
+          SIMTHO_ACCESS_POLICY_REVIEWED: '1'
+        run: python3 scripts/probe_zero_lemma_phrase_once.py target/debug/simtho-mcp --confirm-reviewed-access
