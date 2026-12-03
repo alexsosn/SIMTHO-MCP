@@ -94,7 +94,11 @@ impl BasicRequest {
     }
 
     pub fn context_width(&self) -> &'static str {
-        if self.lexical_attributes { "5#" } else { "100#" }
+        if self.lexical_attributes {
+            "5#"
+        } else {
+            "100#"
+        }
     }
 
     /// Pass these to an HTTP client's query serializer exactly once.
@@ -135,8 +139,9 @@ impl BasicRequest {
             "id": 1
         }]);
         let results_url = format!(
-            "https://simtho.bethmardutho.org/#concordance?corpname={REPORTED_CORPUS}&tab=basic&keyword={}&attrs=word&viewmode=kwic&attr_allpos=all&itemsPerPage={}&structs=s%2Cg&refs=%3Ddoc.id&operations={}&showresults=1",
+            "https://simtho.bethmardutho.org/#concordance?corpname={REPORTED_CORPUS}&tab=basic&keyword={}&attrs={}&viewmode=kwic&attr_allpos=all&itemsPerPage={}&structs=s%2Cg&refs=%3Ddoc.id&operations={}&showresults=1",
             encode_component(&self.query),
+            encode_component(self.attributes()),
             self.page_size,
             encode_component(&operations.to_string())
         );

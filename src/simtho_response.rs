@@ -166,7 +166,11 @@ pub fn decode_concordance(
         || page != request.page()
         || page_size != request.page_size()
         || wire.request.concordance_query != requested_query
-        || wire.request.attrs.as_deref().is_some_and(|a| a != request.attributes())
+        || wire
+            .request
+            .attrs
+            .as_deref()
+            .is_some_and(|a| a != request.attributes())
         || (request.attributes() != "word" && wire.request.attrs.is_none())
     {
         return Err(DecodeError::Contradictory);
