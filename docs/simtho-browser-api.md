@@ -38,7 +38,7 @@ The example is evidence of request shape only; it is a broad query and must not 
 
 The freqml route takes format=json, fmaxitems, fpage, freq_sort=freq, group=0, showpoc=1, showreltt=1, showrel=1, freqlevel=2, ml1attr=doc.Translation, ml2attr=word and ml1ctx=ml2ctx=NaN0. The ctx values are opaque until verified. The UI form body encodes f_freqml as a list of {attr,context:"0",base:"kwic"} objects. The offline candidate builder allows one or two distinct allowlisted attributes and caps fmaxitems at 50, rather than the observed 5000. Output limits do not bound backend query cost.
 
-The response schema and semantics of doc.Translation values are not yet established. No frequency results are implemented.
+A two-level doc.id/word response was independently observed in run 47074826989; see docs/frequency.md. Other attribute combinations and doc.Translation value semantics remain unverified.
 
 ## Observed concordance response (third maintainer capture)
 

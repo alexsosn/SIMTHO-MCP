@@ -1,0 +1,71 @@
+{
+  "Blocks": [
+    {
+      "Head": [
+        {
+          "n": "doc.id",
+          "s": 0,
+          "id": "synthetic"
+        },
+        {
+          "n": "word",
+          "s": 1,
+          "id": "synthetic"
+        },
+        {
+          "n": "Frequency",
+          "s": "synthetic"
+        }
+      ],
+      "total": 1,
+      "totalfrq": 7,
+      "Items": [
+        {
+          "Word": [
+            {
+              "n": "SYNTHETIC"
+            },
+            {
+              "n": "ܡܠܟܐ"
+            }
+          ],
+          "frq": 7,
+          "rel": 0,
+          "reltt": 0,
+          "norm": 0,
+          "poc": 100,
+          "fpm": 0.25
+        }
+      ]
+    }
+  ],
+  "paging": 1,
+  "concsize": 7,
+  "fullsize": 7,
+  "wllimit": 0,
+  "lastpage": 1,
+  "api_version": "synthetic",
+  "request": {
+    "concordance_query": [
+      {
+        "queryselector": "cqlrow",
+        "cql": "[word=\"ܡܠܟܐ\"]",
+        "default_attr": ""
+      }
+    ],
+    "corpname": "simthoV4",
+    "format": "json",
+    "fmaxitems": "5",
+    "fpage": "1",
+    "freq_sort": "freq",
+    "group": "0",
+    "showpoc": "1",
+    "showreltt": "1",
+    "showrel": "1",
+    "freqlevel": "2",
+    "ml1attr": "doc.id",
+    "ml1ctx": "NaN0",
+    "ml2attr": "word",
+    "ml2ctx": "NaN0"
+  }
+}

@@ -33,7 +33,8 @@ The local server uses stdio; never print logs to stdout.
 
 - `simtho_search`: basic search or explicit `kind` = word, reduced_word, lemma, phrase, reduced_phrase. Required text, optional page (default 1), page_size (default 5, max 20).
 - `simtho_search_cql`: selective expert CQL, same page bounds. Required cql.
-- `simtho_hit_metadata`: retrieve provider-reported bibliographic and structural fields for one hit, using its `token_position` and `document_id`. Direct fullref HTTP route verified; MCP integration tested offline. No automatic enrichment. Preserve missing markers; do not infer edition or printed page.
+- `simtho_hit_metadata`: retrieve provider-reported bibliographic and structural fields for one hit, using its `token_position` and `document_id`. Direct fullref HTTP route and live MCP integration verified. No automatic enrichment. Preserve missing markers; do not infer edition or printed page.
+- `simtho_frequency`: bounded frequency table over selective CQL with one or two distinct grouping attributes (`word`, `lemma`, `reduced_word`, `document_id`, `author`, `period`, `translation`), optional page and limit (max 50). Direct two-level HTTP diagnostic verified; new MCP integration pending CI and live replay. Counts refer to matches, not unique passages.
 
 Search tools return structured JSON as MCP text content with reported counts, effective queries, unmodified segments, references and IIIF URLs. The machine-readable result coverage distinguishes a returned subset from all reported hits or unknown coverage. Even all reported hits are limited to the exact corpus and query. Each returned hit has a source locator with doc.id (if unambiguous), corpus token position and recognized SIMTHO IIIF pixel crops. The scan identifier is not the printed page number; full bibliography remains unverified. Possible duplicate groups are hints; all corpus occurrences are retained. Offline calls return an explicit tool error.
 

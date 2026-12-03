@@ -3,7 +3,7 @@ use crate::bonito::{DecodeError, REPORTED_CORPUS};
 use crate::metadata::MetadataRequest;
 use crate::provenance::{SourceLocator, source_locators};
 use crate::query::{QueryInput, QueryKind, preview};
-use crate::simtho_request::BasicRequest;
+use crate::simtho_request::{BasicRequest, FrequencyAttribute, FrequencyRequest};
 use crate::simtho_response::{PossibleDuplicate, ResultCoverage, SimthoConcordance};
 use crate::transport::{SimthoClient, TransportError};
 use rmcp::{
@@ -57,6 +57,19 @@ pub struct MetadataInput {
     pub token_position: u64,
     /// Exact document_id from the same hit. Reject mismatches.
     pub document_id: String,
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+pub struct FrequencyInput {
+    /// Selective CQL. Avoid broad or corpus-wide queries.
+    pub cql: String,
+    /// One or two distinct grouping attributes.
+    pub attributes: Vec<FrequencyAttribute>,
+    #[serde(default = "default_page")]
+    pub page: u32,
+    /// One explicit page of at most 50 rows; default 5.
+    #[serde(default = "default_page_size")]
+    pub limit: u32,
 }
 
 #[derive(Serialize)]
@@ -133,14 +146,15 @@ impl Simtho {
             "published_positional_attributes": ["word", "lc", "lemma"],
             "documented_structural_attributes": ["doc.id", "doc.Author", "doc.Period", "doc.Translation"],
             "observed_structures": ["doc", "chapter", "para", "title", "section", "verse", "note", "book", "psalm", "subsection", "letter", "page", "line", "lemma", "sublemma", "folio", "column", "volume", "margin", "heading", "footnotes", "s", "stanza", "question", "red", "arabic"],
-            "verified_modes": ["basic", "document_restricted_cql", "fullref_http"],
+            "verified_modes": ["basic", "document_restricted_cql", "fullref_http", "hit_metadata_mcp", "frequency_http"],
             "validation_date": "2026-12-03",
             "validation_run": "https://github.com/alexsosn/SIMTHO-MCP/actions/runs/46981178083",
             "cql_validation_run": "https://github.com/alexsosn/SIMTHO-MCP/actions/runs/46987510252",
             "fullref_validation_run": "https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47006526925",
+            "metadata_frequency_validation_run": "https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47074826989",
             "observed_api_version": "open-5.63.9",
             "observed_manatee_version": "2.36.7-open-2.223.6",
-            "limitations": "Static evidence, not a live schema refresh; Basic and one document-restricted CQL query, plus a direct fullref HTTP lookup, have been independently replayed. Corpus matches are not unique literary attestations. Provider metadata is not independently verified."
+            "limitations": "Static evidence, not a live schema refresh; Basic and one document-restricted CQL query, fullref through MCP and one two-level frequency HTTP request have been independently replayed. Corpus matches are not unique literary attestations. Provider metadata is not independently verified."
         }).to_string()
     }
 
@@ -201,6 +215,43 @@ impl Simtho {
             Ok(metadata) => match serde_json::to_string(&metadata) {
                 Ok(body) => CallToolResult::success(vec![ContentBlock::text(body)]),
                 Err(_) => error("serialization_error", "Could not serialize metadata."),
+            },
+            Err(failure) => {
+                let (code, message) = describe_failure(&failure);
+                error(code, message)
+            }
+        }
+    }
+
+    #[tool(
+        description = "Return one bounded frequency table for a selective CQL query, grouped by one or two corpus attributes. Frequencies are provider-reported matches, not unique attestations. No automatic pagination. Live access must be enabled."
+    )]
+    async fn simtho_frequency(
+        &self,
+        Parameters(input): Parameters<FrequencyInput>,
+    ) -> CallToolResult {
+        let request = match FrequencyRequest::new(
+            &QueryInput {
+                kind: QueryKind::Cql,
+                text: input.cql,
+            },
+            input.attributes,
+            input.page,
+            input.limit,
+        ) {
+            Ok(request) => request,
+            Err(message) => return error("invalid_query", message),
+        };
+        let Some(client) = &self.client else {
+            return error(
+                "live_disabled",
+                "No live retrieval. Operator must review upstream access conditions and explicitly enable live access.",
+            );
+        };
+        match client.frequency(&request).await {
+            Ok(table) => match serde_json::to_string(&table) {
+                Ok(body) => CallToolResult::success(vec![ContentBlock::text(body)]),
+                Err(_) => error("serialization_error", "Could not serialize frequency table."),
             },
             Err(failure) => {
                 let (code, message) = describe_failure(&failure);
@@ -445,6 +496,32 @@ mod tests {
         assert_eq!(body["fields"][4]["id"], "doc.Reference");
         assert_eq!(body["fields"][5]["val"], "17");
         assert_eq!(body["bibliography_verified"], false);
+        server.join().unwrap();
+    }
+
+    #[tokio::test]
+    async fn frequency_handler_preserves_reported_counts_and_scope() {
+        let (client, server) = fixed(
+            "200 OK",
+            include_bytes!("../tests/fixtures/synthetic_frequency.json").to_vec(),
+            "",
+        );
+        let service = Simtho::new(Some(client));
+        let result = service
+            .simtho_frequency(Parameters(FrequencyInput {
+                cql: r#"[word="ܡܠܟܐ"]"#.into(),
+                attributes: vec![FrequencyAttribute::DocumentId, FrequencyAttribute::Word],
+                page: 1,
+                limit: 5,
+            }))
+            .await;
+        let result = serde_json::to_value(result).unwrap();
+        assert_ne!(result["isError"], true);
+        let body: serde_json::Value =
+            serde_json::from_str(result["content"][0]["text"].as_str().unwrap()).unwrap();
+        assert_eq!(body["rows"][0]["frq"], 7);
+        assert_eq!(body["row_coverage"], "all_reported_rows_returned");
+        assert!(body["scope"].as_str().unwrap().contains("not unique"));
         server.join().unwrap();
     }
 }

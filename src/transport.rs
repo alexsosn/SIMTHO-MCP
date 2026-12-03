@@ -1,9 +1,10 @@
 //! Bounded HTTPS adapter. The MCP entrypoint defaults to offline.
 use crate::bonito::{DecodeError, MAX_RESPONSE_BYTES};
+use crate::frequency::{FrequencyTable, MAX_FREQUENCY_BYTES, decode_frequency};
 use crate::metadata::{
     FULLREF_URL, HitMetadata, MAX_METADATA_BYTES, MetadataRequest, decode_fullref,
 };
-use crate::simtho_request::{BasicRequest, CONCORDANCE_URL};
+use crate::simtho_request::{BasicRequest, CONCORDANCE_URL, FREQUENCY_URL, FrequencyRequest};
 use crate::simtho_response::{SimthoConcordance, decode_concordance};
 use reqwest::{Client, RequestBuilder, StatusCode, header};
 use std::sync::Arc;
@@ -43,6 +44,7 @@ pub struct SimthoClient {
     client: Client,
     endpoint: String,
     metadata_endpoint: String,
+    frequency_endpoint: String,
     gate: Arc<Mutex<Gate>>,
 }
 
@@ -50,12 +52,18 @@ impl SimthoClient {
     /// Construction is inert. Do not call search against the provider until
     /// the documented access-policy and independent replay gates are satisfied.
     pub fn for_simtho() -> Result<Self, TransportError> {
-        Self::build(CONCORDANCE_URL.to_owned(), FULLREF_URL.to_owned(), DEADLINE)
+        Self::build(
+            CONCORDANCE_URL.to_owned(),
+            FULLREF_URL.to_owned(),
+            FREQUENCY_URL.to_owned(),
+            DEADLINE,
+        )
     }
 
     fn build(
         endpoint: String,
         metadata_endpoint: String,
+        frequency_endpoint: String,
         timeout: Duration,
     ) -> Result<Self, TransportError> {
         let client = Client::builder()
@@ -71,6 +79,7 @@ impl SimthoClient {
             client,
             endpoint,
             metadata_endpoint,
+            frequency_endpoint,
             gate: Arc::new(Mutex::new(Gate::default())),
         })
     }
@@ -97,6 +106,21 @@ impl SimthoClient {
             .query(&request.query_parameters());
         self.fetch(builder, MAX_METADATA_BYTES, |body| {
             decode_fullref(request, body)
+        })
+        .await
+    }
+
+    pub async fn frequency(
+        &self,
+        request: &FrequencyRequest,
+    ) -> Result<FrequencyTable, TransportError> {
+        let builder = self
+            .client
+            .post(&self.frequency_endpoint)
+            .query(&request.query_parameters())
+            .form(&request.form_parameters());
+        self.fetch(builder, MAX_FREQUENCY_BYTES, |body| {
+            decode_frequency(request, body)
         })
         .await
     }
@@ -240,6 +264,7 @@ pub(crate) mod tests {
         let client = SimthoClient::build(
             format!("http://{address}/concordance"),
             format!("http://{address}/fullref"),
+            format!("http://{address}/freqml"),
             DEADLINE,
         )
         .unwrap();
@@ -404,6 +429,7 @@ pub(crate) mod tests {
         let client = SimthoClient::build(
             client.endpoint,
             client.metadata_endpoint,
+            client.frequency_endpoint,
             Duration::from_millis(50),
         )
         .unwrap();
@@ -447,5 +473,26 @@ pub(crate) mod tests {
             TransportError::Stopped
         );
         server.join().unwrap();
+    }
+
+    #[tokio::test]
+    async fn frequency_posts_and_shares_cooldown_with_metadata() {
+        let (client, server) = fixed(
+            "200 OK",
+            include_bytes!("../tests/fixtures/synthetic_frequency.json").to_vec(),
+            "",
+        );
+        let frequency = crate::frequency::tests::request();
+        let result = client.frequency(&frequency).await.unwrap();
+        assert_eq!(result.rows[0].frq, 7);
+        let metadata = MetadataRequest::new(42, "SYNTHETIC".into()).unwrap();
+        assert_eq!(
+            client.metadata(&metadata).await.unwrap_err(),
+            TransportError::Cooldown
+        );
+        let raw = server.join().unwrap();
+        assert!(raw.starts_with("POST /freqml?"));
+        assert!(raw.contains("ml1attr=doc.id"));
+        assert!(raw.contains("fmaxitems=5"));
     }
 }

@@ -1,7 +1,9 @@
 //! Request construction from the user-supplied SIMTHO browser network capture.
-//! No networking. Response compatibility and cookie-free replay remain unverified.
+//! No networking. See docs/live-validation.md for independently replayed modes.
 use crate::bonito::{MAX_PAGE, MAX_PAGE_SIZE, REPORTED_CORPUS};
 use crate::query::{QueryInput, preview};
+use schemars::JsonSchema;
+use serde::Deserialize;
 use serde_json::{Value, json};
 use std::fmt::Write;
 
@@ -123,7 +125,8 @@ impl BasicRequest {
 
 /// A bounded candidate request for a multi-level frequency table.
 /// Attribute selection is restricted to the captured and documented fields.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
 pub enum FrequencyAttribute {
     Word,
     Lemma,
@@ -135,7 +138,7 @@ pub enum FrequencyAttribute {
 }
 
 impl FrequencyAttribute {
-    fn name(self) -> &'static str {
+    pub fn name(self) -> &'static str {
         match self {
             Self::Word => "word",
             Self::Lemma => "lemma",
@@ -178,6 +181,22 @@ impl FrequencyRequest {
             page,
             limit,
         })
+    }
+
+    pub fn attributes(&self) -> &[FrequencyAttribute] {
+        &self.attributes
+    }
+
+    pub fn page(&self) -> u32 {
+        self.page
+    }
+
+    pub fn limit(&self) -> u32 {
+        self.limit
+    }
+
+    pub(crate) fn requested_query(&self) -> Value {
+        json!([self.search.query_row()])
     }
 
     pub fn query_parameters(&self) -> Vec<(String, String)> {

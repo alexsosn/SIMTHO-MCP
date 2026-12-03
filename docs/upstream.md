@@ -10,8 +10,9 @@ See [discovery evidence](discovery.md) for documented candidate corpus IDs, endp
 - Completed: maintainer-supplied concordance response inspected; synthetic response parser tests preserve effective CQL, raw references and IIIF links.
 - Completed: isolated one-shot cookie-free basic replay succeeded, including success-status and JSON media-type checks.
 - Completed: isolated document-restricted CQL replay succeeded with a returned reference and image link (46987510252).
-- Completed: isolated direct HTTP fullref lookup verified metadata field schema (47006526925); full field values and Rust MCP metadata handler live behavior remain unverified.
-- Remaining: other CQL modes, pagination, zero-result behavior, metadata completeness, errors and frequency response semantics. Record redacted evidence without redistributing corpus text.
+- Completed: isolated direct HTTP fullref lookup verified metadata field schema (47006526925); Rust MCP metadata handler subsequently passed a live diagnostic (47074826989); bibliography values not independently verified.
+- Completed: one bounded two-level frequency HTTP diagnostic (47074826989); Rust MCP frequency integration remains to be verified.
+- Remaining: other CQL modes, pagination, zero-result behavior, metadata completeness, other frequency modes and statistics semantics. Record redacted evidence without redistributing corpus text.
 - Review provider terms and seek clarification/permission for automated access and larger benchmarking if needed. Public searchability does not imply redistribution rights.
 - Record evidence in an issue before enabling live tools. Offline implementation and tests may proceed.
 

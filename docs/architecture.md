@@ -22,4 +22,6 @@ Verification layers: the in-memory MCP test exercises initialization, discovery,
 
 The provenance module projects source_locators from each returned Hit using only the requested doc.id reference and recognized provider IIIF crop URLs. It preserves hit order, keeps raw fields unchanged, and never derives printed pages or a complete bibliography from filenames. No extra HTTP requests.
 
-Fullref metadata request and decoder in src/metadata.rs are based on the published API and one successful deployment-specific HTTP diagnostic. simtho_hit_metadata uses the same shared request gate, a 64 KiB cap and strict document/position validation. No automatic enrichment or doc.id-only cache. Live Rust MCP metadata replay remains outstanding.
+Fullref metadata request and decoder in src/metadata.rs are based on the published API and one successful deployment-specific HTTP diagnostic. simtho_hit_metadata uses the same shared request gate, a 64 KiB cap and strict document/position validation. No automatic enrichment or doc.id-only cache. Live Rust MCP metadata replay succeeded.
+
+Frequency is implemented in src/frequency.rs against the observed freqml response, with strict request echo and grouping header checks, row/size bounds and conservative table coverage. It uses the same shared request gate as search and fullref. No automatic pagination, no interpretation of returned filter expressions, no extra dependency. See docs/frequency.md.
