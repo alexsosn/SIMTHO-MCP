@@ -268,10 +268,7 @@ pub struct LiveCorpusInfo {
     pub scope: &'static str,
 }
 
-pub fn decode_corpus_info(
-    corpus: CorpusId,
-    bytes: &[u8],
-) -> Result<LiveCorpusInfo, DecodeError> {
+pub fn decode_corpus_info(corpus: CorpusId, bytes: &[u8]) -> Result<LiveCorpusInfo, DecodeError> {
     let wire: InfoWire =
         serde_json::from_value(parse(bytes)?).map_err(|_| DecodeError::InvalidJsonOrShape)?;
     if wire.request.get("corpname").and_then(Value::as_str) != Some(corpus.name())
@@ -289,7 +286,11 @@ pub fn decode_corpus_info(
         return Err(DecodeError::Oversized);
     }
     let mut names = BTreeSet::new();
-    if wire.attributes.iter().any(|a| !valid_name(&a.name) || !names.insert(&a.name)) {
+    if wire
+        .attributes
+        .iter()
+        .any(|a| !valid_name(&a.name) || !names.insert(&a.name))
+    {
         return Err(DecodeError::Contradictory);
     }
     names.clear();
@@ -298,7 +299,11 @@ pub fn decode_corpus_info(
             return Err(DecodeError::Contradictory);
         }
         let mut attrs = BTreeSet::new();
-        if structure.attributes.iter().any(|a| !valid_name(&a.name) || !attrs.insert(&a.name)) {
+        if structure
+            .attributes
+            .iter()
+            .any(|a| !valid_name(&a.name) || !attrs.insert(&a.name))
+        {
             return Err(DecodeError::Contradictory);
         }
     }
@@ -334,7 +339,10 @@ pub(crate) mod tests {
     }
 
     fn info() -> Value {
-        serde_json::from_slice(include_bytes!("../tests/fixtures/synthetic_corpus_info.json")).unwrap()
+        serde_json::from_slice(include_bytes!(
+            "../tests/fixtures/synthetic_corpus_info.json"
+        ))
+        .unwrap()
     }
 
     #[test]
@@ -362,29 +370,49 @@ pub(crate) mod tests {
     fn list_rejects_duplicate_ids_and_invalid_counts() {
         let mut body = list();
         body["data"][1]["corpname"] = json!("simthoV4");
-        assert_eq!(decode_corpora(&serde_json::to_vec(&body).unwrap()).unwrap_err(), DecodeError::Contradictory);
+        assert_eq!(
+            decode_corpora(&serde_json::to_vec(&body).unwrap()).unwrap_err(),
+            DecodeError::Contradictory
+        );
         body = list();
         body["data"][0]["sizes"]["wordcount"] = json!("bad");
-        assert_eq!(decode_corpora(&serde_json::to_vec(&body).unwrap()).unwrap_err(), DecodeError::InvalidJsonOrShape);
+        assert_eq!(
+            decode_corpora(&serde_json::to_vec(&body).unwrap()).unwrap_err(),
+            DecodeError::InvalidJsonOrShape
+        );
     }
 
     #[test]
     fn schema_preserves_pos_without_inferring_tag_quality() {
-        let result = decode_corpus_info(CorpusId::V4, &serde_json::to_vec(&info()).unwrap()).unwrap();
+        let result =
+            decode_corpus_info(CorpusId::V4, &serde_json::to_vec(&info()).unwrap()).unwrap();
         assert_eq!(result.corpus, CorpusId::V4);
         assert_eq!(result.positional_attributes[1].name, "pos");
         assert_eq!(result.structures[0].attributes[0].name, "id");
         assert_eq!(result.reported_alignment_count, 0);
         assert_eq!(result.reported_subcorpus_count, 0);
-        assert!(result.scope.contains("does not establish annotation quality"));
+        assert!(
+            result
+                .scope
+                .contains("does not establish annotation quality")
+        );
     }
 
     #[test]
     fn schema_rejects_corpus_mismatch_duplicate_attribute_and_oversize() {
-        assert_eq!(decode_corpus_info(CorpusId::V2, &serde_json::to_vec(&info()).unwrap()).unwrap_err(), DecodeError::Contradictory);
+        assert_eq!(
+            decode_corpus_info(CorpusId::V2, &serde_json::to_vec(&info()).unwrap()).unwrap_err(),
+            DecodeError::Contradictory
+        );
         let mut body = info();
         body["attributes"][1]["name"] = json!("word");
-        assert_eq!(decode_corpus_info(CorpusId::V4, &serde_json::to_vec(&body).unwrap()).unwrap_err(), DecodeError::Contradictory);
-        assert_eq!(decode_corpora(&vec![0; MAX_DISCOVERY_BYTES + 1]).unwrap_err(), DecodeError::Oversized);
+        assert_eq!(
+            decode_corpus_info(CorpusId::V4, &serde_json::to_vec(&body).unwrap()).unwrap_err(),
+            DecodeError::Contradictory
+        );
+        assert_eq!(
+            decode_corpora(&vec![0; MAX_DISCOVERY_BYTES + 1]).unwrap_err(),
+            DecodeError::Oversized
+        );
     }
 }

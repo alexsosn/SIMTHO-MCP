@@ -236,7 +236,10 @@ impl Simtho {
     )]
     async fn simtho_list_corpora(&self) -> CallToolResult {
         let Some(client) = &self.client else {
-            return error("live_disabled", "Enable bounded live access to refresh the corpus list.");
+            return error(
+                "live_disabled",
+                "Enable bounded live access to refresh the corpus list.",
+            );
         };
         match client.list_corpora().await {
             Ok(value) => match serde_json::to_string(&value) {
@@ -258,12 +261,18 @@ impl Simtho {
         Parameters(input): Parameters<CorpusInfoInput>,
     ) -> CallToolResult {
         let Some(client) = &self.client else {
-            return error("live_disabled", "Enable bounded live access to refresh corpus information.");
+            return error(
+                "live_disabled",
+                "Enable bounded live access to refresh corpus information.",
+            );
         };
         match client.corpus_info(input.corpus).await {
             Ok(value) => match serde_json::to_string(&value) {
                 Ok(body) => CallToolResult::success(vec![ContentBlock::text(body)]),
-                Err(_) => error("serialization_error", "Could not serialize corpus information."),
+                Err(_) => error(
+                    "serialization_error",
+                    "Could not serialize corpus information.",
+                ),
             },
             Err(failure) => {
                 let (code, message) = describe_failure(&failure);

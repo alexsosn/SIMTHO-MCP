@@ -3,7 +3,10 @@ use crate::bonito::{DecodeError, MAX_RESPONSE_BYTES};
 use crate::context::{
     CONTEXT_URL, ContextRequest, ExtendedContext, MAX_CONTEXT_BYTES, decode_context,
 };
-use crate::corpus::{CorpusId, CorpusList, DISCOVERY_BASE, LiveCorpusInfo, MAX_DISCOVERY_BYTES, decode_corpora, decode_corpus_info};
+use crate::corpus::{
+    CorpusId, CorpusList, DISCOVERY_BASE, LiveCorpusInfo, MAX_DISCOVERY_BYTES, decode_corpora,
+    decode_corpus_info,
+};
 use crate::frequency::{FrequencyTable, MAX_FREQUENCY_BYTES, decode_frequency};
 use crate::metadata::{
     FULLREF_URL, HitMetadata, MAX_METADATA_BYTES, MetadataRequest, decode_fullref,
@@ -184,13 +187,23 @@ impl SimthoClient {
     }
 
     pub async fn list_corpora(&self) -> Result<CorpusList, TransportError> {
-        let builder = self.client.get(format!("{}corpora", self.discovery_base)).query(&[("format", "json")]);
-        self.fetch(builder, MAX_DISCOVERY_BYTES, decode_corpora).await
+        let builder = self
+            .client
+            .get(format!("{}corpora", self.discovery_base))
+            .query(&[("format", "json")]);
+        self.fetch(builder, MAX_DISCOVERY_BYTES, decode_corpora)
+            .await
     }
 
     pub async fn corpus_info(&self, corpus: CorpusId) -> Result<LiveCorpusInfo, TransportError> {
-        let builder = self.client.get(format!("{}corp_info", self.discovery_base)).query(&[("corpname", corpus.name()), ("format", "json")]);
-        self.fetch(builder, MAX_DISCOVERY_BYTES, |body| decode_corpus_info(corpus, body)).await
+        let builder = self
+            .client
+            .get(format!("{}corp_info", self.discovery_base))
+            .query(&[("corpname", corpus.name()), ("format", "json")]);
+        self.fetch(builder, MAX_DISCOVERY_BYTES, |body| {
+            decode_corpus_info(corpus, body)
+        })
+        .await
     }
 
     async fn fetch<T>(
@@ -634,17 +647,40 @@ pub(crate) mod tests {
     }
     #[tokio::test]
     async fn discovery_shares_the_request_gate() {
-        let (client, server) = fixed("200 OK", include_bytes!("../tests/fixtures/synthetic_corpora.json").to_vec(), "");
+        let (client, server) = fixed(
+            "200 OK",
+            include_bytes!("../tests/fixtures/synthetic_corpora.json").to_vec(),
+            "",
+        );
         assert_eq!(client.list_corpora().await.unwrap().corpora.len(), 3);
-        assert_eq!(client.corpus_info(CorpusId::V4).await.unwrap_err(), TransportError::Cooldown);
-        assert!(server.join().unwrap().starts_with("GET /corpora?format=json"));
+        assert_eq!(
+            client.corpus_info(CorpusId::V4).await.unwrap_err(),
+            TransportError::Cooldown
+        );
+        assert!(
+            server
+                .join()
+                .unwrap()
+                .starts_with("GET /corpora?format=json")
+        );
     }
 
     #[tokio::test]
     async fn info_uses_explicit_corpus() {
-        let (client, server) = fixed("200 OK", include_bytes!("../tests/fixtures/synthetic_corpus_info.json").to_vec(), "");
-        assert_eq!(client.corpus_info(CorpusId::V4).await.unwrap().corpus, CorpusId::V4);
-        assert!(server.join().unwrap().starts_with("GET /corp_info?corpname=simthoV4&format=json"));
+        let (client, server) = fixed(
+            "200 OK",
+            include_bytes!("../tests/fixtures/synthetic_corpus_info.json").to_vec(),
+            "",
+        );
+        assert_eq!(
+            client.corpus_info(CorpusId::V4).await.unwrap().corpus,
+            CorpusId::V4
+        );
+        assert!(
+            server
+                .join()
+                .unwrap()
+                .starts_with("GET /corp_info?corpname=simthoV4&format=json")
+        );
     }
-
 }
