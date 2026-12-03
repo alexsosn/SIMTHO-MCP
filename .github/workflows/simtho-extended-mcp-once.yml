@@ -27,3 +27,5 @@ jobs:
           SIMTHO_ENABLE_LIVE: '1'
           SIMTHO_ACCESS_POLICY_REVIEWED: '1'
         run: python3 scripts/probe_extended_mcp_once.py target/debug/simtho-mcp --confirm-reviewed-access
+
+# Recompiled profile: prior diagnostic failed during lint, before live calls.

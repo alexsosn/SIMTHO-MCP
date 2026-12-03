@@ -262,7 +262,39 @@ impl Simtho {
         description = "Return the documented SIMTHO corpus profile and dated validation evidence without contacting the provider. Distinguishes observed schema from published attributes."
     )]
     fn simtho_corpus_info(&self) -> String {
-        serde_json::json!({
+        let verified_modes = [
+            "basic",
+            "document_restricted_cql",
+            "fullref_http",
+            "hit_metadata_mcp",
+            "frequency_http",
+            "frequency_mcp",
+            "context_http",
+            "context_mcp",
+            "lexical_attributes_http",
+            "lemma_frequency_http",
+            "lexical_attributes_mcp",
+            "pagination_mcp",
+            "zero_mcp",
+            "lemma_mcp",
+            "reduced_phrase_mcp",
+            "wordlist_http",
+            "wordlist_mcp",
+            "corpora_http",
+            "corp_info_http",
+            "corpus_discovery_mcp",
+            "legacy_word_metadata_mcp",
+            "metadata_values_http",
+            "metadata_values_mcp",
+            "document_anchor_http",
+            "document_catalogue_mcp",
+            "collx_http",
+            "collx_mcp",
+            "keywords_http",
+            "keywords_mcp",
+            "extended_frequency_display_http",
+        ];
+        let mut profile = serde_json::json!({
             "corpus": REPORTED_CORPUS,
             "reported_version": "1.0",
             "provider": "Beth Mardutho",
@@ -273,39 +305,49 @@ impl Simtho {
             "published_positional_attributes": ["word", "lc", "lemma"],
             "documented_structural_attributes": ["doc.id", "doc.Author", "doc.Period", "doc.Translation"],
             "observed_structures": ["doc", "chapter", "para", "title", "section", "verse", "note", "book", "psalm", "subsection", "letter", "page", "line", "lemma", "sublemma", "folio", "column", "volume", "margin", "heading", "footnotes", "s", "stanza", "question", "red", "arabic"],
-            "verified_modes": ["basic", "document_restricted_cql", "fullref_http", "hit_metadata_mcp", "frequency_http", "frequency_mcp", "context_http", "context_mcp", "lexical_attributes_http", "lemma_frequency_http", "lexical_attributes_mcp", "pagination_mcp", "zero_mcp", "lemma_mcp", "reduced_phrase_mcp", "wordlist_http", "wordlist_mcp", "corpora_http", "corp_info_http", "corpus_discovery_mcp", "legacy_word_metadata_mcp", "metadata_values_http", "metadata_values_mcp", "document_anchor_http", "document_catalogue_mcp", "collx_http", "collx_mcp", "keywords_http", "keywords_mcp", "extended_frequency_display_http"],
+            "verified_modes": verified_modes,
             "validation_date": "2026-12-03",
-            "validation_run": "https://github.com/alexsosn/SIMTHO-MCP/actions/runs/46981178083",
-            "cql_validation_run": "https://github.com/alexsosn/SIMTHO-MCP/actions/runs/46987510252",
-            "fullref_validation_run": "https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47006526925",
-            "metadata_frequency_validation_run": "https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47074826989",
-            "frequency_mcp_validation_run": "https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47078975849",
-            "context_http_validation_run": "https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47079843422",
-            "context_mcp_validation_run": "https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47080365010",
-            "lexical_attribute_validation_run": "https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47081460572",
-            "lexical_mcp_validation_run": "https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47083667224",
-            "pagination_validation_run": "https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47099014634",
-            "zero_lemma_phrase_validation_run": "https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47099624712",
-            "wordlist_http_validation_run": "https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47176345213",
-            "wordlist_mcp_validation_run": "https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47177253383",
-            "corpus_discovery_validation_run": "https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47178254627",
-            "corpus_discovery_mcp_validation_run": "https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47179123367",
-            "legacy_retrieval_validation_run": "https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47182688965",
-            "metadata_values_http_validation_run": "https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47183430937",
-            "metadata_values_mcp_validation_run": "https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47185311538",
-            "document_anchor_http_validation_run": "https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47188010038",
-            "document_catalogue_mcp_validation_run": "https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47188764031",
-            "collx_http_validation_run": "https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47189485660",
-            "collx_mcp_validation_run": "https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47210890981",
-            "keywords_http_validation_run": "https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47211334263",
-            "keywords_mcp_validation_run": "https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47212054711",
-            "extended_frequency_display_http_validation_run": "https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47214758296",
             "observed_positional_attributes": ["word", "lc", "lemma", "pos"],
             "lemma_disambiguation": "not established; see corpus-provided raw attr values and docs/lemma-semantics.md",
             "observed_api_version": "open-5.63.9",
             "observed_manatee_version": "2.36.7-open-2.223.6",
             "limitations": "Static evidence, not a live schema refresh; Basic and one document-restricted CQL query, fullref through MCP and one two-level frequency query through both HTTP and MCP have been independently replayed. Corpus matches are not unique literary attestations. Provider metadata is not independently verified. One widectx request through HTTP and MCP is verified; its response does not establish document boundaries. Raw lexical attribute display through HTTP and MCP, and one lc/lemma frequency HTTP request have been verified; morphological disambiguation has not. Pagination, explicit finished zero, literal lemma and reduced phrase queries were also validated in bounded MCP diagnostics."
-        }).to_string()
+        });
+        for (key, run_id) in [
+            ("validation_run", "46981178083"),
+            ("cql_validation_run", "46987510252"),
+            ("fullref_validation_run", "47006526925"),
+            ("metadata_frequency_validation_run", "47074826989"),
+            ("frequency_mcp_validation_run", "47078975849"),
+            ("context_http_validation_run", "47079843422"),
+            ("context_mcp_validation_run", "47080365010"),
+            ("lexical_attribute_validation_run", "47081460572"),
+            ("lexical_mcp_validation_run", "47083667224"),
+            ("pagination_validation_run", "47099014634"),
+            ("zero_lemma_phrase_validation_run", "47099624712"),
+            ("wordlist_http_validation_run", "47176345213"),
+            ("wordlist_mcp_validation_run", "47177253383"),
+            ("corpus_discovery_validation_run", "47178254627"),
+            ("corpus_discovery_mcp_validation_run", "47179123367"),
+            ("legacy_retrieval_validation_run", "47182688965"),
+            ("metadata_values_http_validation_run", "47183430937"),
+            ("metadata_values_mcp_validation_run", "47185311538"),
+            ("document_anchor_http_validation_run", "47188010038"),
+            ("document_catalogue_mcp_validation_run", "47188764031"),
+            ("collx_http_validation_run", "47189485660"),
+            ("collx_mcp_validation_run", "47210890981"),
+            ("keywords_http_validation_run", "47211334263"),
+            ("keywords_mcp_validation_run", "47212054711"),
+            (
+                "extended_frequency_display_http_validation_run",
+                "47214758296",
+            ),
+        ] {
+            profile[key] = serde_json::Value::String(format!(
+                "https://github.com/alexsosn/SIMTHO-MCP/actions/runs/{run_id}"
+            ));
+        }
+        profile.to_string()
     }
 
     #[tool(
