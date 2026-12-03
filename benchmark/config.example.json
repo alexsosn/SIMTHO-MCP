@@ -1,0 +1,8 @@
+{
+  "web_search": false,
+  "memory": false,
+  "fresh_session": true,
+  "max_output_tokens": 2048,
+  "reasoning_effort": "replace-with-supported-fixed-setting",
+  "max_tool_calls": 8
+}
