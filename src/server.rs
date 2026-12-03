@@ -1,6 +1,7 @@
 //! MCP tool layer. Live requests are opt-in at process startup.
 use crate::bonito::{DecodeError, REPORTED_CORPUS};
 use crate::context::ContextRequest;
+use crate::corpus::CorpusId;
 use crate::metadata::MetadataRequest;
 use crate::provenance::{SourceLocator, source_locators};
 use crate::query::{QueryInput, QueryKind, preview};
@@ -33,6 +34,9 @@ fn default_page_size() -> u32 {
 
 #[derive(Debug, Deserialize, JsonSchema)]
 pub struct SearchInput {
+    /// Corpus identity; pass the same ID from source locators. Defaults to v1.0.
+    #[serde(default)]
+    pub corpus: CorpusId,
     /// Syriac text. Omit kind for the provider's basic search.
     pub text: String,
     /// Optional literal query mode. Raw CQL uses simtho_search_cql.
@@ -50,6 +54,9 @@ pub struct SearchInput {
 
 #[derive(Debug, Deserialize, JsonSchema)]
 pub struct CqlInput {
+    /// Corpus identity; pass the same ID from source locators. Defaults to v1.0.
+    #[serde(default)]
+    pub corpus: CorpusId,
     /// Expert CQL. Use selective lexical constraints; avoid corpus-wide queries.
     pub cql: String,
     #[serde(default = "default_page")]
@@ -63,6 +70,9 @@ pub struct CqlInput {
 
 #[derive(Debug, Deserialize, JsonSchema)]
 pub struct MetadataInput {
+    /// Corpus identity; pass the same ID from source locators. Defaults to v1.0.
+    #[serde(default)]
+    pub corpus: CorpusId,
     /// Token position from the source locator of a returned concordance hit.
     pub token_position: u64,
     /// Exact document_id from the same hit. Reject mismatches.
@@ -71,6 +81,9 @@ pub struct MetadataInput {
 
 #[derive(Debug, Deserialize, JsonSchema)]
 pub struct FrequencyInput {
+    /// Corpus identity; pass the same ID from source locators. Defaults to v1.0.
+    #[serde(default)]
+    pub corpus: CorpusId,
     /// Selective CQL. Avoid broad or corpus-wide queries.
     pub cql: String,
     /// One or two distinct grouping attributes.
@@ -88,6 +101,9 @@ fn default_min_frequency() -> u64 {
 
 #[derive(Debug, Deserialize, JsonSchema)]
 pub struct WordlistInput {
+    /// Corpus identity; pass the same ID from source locators. Defaults to v1.0.
+    #[serde(default)]
+    pub corpus: CorpusId,
     pub attribute: WordlistAttribute,
     /// Syriac literal, optionally with .* at its edges (at least two letters for wildcards).
     pub pattern: String,
@@ -105,12 +121,22 @@ pub struct WordlistInput {
     pub include_nonwords: bool,
 }
 
+#[derive(Debug, Deserialize, JsonSchema)]
+pub struct CorpusInfoInput {
+    /// Explicit discovered corpus identifier. Defaults to v1.0.
+    #[serde(default)]
+    pub corpus: CorpusId,
+}
+
 fn default_context_width() -> u32 {
     25
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
 pub struct ContextInput {
+    /// Corpus identity; pass the same ID from source locators. Defaults to v1.0.
+    #[serde(default)]
+    pub corpus: CorpusId,
     /// Corpus token position from an existing concordance hit.
     pub token_position: u64,
     /// Hit length from that same result, 1–12 tokens.
@@ -156,7 +182,7 @@ impl Simtho {
                     result_coverage: concordance.result_coverage(),
                     page_navigation: concordance.page_navigation(),
                     possible_duplicates: concordance.possible_duplicates(),
-                    source_locators: source_locators(&concordance.hits),
+                    source_locators: source_locators(request.corpus(), &concordance.hits),
                     concordance,
                 };
                 match serde_json::to_string(&output) {
@@ -199,7 +225,7 @@ impl Simtho {
             "published_positional_attributes": ["word", "lc", "lemma"],
             "documented_structural_attributes": ["doc.id", "doc.Author", "doc.Period", "doc.Translation"],
             "observed_structures": ["doc", "chapter", "para", "title", "section", "verse", "note", "book", "psalm", "subsection", "letter", "page", "line", "lemma", "sublemma", "folio", "column", "volume", "margin", "heading", "footnotes", "s", "stanza", "question", "red", "arabic"],
-            "verified_modes": ["basic", "document_restricted_cql", "fullref_http", "hit_metadata_mcp", "frequency_http", "frequency_mcp", "context_http", "context_mcp", "lexical_attributes_http", "lemma_frequency_http", "lexical_attributes_mcp", "pagination_mcp", "zero_mcp", "lemma_mcp", "reduced_phrase_mcp", "wordlist_http", "wordlist_mcp"],
+            "verified_modes": ["basic", "document_restricted_cql", "fullref_http", "hit_metadata_mcp", "frequency_http", "frequency_mcp", "context_http", "context_mcp", "lexical_attributes_http", "lemma_frequency_http", "lexical_attributes_mcp", "pagination_mcp", "zero_mcp", "lemma_mcp", "reduced_phrase_mcp", "wordlist_http", "wordlist_mcp", "corpora_http", "corp_info_http", "corpus_discovery_mcp", "legacy_word_metadata_mcp"],
             "validation_date": "2026-12-03",
             "validation_run": "https://github.com/alexsosn/SIMTHO-MCP/actions/runs/46981178083",
             "cql_validation_run": "https://github.com/alexsosn/SIMTHO-MCP/actions/runs/46987510252",
@@ -214,11 +240,65 @@ impl Simtho {
             "zero_lemma_phrase_validation_run": "https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47099624712",
             "wordlist_http_validation_run": "https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47176345213",
             "wordlist_mcp_validation_run": "https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47177253383",
+            "corpus_discovery_validation_run": "https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47178254627",
+            "corpus_discovery_mcp_validation_run": "https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47179123367",
+            "legacy_retrieval_validation_run": "https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47182688965",
+            "observed_positional_attributes": ["word", "lc", "lemma", "pos"],
             "lemma_disambiguation": "not established; see corpus-provided raw attr values and docs/lemma-semantics.md",
             "observed_api_version": "open-5.63.9",
             "observed_manatee_version": "2.36.7-open-2.223.6",
             "limitations": "Static evidence, not a live schema refresh; Basic and one document-restricted CQL query, fullref through MCP and one two-level frequency query through both HTTP and MCP have been independently replayed. Corpus matches are not unique literary attestations. Provider metadata is not independently verified. One widectx request through HTTP and MCP is verified; its response does not establish document boundaries. Raw lexical attribute display through HTTP and MCP, and one lc/lemma frequency HTTP request have been verified; morphological disambiguation has not. Pagination, explicit finished zero, literal lemma and reduced phrase queries were also validated in bounded MCP diagnostics."
         }).to_string()
+    }
+
+    #[tool(
+        description = "List live public SIMTHO corpora with provider-reported word, token and document counts. Older corpus schemas expose only word; exact word search and hit metadata verified, other legacy retrieval modes remain candidates. Live access must be enabled."
+    )]
+    async fn simtho_list_corpora(&self) -> CallToolResult {
+        let Some(client) = &self.client else {
+            return error(
+                "live_disabled",
+                "Enable bounded live access to refresh the corpus list.",
+            );
+        };
+        match client.list_corpora().await {
+            Ok(value) => match serde_json::to_string(&value) {
+                Ok(body) => CallToolResult::success(vec![ContentBlock::text(body)]),
+                Err(_) => error("serialization_error", "Could not serialize corpus list."),
+            },
+            Err(failure) => {
+                let (code, message) = describe_failure(&failure);
+                error(code, message)
+            }
+        }
+    }
+
+    #[tool(
+        description = "Get the live positional and structural attribute schema for a selected SIMTHO corpus. Schema presence does not establish annotation quality or retrieval compatibility. Live access must be enabled."
+    )]
+    async fn simtho_live_corpus_info(
+        &self,
+        Parameters(input): Parameters<CorpusInfoInput>,
+    ) -> CallToolResult {
+        let Some(client) = &self.client else {
+            return error(
+                "live_disabled",
+                "Enable bounded live access to refresh corpus information.",
+            );
+        };
+        match client.corpus_info(input.corpus).await {
+            Ok(value) => match serde_json::to_string(&value) {
+                Ok(body) => CallToolResult::success(vec![ContentBlock::text(body)]),
+                Err(_) => error(
+                    "serialization_error",
+                    "Could not serialize corpus information.",
+                ),
+            },
+            Err(failure) => {
+                let (code, message) = describe_failure(&failure);
+                error(code, message)
+            }
+        }
     }
 
     #[tool(
@@ -234,7 +314,7 @@ impl Simtho {
     }
 
     #[tool(
-        description = "Search one bounded SIMTHO concordance page using basic search or an explicit literal word, reduced word, lemma or phrase mode. Returns source evidence and original token segments. Live access must be enabled."
+        description = "Search one bounded SIMTHO concordance page using basic search or an explicit literal word, reduced word, lemma or phrase mode. Older corpora support verified exact word search and candidate phrase search; use explicit corpus. Returns source evidence and original token segments. Live access must be enabled."
     )]
     async fn simtho_search(&self, Parameters(input): Parameters<SearchInput>) -> CallToolResult {
         let request = match input.kind {
@@ -253,21 +333,28 @@ impl Simtho {
         };
         match request {
             Ok(request) => {
-                self.execute(request.with_lexical_attributes(input.include_lexical_attributes))
-                    .await
+                match request
+                    .with_lexical_attributes(input.include_lexical_attributes)
+                    .with_corpus(input.corpus)
+                {
+                    Ok(request) => self.execute(request).await,
+                    Err(message) => error("invalid_query", message),
+                }
             }
             Err(message) => error("invalid_query", message),
         }
     }
 
     #[tool(
-        description = "Retrieve provider-reported metadata for one concordance hit, using its token_position and exact document_id. Includes available edition, author, page, line and tagging fields. Values may be missing; verify bibliography independently. Live access must be enabled."
+        description = "Retrieve provider-reported metadata for one concordance hit, using its corpus, token_position and exact document_id. Includes available edition, author, page, line and tagging fields. Values may be missing; verify bibliography independently. Live access must be enabled."
     )]
     async fn simtho_hit_metadata(
         &self,
         Parameters(input): Parameters<MetadataInput>,
     ) -> CallToolResult {
-        let request = match MetadataRequest::new(input.token_position, input.document_id) {
+        let request = match MetadataRequest::new(input.token_position, input.document_id)
+            .and_then(|request| request.with_corpus(input.corpus))
+        {
             Ok(request) => request,
             Err(message) => return error("invalid_query", message),
         };
@@ -304,7 +391,9 @@ impl Simtho {
             input.attributes,
             input.page,
             input.limit,
-        ) {
+        )
+        .and_then(|request| request.with_corpus(input.corpus))
+        {
             Ok(request) => request,
             Err(message) => return error("invalid_query", message),
         };
@@ -344,7 +433,9 @@ impl Simtho {
             input.page,
             input.limit,
             input.include_nonwords,
-        ) {
+        )
+        .and_then(|request| request.with_corpus(input.corpus))
+        {
             Ok(request) => request,
             Err(message) => return error("invalid_query", message),
         };
@@ -367,7 +458,7 @@ impl Simtho {
     }
 
     #[tool(
-        description = "Retrieve bounded extended context around an existing concordance token position and hit length. Preserves highlighted segments; no automatic expansion. Document boundaries are not verified by this endpoint; use metadata for the hit's source. Live access must be enabled."
+        description = "Retrieve bounded extended context around an existing concordance corpus, token position and hit length. Preserves highlighted segments; no automatic expansion. Document boundaries are not verified by this endpoint; use metadata for the hit's source. Live access must be enabled."
     )]
     async fn simtho_get_context(
         &self,
@@ -378,7 +469,9 @@ impl Simtho {
             input.hit_length,
             input.left_tokens,
             input.right_tokens,
-        ) {
+        )
+        .and_then(|request| request.with_corpus(input.corpus))
+        {
             Ok(request) => request,
             Err(message) => return error("invalid_query", message),
         };
@@ -401,7 +494,7 @@ impl Simtho {
     }
 
     #[tool(
-        description = "Execute selective expert CQL against SIMTHO. One bounded page only; no automatic pagination. Query length and output bounds do not guarantee low backend cost. Live access must be enabled."
+        description = "Execute selective expert CQL against the selected SIMTHO corpus. Expert queries are not parsed for attribute compatibility; older corpora advertise only word. One bounded page only; no automatic pagination. Query length and output bounds do not guarantee low backend cost. Live access must be enabled."
     )]
     async fn simtho_search_cql(&self, Parameters(input): Parameters<CqlInput>) -> CallToolResult {
         let request = BasicRequest::cql(
@@ -414,8 +507,13 @@ impl Simtho {
         );
         match request {
             Ok(request) => {
-                self.execute(request.with_lexical_attributes(input.include_lexical_attributes))
-                    .await
+                match request
+                    .with_lexical_attributes(input.include_lexical_attributes)
+                    .with_corpus(input.corpus)
+                {
+                    Ok(request) => self.execute(request).await,
+                    Err(message) => error("invalid_query", message),
+                }
             }
             Err(message) => error("invalid_query", message),
         }
@@ -484,6 +582,7 @@ mod tests {
         let service = Simtho::new(Some(client));
         let result = service
             .simtho_search(Parameters(SearchInput {
+                corpus: CorpusId::V4,
                 text: "ܡܠܟܐ".into(),
                 kind: None,
                 page: 1,
@@ -630,6 +729,7 @@ mod tests {
         let service = Simtho::new(Some(client));
         let result = service
             .simtho_hit_metadata(Parameters(MetadataInput {
+                corpus: CorpusId::V4,
                 token_position: 42,
                 document_id: "SYNTHETIC".into(),
             }))
@@ -658,6 +758,7 @@ mod tests {
         let service = Simtho::new(Some(client));
         let result = service
             .simtho_frequency(Parameters(FrequencyInput {
+                corpus: CorpusId::V4,
                 cql: r#"[word="ܡܠܟܐ"]"#.into(),
                 attributes: vec![FrequencyAttribute::DocumentId, FrequencyAttribute::Word],
                 page: 1,
@@ -684,6 +785,7 @@ mod tests {
         let service = Simtho::new(Some(client));
         let result = service
             .simtho_get_context(Parameters(ContextInput {
+                corpus: CorpusId::V4,
                 token_position: 42,
                 hit_length: 1,
                 left_tokens: 25,
@@ -710,6 +812,7 @@ mod tests {
         let service = Simtho::new(Some(client));
         let result = service
             .simtho_wordlist(Parameters(WordlistInput {
+                corpus: CorpusId::V4,
                 attribute: WordlistAttribute::ReducedWord,
                 pattern: "ܡܠܟܐ".into(),
                 min_frequency: 1,

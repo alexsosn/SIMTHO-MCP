@@ -1,5 +1,6 @@
 //! Bounded wordlist requests using the independently observed SIMTHO schema.
-use crate::bonito::{DecodeError, MAX_PAGE, REPORTED_CORPUS, REPORTED_VERSION};
+use crate::bonito::{DecodeError, MAX_PAGE};
+use crate::corpus::CorpusId;
 use crate::frequency::TableCoverage;
 use crate::query::{is_letter, literal};
 use crate::simtho_request::encode_component;
@@ -31,6 +32,7 @@ impl WordlistAttribute {
 
 #[derive(Debug, Clone)]
 pub struct WordlistRequest {
+    corpus: CorpusId,
     attribute: WordlistAttribute,
     pattern: String,
     min_frequency: u64,
@@ -71,6 +73,7 @@ impl WordlistRequest {
             return Err("Invalid frequency interval, page or row limit.");
         }
         Ok(Self {
+            corpus: CorpusId::V4,
             attribute,
             pattern,
             min_frequency,
@@ -81,9 +84,21 @@ impl WordlistRequest {
         })
     }
 
+    pub fn corpus(&self) -> CorpusId {
+        self.corpus
+    }
+
+    pub fn with_corpus(mut self, corpus: CorpusId) -> Result<Self, &'static str> {
+        if corpus != CorpusId::V4 && self.attribute != WordlistAttribute::Word {
+            return Err("Older SIMTHO corpora expose only word.");
+        }
+        self.corpus = corpus;
+        Ok(self)
+    }
+
     fn filters(&self) -> Vec<(&'static str, String)> {
         vec![
-            ("corpname", REPORTED_CORPUS.into()),
+            ("corpname", self.corpus.name().into()),
             ("wlmaxitems", self.limit.to_string()),
             ("wlsort", "frq".into()),
             ("wlattr", self.attribute.name().into()),
@@ -218,8 +233,8 @@ pub fn decode_wordlist(request: &WordlistRequest, bytes: &[u8]) -> Result<Wordli
         TableCoverage::Unknown
     };
     Ok(Wordlist {
-        corpus: REPORTED_CORPUS,
-        reported_version: REPORTED_VERSION,
+        corpus: request.corpus().name(),
+        reported_version: request.corpus().version(),
         attribute: request.attribute.name(),
         pattern: request.pattern.clone(),
         min_frequency: request.min_frequency,

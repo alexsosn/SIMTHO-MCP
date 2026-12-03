@@ -1,6 +1,7 @@
 //! Extended context by an existing corpus position, based on the observed
 //! SIMTHO widectx response. No document-boundary assertion or link following.
-use crate::bonito::{DecodeError, REPORTED_CORPUS, Segment};
+use crate::bonito::{DecodeError, Segment};
+use crate::corpus::CorpusId;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -13,6 +14,7 @@ const MAX_CONTEXT_CHARS: usize = 8192;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ContextRequest {
+    corpus: CorpusId,
     token_position: u64,
     hit_length: u32,
     left_tokens: u32,
@@ -37,6 +39,7 @@ impl ContextRequest {
             );
         }
         Ok(Self {
+            corpus: CorpusId::V4,
             token_position,
             hit_length,
             left_tokens,
@@ -44,9 +47,18 @@ impl ContextRequest {
         })
     }
 
+    pub fn corpus(&self) -> CorpusId {
+        self.corpus
+    }
+
+    pub fn with_corpus(mut self, corpus: CorpusId) -> Result<Self, &'static str> {
+        self.corpus = corpus;
+        Ok(self)
+    }
+
     pub fn query_parameters(&self) -> Vec<(&'static str, String)> {
         vec![
-            ("corpname", REPORTED_CORPUS.into()),
+            ("corpname", self.corpus.name().into()),
             ("pos", self.token_position.to_string()),
             ("hitlen", self.hit_length.to_string()),
             ("detail_left_ctx", self.left_tokens.to_string()),
@@ -123,7 +135,7 @@ pub fn decode_context(
         return Err(DecodeError::Contradictory);
     }
     Ok(ExtendedContext {
-        corpus: REPORTED_CORPUS,
+        corpus: request.corpus().name(),
         token_position: wire.pos,
         hit_length: request.hit_length,
         requested_left_tokens: request.left_tokens,

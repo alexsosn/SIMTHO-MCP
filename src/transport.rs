@@ -3,6 +3,10 @@ use crate::bonito::{DecodeError, MAX_RESPONSE_BYTES};
 use crate::context::{
     CONTEXT_URL, ContextRequest, ExtendedContext, MAX_CONTEXT_BYTES, decode_context,
 };
+use crate::corpus::{
+    CorpusId, CorpusList, DISCOVERY_BASE, LiveCorpusInfo, MAX_DISCOVERY_BYTES, decode_corpora,
+    decode_corpus_info,
+};
 use crate::frequency::{FrequencyTable, MAX_FREQUENCY_BYTES, decode_frequency};
 use crate::metadata::{
     FULLREF_URL, HitMetadata, MAX_METADATA_BYTES, MetadataRequest, decode_fullref,
@@ -67,6 +71,7 @@ pub struct SimthoClient {
     frequency_endpoint: String,
     context_endpoint: String,
     wordlist_endpoint: String,
+    discovery_base: String,
     gate: Arc<Mutex<Gate>>,
 }
 
@@ -80,6 +85,7 @@ impl SimthoClient {
             FREQUENCY_URL.to_owned(),
             CONTEXT_URL.to_owned(),
             WORDLIST_URL.to_owned(),
+            DISCOVERY_BASE.to_owned(),
             DEADLINE,
         )
     }
@@ -90,6 +96,7 @@ impl SimthoClient {
         frequency_endpoint: String,
         context_endpoint: String,
         wordlist_endpoint: String,
+        discovery_base: String,
         timeout: Duration,
     ) -> Result<Self, TransportError> {
         let client = Client::builder()
@@ -108,6 +115,7 @@ impl SimthoClient {
             frequency_endpoint,
             context_endpoint,
             wordlist_endpoint,
+            discovery_base,
             gate: Arc::new(Mutex::new(Gate::default())),
         })
     }
@@ -174,6 +182,26 @@ impl SimthoClient {
             .query(&request.query_parameters());
         self.fetch(builder, MAX_WORDLIST_BYTES, |body| {
             decode_wordlist(request, body)
+        })
+        .await
+    }
+
+    pub async fn list_corpora(&self) -> Result<CorpusList, TransportError> {
+        let builder = self
+            .client
+            .get(format!("{}corpora", self.discovery_base))
+            .query(&[("format", "json")]);
+        self.fetch(builder, MAX_DISCOVERY_BYTES, decode_corpora)
+            .await
+    }
+
+    pub async fn corpus_info(&self, corpus: CorpusId) -> Result<LiveCorpusInfo, TransportError> {
+        let builder = self
+            .client
+            .get(format!("{}corp_info", self.discovery_base))
+            .query(&[("corpname", corpus.name()), ("format", "json")]);
+        self.fetch(builder, MAX_DISCOVERY_BYTES, |body| {
+            decode_corpus_info(corpus, body)
         })
         .await
     }
@@ -317,6 +345,7 @@ pub(crate) mod tests {
             format!("http://{address}/freqml"),
             format!("http://{address}/widectx"),
             format!("http://{address}/wordlist"),
+            format!("http://{address}/"),
             DEADLINE,
         )
         .unwrap();
@@ -488,6 +517,7 @@ pub(crate) mod tests {
             client.frequency_endpoint,
             client.context_endpoint,
             client.wordlist_endpoint,
+            client.discovery_base,
             Duration::from_millis(50),
         )
         .unwrap();
@@ -614,5 +644,43 @@ pub(crate) mod tests {
         assert!(raw.starts_with("GET /wordlist?"));
         assert!(raw.contains("wlattr=lc"));
         assert!(raw.contains("wlmaxitems=5"));
+    }
+    #[tokio::test]
+    async fn discovery_shares_the_request_gate() {
+        let (client, server) = fixed(
+            "200 OK",
+            include_bytes!("../tests/fixtures/synthetic_corpora.json").to_vec(),
+            "",
+        );
+        assert_eq!(client.list_corpora().await.unwrap().corpora.len(), 3);
+        assert_eq!(
+            client.corpus_info(CorpusId::V4).await.unwrap_err(),
+            TransportError::Cooldown
+        );
+        assert!(
+            server
+                .join()
+                .unwrap()
+                .starts_with("GET /corpora?format=json")
+        );
+    }
+
+    #[tokio::test]
+    async fn info_uses_explicit_corpus() {
+        let (client, server) = fixed(
+            "200 OK",
+            include_bytes!("../tests/fixtures/synthetic_corpus_info.json").to_vec(),
+            "",
+        );
+        assert_eq!(
+            client.corpus_info(CorpusId::V4).await.unwrap().corpus,
+            CorpusId::V4
+        );
+        assert!(
+            server
+                .join()
+                .unwrap()
+                .starts_with("GET /corp_info?corpname=simthoV4&format=json")
+        );
     }
 }

@@ -1,6 +1,8 @@
 //! Request construction from the user-supplied SIMTHO browser network capture.
 //! No networking. See docs/live-validation.md for independently replayed modes.
-use crate::bonito::{MAX_PAGE, MAX_PAGE_SIZE, REPORTED_CORPUS};
+use crate::bonito::{MAX_PAGE, MAX_PAGE_SIZE};
+use crate::corpus::CorpusId;
+use crate::query::QueryKind;
 use crate::query::{QueryInput, preview};
 use schemars::JsonSchema;
 use serde::Deserialize;
@@ -20,6 +22,8 @@ enum SearchKind {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BasicRequest {
     kind: SearchKind,
+    corpus: CorpusId,
+    requires_lexical_attributes: bool,
     query: String,
     page: u32,
     page_size: u32,
@@ -40,6 +44,8 @@ impl BasicRequest {
         }
         Ok(Self {
             kind: SearchKind::Basic,
+            corpus: CorpusId::V4,
+            requires_lexical_attributes: false,
             query,
             page,
             page_size,
@@ -53,7 +59,31 @@ impl BasicRequest {
         let cql = preview(input)?;
         let mut request = Self::new(cql, page, page_size)?;
         request.kind = SearchKind::Cql;
+        request.requires_lexical_attributes = matches!(
+            input.kind,
+            QueryKind::Lemma | QueryKind::ReducedWord | QueryKind::ReducedPhrase
+        );
         Ok(request)
+    }
+
+    pub fn corpus(&self) -> CorpusId {
+        self.corpus
+    }
+
+    /// Older schemas only advertise word. Expert raw CQL is passed through;
+    /// the provider validates its attribute references.
+    pub fn with_corpus(mut self, corpus: CorpusId) -> Result<Self, &'static str> {
+        if corpus != CorpusId::V4
+            && (self.kind == SearchKind::Basic
+                || self.requires_lexical_attributes
+                || self.lexical_attributes)
+        {
+            return Err(
+                "Older SIMTHO corpora expose only word: use exact word/phrase or compatible expert CQL without lexical display.",
+            );
+        }
+        self.corpus = corpus;
+        Ok(self)
     }
 
     pub(crate) fn query_row(&self) -> Value {
@@ -105,7 +135,7 @@ impl BasicRequest {
     pub fn query_parameters(&self) -> Vec<(&'static str, String)> {
         let query = json!({"concordance_query": [self.query_row()]});
         vec![
-            ("corpname", REPORTED_CORPUS.into()),
+            ("corpname", self.corpus.name().into()),
             ("attrs", self.attributes().into()),
             ("refs", "=doc.id".into()),
             ("attr_allpos", "all".into()),
@@ -127,8 +157,9 @@ impl BasicRequest {
     pub fn form_parameters(&self) -> Vec<(&'static str, String)> {
         if self.kind == SearchKind::Cql {
             let url = format!(
-                "https://simtho.bethmardutho.org/#concordance?corpname={REPORTED_CORPUS}&tab=basic&queryselector=cql&cql={}&showresults=1",
-                encode_component(&self.query)
+                "https://simtho.bethmardutho.org/#concordance?corpname={corpus}&tab=basic&queryselector=cql&cql={}&showresults=1",
+                encode_component(&self.query),
+                corpus = self.corpus.name()
             );
             return vec![("results_url", url)];
         }
@@ -139,11 +170,12 @@ impl BasicRequest {
             "id": 1
         }]);
         let results_url = format!(
-            "https://simtho.bethmardutho.org/#concordance?corpname={REPORTED_CORPUS}&tab=basic&keyword={}&attrs={}&viewmode=kwic&attr_allpos=all&itemsPerPage={}&structs=s%2Cg&refs=%3Ddoc.id&operations={}&showresults=1",
+            "https://simtho.bethmardutho.org/#concordance?corpname={corpus}&tab=basic&keyword={}&attrs={}&viewmode=kwic&attr_allpos=all&itemsPerPage={}&structs=s%2Cg&refs=%3Ddoc.id&operations={}&showresults=1",
             encode_component(&self.query),
             encode_component(self.attributes()),
             self.page_size,
-            encode_component(&operations.to_string())
+            encode_component(&operations.to_string()),
+            corpus = self.corpus.name()
         );
         vec![("results_url", results_url)]
     }
@@ -209,6 +241,25 @@ impl FrequencyRequest {
         })
     }
 
+    pub fn corpus(&self) -> CorpusId {
+        self.search.corpus()
+    }
+
+    pub fn with_corpus(mut self, corpus: CorpusId) -> Result<Self, &'static str> {
+        if corpus != CorpusId::V4
+            && self.attributes.iter().any(|a| {
+                matches!(
+                    a,
+                    FrequencyAttribute::Lemma | FrequencyAttribute::ReducedWord
+                )
+            })
+        {
+            return Err("Older SIMTHO corpora do not expose lemma or lc.");
+        }
+        self.search = self.search.with_corpus(corpus)?;
+        Ok(self)
+    }
+
     pub fn attributes(&self) -> &[FrequencyAttribute] {
         &self.attributes
     }
@@ -227,7 +278,7 @@ impl FrequencyRequest {
 
     pub fn query_parameters(&self) -> Vec<(String, String)> {
         let mut params = vec![
-            ("corpname".into(), REPORTED_CORPUS.into()),
+            ("corpname".into(), self.corpus().name().into()),
             ("format".into(), "json".into()),
             ("fmaxitems".into(), self.limit.to_string()),
             ("fpage".into(), self.page.to_string()),
@@ -258,9 +309,10 @@ impl FrequencyRequest {
             .map(|attr| json!({"attr": attr.name(), "context": "0", "base": "kwic"}))
             .collect();
         let url = format!(
-            "https://simtho.bethmardutho.org/#concordance?corpname={REPORTED_CORPUS}&tab=basic&queryselector=cql&cql={}&showresults=1&f_freqml={}&f_tab=advanced",
+            "https://simtho.bethmardutho.org/#concordance?corpname={corpus}&tab=basic&queryselector=cql&cql={}&showresults=1&f_freqml={}&f_tab=advanced",
             encode_component(&self.search.query),
-            encode_component(&json!(levels).to_string())
+            encode_component(&json!(levels).to_string()),
+            corpus = self.corpus().name()
         );
         vec![("results_url", url)]
     }
@@ -423,5 +475,42 @@ mod tests {
         assert_eq!(params["attr_allpos"], "all");
         assert_eq!(params["kwicleftctx"], "5#");
         assert_eq!(params["kwicrightctx"], "5#");
+    }
+    #[test]
+    fn legacy_query_identity_and_attribute_restrictions() {
+        let q = QueryInput {
+            kind: QueryKind::Word,
+            text: "ܕܪܕ".into(),
+        };
+        let request = BasicRequest::cql(&q, 1, 1)
+            .unwrap()
+            .with_corpus(CorpusId::V2)
+            .unwrap();
+        assert_eq!(request.corpus(), CorpusId::V2);
+        let params: BTreeMap<_, _> = request.query_parameters().into_iter().collect();
+        assert_eq!(params["corpname"], "simthoV2");
+        assert!(request.form_parameters()[0].1.contains("corpname=simthoV2"));
+        assert!(
+            BasicRequest::new("ܕܪܕ".into(), 1, 1)
+                .unwrap()
+                .with_corpus(CorpusId::V2)
+                .is_err()
+        );
+        let q = QueryInput {
+            kind: QueryKind::Lemma,
+            text: "ܕܪܕ".into(),
+        };
+        assert!(
+            BasicRequest::cql(&q, 1, 1)
+                .unwrap()
+                .with_corpus(CorpusId::V3b)
+                .is_err()
+        );
+        assert!(
+            FrequencyRequest::new(&q, vec![FrequencyAttribute::Lemma], 1, 1)
+                .unwrap()
+                .with_corpus(CorpusId::V2)
+                .is_err()
+        );
     }
 }

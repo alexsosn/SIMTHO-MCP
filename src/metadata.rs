@@ -1,6 +1,7 @@
 //! Fullref contract confirmed by the one-position SIMTHO diagnostic.
 //! Metadata is provider-reported, not independently verified.
-use crate::bonito::{DecodeError, REPORTED_CORPUS};
+use crate::bonito::DecodeError;
+use crate::corpus::CorpusId;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::BTreeMap;
@@ -11,6 +12,7 @@ const MAX_FIELDS: usize = 128;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MetadataRequest {
+    corpus: CorpusId,
     pub token_position: u64,
     pub expected_document_id: String,
 }
@@ -24,14 +26,24 @@ impl MetadataRequest {
             return Err("Supply the unambiguous document ID returned by concordance.");
         }
         Ok(Self {
+            corpus: CorpusId::V4,
             token_position,
             expected_document_id,
         })
     }
 
+    pub fn corpus(&self) -> CorpusId {
+        self.corpus
+    }
+
+    pub fn with_corpus(mut self, corpus: CorpusId) -> Result<Self, &'static str> {
+        self.corpus = corpus;
+        Ok(self)
+    }
+
     pub fn query_parameters(&self) -> Vec<(&'static str, String)> {
         vec![
-            ("corpname", REPORTED_CORPUS.into()),
+            ("corpname", self.corpus.name().into()),
             ("pos", self.token_position.to_string()),
         ]
     }
@@ -160,7 +172,7 @@ pub fn decode_fullref(request: &MetadataRequest, bytes: &[u8]) -> Result<HitMeta
         return Err(DecodeError::UpstreamError);
     }
     let wire: Wire = serde_json::from_value(json).map_err(|_| DecodeError::InvalidJsonOrShape)?;
-    if wire.request.corpname != REPORTED_CORPUS
+    if wire.request.corpname != request.corpus().name()
         || wire.request.pos.number() != Some(request.token_position)
     {
         return Err(DecodeError::Contradictory);
@@ -182,7 +194,7 @@ pub fn decode_fullref(request: &MetadataRequest, bytes: &[u8]) -> Result<HitMeta
         return Err(DecodeError::Contradictory);
     }
     Ok(HitMetadata {
-        corpus: REPORTED_CORPUS,
+        corpus: request.corpus().name(),
         token_position: request.token_position,
         document_id: request.expected_document_id.clone(),
         citation_fields: citation_fields(&wire.refs),

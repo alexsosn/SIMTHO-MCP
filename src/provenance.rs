@@ -1,6 +1,7 @@
 //! Citation locators derived solely from returned document references and image URLs.
 //! A scan identifier is not a printed page number or a verified bibliography.
 use crate::bonito::{Hit, MediaLink};
+use crate::corpus::CorpusId;
 use reqwest::Url;
 use serde::Serialize;
 
@@ -15,6 +16,7 @@ pub struct ImageCrop {
 
 #[derive(Debug, Serialize, PartialEq, Eq)]
 pub struct SourceLocator {
+    pub corpus: CorpusId,
     /// One-based index into the returned page's hits array.
     pub hit_number: usize,
     /// Only the single requested doc.id, if present and not contradicted.
@@ -84,10 +86,11 @@ fn image_crop(link: &MediaLink) -> Option<ImageCrop> {
     })
 }
 
-pub fn source_locators(hits: &[Hit]) -> Vec<SourceLocator> {
+pub fn source_locators(corpus: CorpusId, hits: &[Hit]) -> Vec<SourceLocator> {
     hits.iter()
         .enumerate()
         .map(|(index, hit)| SourceLocator {
+            corpus,
             hit_number: index + 1,
             document_id: document_id(hit),
             token_position: hit.toknum,
@@ -119,7 +122,7 @@ mod tests {
 
     #[test]
     fn exact_scan_locator_is_not_a_printed_page() {
-        let locators = source_locators(&[hit()]);
+        let locators = source_locators(CorpusId::V4, &[hit()]);
         let locator = &locators[0];
         assert_eq!(locator.hit_number, 1);
         assert_eq!(locator.document_id.as_deref(), Some("SYNTHETIC"));
@@ -139,12 +142,18 @@ mod tests {
     fn missing_ambiguous_or_conflicting_references_remain_unknown() {
         let mut sample = hit();
         sample.table_references = Some(json!(["DIFFERENT"]));
-        assert_eq!(source_locators(&[sample])[0].document_id, None);
+        assert_eq!(
+            source_locators(CorpusId::V4, &[sample])[0].document_id,
+            None
+        );
         for refs in [None, Some(json!([""])), Some(json!(["A", "B"]))] {
             let mut sample = hit();
             sample.references = refs;
             sample.table_references = None;
-            assert_eq!(source_locators(&[sample])[0].document_id, None);
+            assert_eq!(
+                source_locators(CorpusId::V4, &[sample])[0].document_id,
+                None
+            );
         }
     }
 
@@ -163,7 +172,11 @@ mod tests {
                 url: url.into(),
                 mediatype: "image".into(),
             }]);
-            assert!(source_locators(&[sample])[0].image_crops.is_empty());
+            assert!(
+                source_locators(CorpusId::V4, &[sample])[0]
+                    .image_crops
+                    .is_empty()
+            );
         }
     }
 
@@ -173,7 +186,7 @@ mod tests {
         second.toknum = None;
         second.references = None;
         second.links = None;
-        let locators = source_locators(&[hit(), second]);
+        let locators = source_locators(CorpusId::V4, &[hit(), second]);
         assert_eq!(locators[1].hit_number, 2);
         assert_eq!(locators[1].document_id, None);
         assert_eq!(locators[1].token_position, None);
