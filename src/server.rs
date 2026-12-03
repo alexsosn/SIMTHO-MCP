@@ -338,7 +338,10 @@ impl Simtho {
             ("collx_mcp_validation_run", "47210890981"),
             ("keywords_http_validation_run", "47211334263"),
             ("keywords_mcp_validation_run", "47212054711"),
-            ("extended_frequency_display_http_validation_run", "47214758296"),
+            (
+                "extended_frequency_display_http_validation_run",
+                "47214758296",
+            ),
         ] {
             profile[key] = serde_json::Value::String(format!(
                 "https://github.com/alexsosn/SIMTHO-MCP/actions/runs/{run_id}"
