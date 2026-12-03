@@ -296,6 +296,7 @@ def main():
     commands = parser.add_subparsers(dest="command", required=True)
     p = commands.add_parser("plan")
     p.add_argument("--cases", required=True, type=Path)
+    p.add_argument("--case-id", action="append", help="Select specific cases for a small pilot")
     p.add_argument("--model", required=True)
     p.add_argument("--config", required=True, type=Path)
     p.add_argument("--replicates", type=int, default=5)
@@ -315,8 +316,12 @@ def main():
     args = parser.parse_args()
     try:
         if args.command == "plan":
+            cases = read_rows(args.cases)
+            if args.case_id:
+                require(set(args.case_id) <= {c["id"] for c in cases}, "Unknown case ID")
+                cases = [c for c in cases if c["id"] in args.case_id]
             jobs, key, manifest = plan(
-                read_rows(args.cases), args.model,
+                cases, args.model,
                 json.loads(args.config.read_text(encoding="utf-8")),
                 args.replicates, args.seed,
             )
