@@ -867,7 +867,12 @@ mod tests {
         assert_ne!(result["isError"], true);
         let body: serde_json::Value =
             serde_json::from_str(result["content"][0]["text"].as_str().unwrap()).unwrap();
-        assert!(body["query_url"].as_str().unwrap().starts_with("https://simtho.bethmardutho.org/#concordance?"));
+        assert!(
+            body["query_url"]
+                .as_str()
+                .unwrap()
+                .starts_with("https://simtho.bethmardutho.org/#concordance?")
+        );
         assert_eq!(body["page_export"]["row_count"], 2);
         assert_eq!(body["returned_hits"], 2);
         assert_eq!(body["result_coverage"], "subset");

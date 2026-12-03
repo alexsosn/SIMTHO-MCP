@@ -26,7 +26,9 @@ pub fn export_page(corpus: CorpusId, page: &SimthoConcordance) -> Result<PageExp
         return Err("Export corpus does not match the page.");
     }
     let locators = source_locators(corpus, &page.hits);
-    let mut content = String::from("corpus\tpage\thit_number\trequested_query\teffective_queries\tcoverage\tdocument_id\ttoken_position\thit_length\tleft\tkwic\tright\timage_crops\n");
+    let mut content = String::from(
+        "corpus\tpage\thit_number\trequested_query\teffective_queries\tcoverage\tdocument_id\ttoken_position\thit_length\tleft\tkwic\tright\timage_crops\n",
+    );
     let requested = json_cell(&page.requested_query)?;
     let effective = json_cell(&page.effective_queries)?;
     let coverage = json_cell(&page.result_coverage())?;
@@ -70,7 +72,11 @@ mod tests {
 
     fn fixture() -> SimthoConcordance {
         let request = BasicRequest::new("ܡܠܟܐ".into(), 1, 2).unwrap();
-        decode_concordance(&request, include_bytes!("../tests/fixtures/synthetic_simtho.json")).unwrap()
+        decode_concordance(
+            &request,
+            include_bytes!("../tests/fixtures/synthetic_simtho.json"),
+        )
+        .unwrap()
     }
 
     #[test]
@@ -81,7 +87,10 @@ mod tests {
         let rows: Vec<_> = exported.content.lines().collect();
         assert_eq!(rows.len(), 3);
         for (index, row) in rows[1..].iter().enumerate() {
-            let cells: Vec<Value> = row.split('\t').map(|cell| serde_json::from_str(cell).unwrap()).collect();
+            let cells: Vec<Value> = row
+                .split('\t')
+                .map(|cell| serde_json::from_str(cell).unwrap())
+                .collect();
             assert_eq!(cells.len(), 13);
             assert_eq!(cells[0], json!("simthoV4"));
             assert_eq!(cells[2], json!(index + 1));
@@ -100,8 +109,14 @@ mod tests {
         page.hits[0].references = None;
         let output = export_page(CorpusId::V4, &page).unwrap();
         assert_eq!(output.content.lines().count(), 3);
-        let row: Vec<Value> = output.content.lines().nth(1).unwrap().split('\t')
-            .map(|cell| serde_json::from_str(cell).unwrap()).collect();
+        let row: Vec<Value> = output
+            .content
+            .lines()
+            .nth(1)
+            .unwrap()
+            .split('\t')
+            .map(|cell| serde_json::from_str(cell).unwrap())
+            .collect();
         assert_eq!(row[6], Value::Null);
         assert_eq!(row[10][0]["str"], json!("ܐ\tܒ\nܓ\""));
     }
