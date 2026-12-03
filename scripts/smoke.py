@@ -108,7 +108,7 @@ def main():
             profile = json.loads(profile["content"][0]["text"])
             assert profile["corpus"] == "simthoV4"
             assert profile["profile_is_static"] is True
-            assert profile["verified_modes"] == ["basic", "document_restricted_cql", "fullref_http", "hit_metadata_mcp", "frequency_http", "frequency_mcp", "context_http", "context_mcp", "lexical_attributes_http", "lemma_frequency_http", "lexical_attributes_mcp", "pagination_mcp", "zero_mcp", "lemma_mcp", "reduced_phrase_mcp", "wordlist_http", "wordlist_mcp", "corpora_http", "corp_info_http", "corpus_discovery_mcp", "legacy_word_metadata_mcp", "metadata_values_http", "metadata_values_mcp", "document_anchor_http", "document_catalogue_mcp", "collx_http", "collx_mcp", "keywords_http", "keywords_mcp", "extended_frequency_display_http", "extended_frequency_display_mcp"]
+            assert profile["verified_modes"] == ["basic", "document_restricted_cql", "fullref_http", "hit_metadata_mcp", "frequency_http", "frequency_mcp", "context_http", "context_mcp", "lexical_attributes_http", "lemma_frequency_http", "lexical_attributes_mcp", "pagination_mcp", "zero_mcp", "lemma_mcp", "reduced_phrase_mcp", "wordlist_http", "wordlist_mcp", "corpora_http", "corp_info_http", "corpus_discovery_mcp", "legacy_word_metadata_mcp", "metadata_values_http", "metadata_values_mcp", "document_anchor_http", "document_catalogue_mcp", "collx_http", "collx_mcp", "keywords_http", "keywords_mcp", "extended_frequency_display_http", "extended_frequency_display_mcp", "server_sort_http", "typed_filters_sort_mcp"]
             invalid_page = request(9, "tools/call", {
                 "name": "simtho_search",
                 "arguments": {"text": "ܡܠܟܐ", "page_size": 1000},

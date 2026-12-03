@@ -1,6 +1,6 @@
 # SIMTHO feature coverage
 
-Status at 2026-12-04, feature/concordance-export-links. This describes the development stack, not the current main branch or a published release. A verified example does not validate every option. Evidence is dated, not a live health check.
+Status at 2026-12-04, feature/typed-filters-sort. This describes the development stack, not the current main branch or a published release. A verified example does not validate every option. Evidence is dated, not a live health check.
 
 | Web capability | Route | MCP | Evidence / limitation | Issue |
 |---|---|---|---|---|
@@ -20,9 +20,9 @@ Status at 2026-12-04, feature/concordance-export-links. This describes the devel
 | Document catalogue | selective structural concordance | simtho_list_documents | [Exact ID joint references HTTP verified](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47188010038); [Exact ID, author prefix and fullref MCP verified](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47188764031); other filters pending; repeated IDs retained | #24 |
 | Collocations | collx | simtho_collocations | [Word, +/-2, frequency sort HTTP verified](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47189485660); [Word/cooccurrence and lemma/MI MCP verified](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47210890981); other options pending | #25 |
 | Keywords | extract_keywords | simtho_keywords | [Exact case-sensitive word V4/V3b HTTP verified](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47211334263); [MCP/wordlist equivalence verified](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47212054711); other pairs/patterns pending; overlapping versions | #26 |
-| Typed metadata filters / richer views | concordance/freqml | partial, expert CQL | Field names discovered, values and modes need validation | #27 |
-| Search links / bounded TSV | local projection | simtho_search, simtho_search_cql | Locally generated query URL; browser replay unverified. Optional one-page export, no further HTTP. CI pending | #28 |
-| Server-side sorting / context filters | candidate UI operations | pending | Do not imply sorting a single local page is global sorting | #28 |
+| Typed metadata filters / richer views | concordance/freqml | simtho_search metadata_filters | [ID + author MCP verified](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47228846242); other combinations candidate | #27 |
+| Search links / bounded TSV | local projection | simtho_search, simtho_search_cql | Locally generated query URL; browser replay unverified. Optional one-page export, no further HTTP. CI passed | #28 |
+| Server-side sorting / context filters | view | sort_right_word | [HTTP verified right-word sort](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47227647605); [MCP verified](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47228846242); context filters pending | #28 |
 | Parallel concordance | deployment-dependent | not established | All three live corpus entries and schemas report no alignments | #29 |
 | Read-only subcorpus selection | deployment-dependent | not established | All three live schemas report no subcorpora | #29 |
 | Word Sketch, Sketch Difference, thesaurus, n-grams, trends | standard commercial functionality | out of scope unless deployment proves otherwise | Standard NoSketch feature comparison excludes these; a menu label is insufficient | #29 |

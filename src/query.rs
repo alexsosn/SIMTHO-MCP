@@ -87,6 +87,75 @@ pub fn preview(input: &QueryInput) -> Result<String, &'static str> {
     }
 }
 
+/// Metadata conditions are ANDed within the same document structure.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum MetadataField {
+    DocumentId,
+    Author,
+    WorkingTitle,
+    Period,
+    Genre,
+    Translation,
+}
+
+impl MetadataField {
+    fn name(self) -> &'static str {
+        match self {
+            Self::DocumentId => "id",
+            Self::Author => "Author",
+            Self::WorkingTitle => "WorkingTitle",
+            Self::Period => "Period",
+            Self::Genre => "Genre",
+            Self::Translation => "Translation",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
+pub struct MetadataFilter {
+    pub field: MetadataField,
+    /// Exact provider value. Letters, digits, spaces, colon, hyphen, underscore and apostrophes.
+    pub value: String,
+}
+
+pub fn filtered_literal(
+    input: &QueryInput,
+    filters: &[MetadataFilter],
+) -> Result<String, &'static str> {
+    if filters.is_empty() {
+        return preview(input);
+    }
+    if matches!(input.kind, QueryKind::Cql) || filters.len() > 3 {
+        return Err(
+            "Metadata filters require a typed lexical query and at most three conditions; use explicit CQL for advanced combinations.",
+        );
+    }
+    let base = preview(input)?;
+    let mut clauses = Vec::new();
+    for (index, filter) in filters.iter().enumerate() {
+        let v = &filter.value;
+        if v.trim() != v
+            || v.chars().count() > 128
+            || !v.chars().any(char::is_alphanumeric)
+            || !v
+                .chars()
+                .all(|c| c.is_alphanumeric() || matches!(c, ' ' | ':' | '-' | '_' | '\'' | '’'))
+            || filters[..index].iter().any(|f| f.field == filter.field)
+        {
+            return Err(
+                "Metadata filters require distinct fields and safe exact values; use expert CQL for other punctuation or regex.",
+            );
+        }
+        clauses.push(format!("{}=\"{}\"", filter.field.name(), v));
+    }
+    let cql = format!("{base} within <doc {}/>", clauses.join(" & "));
+    if cql.chars().count() > MAX_QUERY_CHARS {
+        return Err("Combined query exceeds 512 characters.");
+    }
+    Ok(cql)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -155,5 +224,49 @@ mod tests {
             query(QueryKind::Cql, " [word=\"ܐ.*\"] "),
             Ok("[word=\"ܐ.*\"]".into())
         );
+    }
+    #[test]
+    fn typed_filters_compile_to_same_document_constraints() {
+        let input = QueryInput {
+            kind: QueryKind::Word,
+            text: "ܕܪܕ".into(),
+        };
+        let filters = [
+            MetadataFilter {
+                field: MetadataField::DocumentId,
+                value: "Nars:Hom".into(),
+            },
+            MetadataFilter {
+                field: MetadataField::Author,
+                value: "Narsai".into(),
+            },
+        ];
+        assert_eq!(
+            filtered_literal(&input, &filters).unwrap(),
+            "[word=\"ܕܪܕ\"] within <doc id=\"Nars:Hom\" & Author=\"Narsai\"/>"
+        );
+        assert!(
+            filtered_literal(
+                &QueryInput {
+                    kind: QueryKind::Cql,
+                    text: "[]".into()
+                },
+                &filters
+            )
+            .is_err()
+        );
+        assert!(filtered_literal(&input, &[filters[0].clone(), filters[0].clone()]).is_err());
+        for v in ["", ".*", "a.b", "a\"b", "a\\b", " a", "a\nb"] {
+            assert!(
+                filtered_literal(
+                    &input,
+                    &[MetadataFilter {
+                        field: MetadataField::Author,
+                        value: v.into()
+                    }]
+                )
+                .is_err()
+            );
+        }
     }
 }

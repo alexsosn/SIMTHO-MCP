@@ -3,7 +3,7 @@
 use crate::bonito::{MAX_PAGE, MAX_PAGE_SIZE};
 use crate::corpus::CorpusId;
 use crate::query::QueryKind;
-use crate::query::{QueryInput, preview};
+use crate::query::{MetadataFilter, QueryInput, filtered_literal, preview};
 use schemars::JsonSchema;
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -31,6 +31,7 @@ pub struct BasicRequest {
     pos_attributes: bool,
     left_context: Option<u32>,
     right_context: Option<u32>,
+    server_sort: bool,
 }
 
 impl BasicRequest {
@@ -56,6 +57,7 @@ impl BasicRequest {
             pos_attributes: false,
             left_context: None,
             right_context: None,
+            server_sort: false,
         })
     }
 
@@ -70,6 +72,60 @@ impl BasicRequest {
             QueryKind::Lemma | QueryKind::ReducedWord | QueryKind::ReducedPhrase
         );
         Ok(request)
+    }
+
+    pub fn filtered(
+        input: &QueryInput,
+        filters: &[MetadataFilter],
+        page: u32,
+        page_size: u32,
+    ) -> Result<Self, &'static str> {
+        let mut request = Self::cql(input, page, page_size)?;
+        request.query = filtered_literal(input, filters)?;
+        Ok(request)
+    }
+
+    /// The one verified view operation: sort by the word immediately after KWIC.
+    pub fn with_right_word_sort(mut self, enabled: bool) -> Result<Self, &'static str> {
+        if enabled
+            && (self.kind != SearchKind::Cql
+                || self.corpus != CorpusId::V4
+                || self.lexical_attributes
+                || self.left_context.is_some()
+                || self.right_context.is_some())
+        {
+            return Err(
+                "Server sorting currently requires V4 CQL, word display and default view widths.",
+            );
+        }
+        self.server_sort = enabled;
+        Ok(self)
+    }
+
+    pub fn is_sorted(&self) -> bool {
+        self.server_sort
+    }
+
+    pub fn sort_chain(&self) -> Vec<String> {
+        vec![format!("q{}", self.query), "sword/ 1>0".into()]
+    }
+
+    pub fn view_parameters(&self) -> Vec<(&'static str, String)> {
+        let chain = self.sort_chain();
+        vec![
+            ("corpname", self.corpus.name().into()),
+            ("q", chain[0].clone()),
+            ("q", chain[1].clone()),
+            ("format", "json".into()),
+            ("asyn", "0".into()),
+            ("fromp", self.page.to_string()),
+            ("pagesize", self.page_size.to_string()),
+            ("attrs", "word".into()),
+            ("refs", "=doc.id".into()),
+            ("viewmode", "kwic".into()),
+            ("kwicleftctx", "-1".into()),
+            ("kwicrightctx", "1".into()),
+        ]
     }
 
     pub fn corpus(&self) -> CorpusId {
@@ -165,11 +221,17 @@ impl BasicRequest {
     }
 
     pub fn left_context_width(&self) -> String {
+        if self.server_sort {
+            return "-1".into();
+        }
         self.left_context
             .map_or_else(|| self.context_width().into(), |n| format!("{n}#"))
     }
 
     pub fn right_context_width(&self) -> String {
+        if self.server_sort {
+            return "1".into();
+        }
         self.right_context
             .map_or_else(|| self.context_width().into(), |n| format!("{n}#"))
     }
