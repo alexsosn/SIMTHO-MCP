@@ -98,4 +98,4 @@ Optional `include_lexical_attributes: true` on `simtho_search` and `simtho_searc
 
 ### Window collocations
 
-`simtho_collocations` takes selective CQL, corpus, attribute (word/reduced_word/lemma), left/right window (0–5 each, not both zero), minimum corpus and cooccurrence frequencies, sort (cooccurrence/t_score/mi) and limit (max 50). Returns distinct provider counts, T-score and MI; row coverage is unknown because the observed response lacks total candidates. No automatic pagination, no grammar inference. Exact document-restricted word query with +/-2 window, frequency sort verified via HTTP; other options and MCP replay pending.
+`simtho_collocations` takes selective CQL, corpus, attribute (word/reduced_word/lemma), left/right window (0–5 each, not both zero), minimum corpus and cooccurrence frequencies, sort (cooccurrence/t_score/mi) and limit (max 50). Returns distinct provider counts, T-score and MI; row coverage is unknown because the observed response lacks total candidates. No automatic pagination, no grammar inference. Document-restricted word/frequency sort and lemma/MI sort with +/-2 window verified through MCP; other options pending.

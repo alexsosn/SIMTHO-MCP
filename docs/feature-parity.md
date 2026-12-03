@@ -18,8 +18,8 @@ Status at 2026-12-03, feature/corpus-discovery. This describes the development s
 | Corpus schema | corp_info | simtho_live_corpus_info | Same live run, all three schemas; V2/V3b word only, V4 word/lc/lemma/pos | #23 |
 | Metadata values | wordlist on doc.* | simtho_metadata_values | [Exact doc.id HTTP verified](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47183430937); [Exact ID and author prefix MCP verified](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47185311538); count unit unknown; other modes pending | #24 |
 | Document catalogue | selective structural concordance | simtho_list_documents | [Exact ID joint references HTTP verified](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47188010038); [Exact ID, author prefix and fullref MCP verified](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47188764031); other filters pending; repeated IDs retained | #24 |
-| Collocations | collx | simtho_collocations | [Word, +/-2, frequency sort HTTP verified](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47189485660); MCP and other options pending | #25 |
-| Keywords | extract_keywords | pending | Browser-captured request; live response unverified; compare compatible attributes, account for overlap | #26 |
+| Collocations | collx | simtho_collocations | [Word, +/-2, frequency sort HTTP verified](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47189485660); [Word/cooccurrence and lemma/MI MCP verified](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47210890981); other options pending | #25 |
+| Keywords | extract_keywords | pending | Browser capture; word comparison V4/V3b with icase=1 returned Invalid FSA source ATTR:lc; investigate case-sensitive mode; account for overlap | #26 |
 | Typed metadata filters / richer views | concordance/freqml | partial, expert CQL | Field names discovered, values and modes need validation | #27 |
 | Sorting / result filters / export / UI URLs | candidate UI operations | pending | Do not imply sorting a single local page is global sorting | #28 |
 | Parallel concordance | deployment-dependent | not established | All three live corpus entries and schemas report no alignments | #29 |
