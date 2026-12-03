@@ -257,7 +257,7 @@ impl Simtho {
             "published_positional_attributes": ["word", "lc", "lemma"],
             "documented_structural_attributes": ["doc.id", "doc.Author", "doc.Period", "doc.Translation"],
             "observed_structures": ["doc", "chapter", "para", "title", "section", "verse", "note", "book", "psalm", "subsection", "letter", "page", "line", "lemma", "sublemma", "folio", "column", "volume", "margin", "heading", "footnotes", "s", "stanza", "question", "red", "arabic"],
-            "verified_modes": ["basic", "document_restricted_cql", "fullref_http", "hit_metadata_mcp", "frequency_http", "frequency_mcp", "context_http", "context_mcp", "lexical_attributes_http", "lemma_frequency_http", "lexical_attributes_mcp", "pagination_mcp", "zero_mcp", "lemma_mcp", "reduced_phrase_mcp", "wordlist_http", "wordlist_mcp", "corpora_http", "corp_info_http", "corpus_discovery_mcp", "legacy_word_metadata_mcp", "metadata_values_http", "metadata_values_mcp", "document_anchor_http"],
+            "verified_modes": ["basic", "document_restricted_cql", "fullref_http", "hit_metadata_mcp", "frequency_http", "frequency_mcp", "context_http", "context_mcp", "lexical_attributes_http", "lemma_frequency_http", "lexical_attributes_mcp", "pagination_mcp", "zero_mcp", "lemma_mcp", "reduced_phrase_mcp", "wordlist_http", "wordlist_mcp", "corpora_http", "corp_info_http", "corpus_discovery_mcp", "legacy_word_metadata_mcp", "metadata_values_http", "metadata_values_mcp", "document_anchor_http", "document_catalogue_mcp"],
             "validation_date": "2026-12-03",
             "validation_run": "https://github.com/alexsosn/SIMTHO-MCP/actions/runs/46981178083",
             "cql_validation_run": "https://github.com/alexsosn/SIMTHO-MCP/actions/runs/46987510252",
@@ -278,6 +278,7 @@ impl Simtho {
             "metadata_values_http_validation_run": "https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47183430937",
             "metadata_values_mcp_validation_run": "https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47185311538",
             "document_anchor_http_validation_run": "https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47188010038",
+            "document_catalogue_mcp_validation_run": "https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47188764031",
             "observed_positional_attributes": ["word", "lc", "lemma", "pos"],
             "lemma_disambiguation": "not established; see corpus-provided raw attr values and docs/lemma-semantics.md",
             "observed_api_version": "open-5.63.9",
@@ -532,7 +533,7 @@ impl Simtho {
     }
 
     #[tool(
-        description = "Find a bounded page of associated document IDs, authors and working titles using a selective metadata filter. Preserves duplicate corpus records and returns corpus-local token anchors for fullref. No text passages returned. Exact document ID verified at HTTP level; other filters and corpus versions are candidates. Live access must be enabled."
+        description = "Find a bounded page of associated document IDs, authors and working titles using a selective metadata filter. Preserves duplicate corpus records and returns corpus-local token anchors for fullref. No text passages returned. Exact document ID and author prefix verified through MCP; other filters and corpus versions are candidates. Live access must be enabled."
     )]
     async fn simtho_list_documents(
         &self,
