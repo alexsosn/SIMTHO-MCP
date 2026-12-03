@@ -66,3 +66,5 @@ Run only independently useful, narrowly scoped diagnostics following the access 
 ## Wordlist HTTP, 2026-12-03
 
 [Diagnostic 47176345213](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47176345213) returned HTTP 200 application/json (785 bytes) for exact reduced spelling ܕܪܕ, limit five rows, page one. One row, frq 34, relfreq 1.27111, total=1, totalfrq=34, lastpage=1, wllimit=0; matching request echo, wlattr_label=lc. reldocf requested but missing from row. This is a reduced-form count, not the earlier basic search's 38 lc-or-lemma matches. Independent exact CQL comparison and live MCP wordlist replay pending.
+
+[Wordlist MCP comparison 47177253383](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47177253383), based on 9b2e87b, passed formatting, lint, 69 tests, build and smoke. Exact lc wordlist returned one row, 34 tokens, relfreq 1.27111, all_reported_rows_returned in 0.539 s. After 10.2 seconds, equivalent [lc="ܕܪܕ"] CQL returned finished counts 34/34. Both agree. Native candidate matrix 47177090094 passed on all three platforms. Other wordlist modes remain unverified.
