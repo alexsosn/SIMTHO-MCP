@@ -167,6 +167,9 @@ class McpProcess:
         if result.get("isError"):
             # Never restart a provider after a refusal or retry an errored call.
             fail("mcp_tool_error")
+        structured = result.get("structuredContent")
+        if isinstance(structured, dict) and structured.get("error"):
+            fail("mcp_tool_error")
         encoded = json.dumps(result, ensure_ascii=False)
         if len(encoded.encode()) > MAX_TOOL_OUTPUT:
             fail("mcp_output_too_large")
@@ -198,6 +201,11 @@ class Pacer:
         if self.next_start is not None:
             while self.clock() < self.next_start:
                 self.sleep(self.next_start - self.clock())
+        self.next_start = self.clock() + INTERVAL
+
+    def finished(self):
+        # Space actual upstream starts even when tool startup/transport work
+        # happens after the runner's wait. Conservative across providers.
         self.next_start = self.clock() + INTERVAL
 
 
@@ -279,7 +287,10 @@ def execute_job(job, model, servers, pacer):
             row["tool_calls"].append(namespace)
             trace = {"tool": name, "provider": namespace, "arguments_sha256": digest(args), "status": "failed"}
             row["trace"].append(trace)
-            result = servers[namespace].call(name, args)
+            try:
+                result = servers[namespace].call(name, args)
+            finally:
+                pacer.finished()
             trace.update(status="ok", result_sha256=digest(result), bytes=len(result.encode()))
             # Replay all response items in order, including encrypted reasoning.
             history.extend(items)

@@ -77,6 +77,13 @@ class PilotTests(unittest.TestCase):
             if len(payload["input"]) > 1:
                 self.assertEqual(payload["input"][1]["type"], "reasoning")
 
+    def test_pacing_is_measured_after_tool_completion(self):
+        self.pacer.wait()
+        self.clock.now += 3
+        self.pacer.finished()
+        self.pacer.wait()
+        self.assertEqual(self.clock.now, 13)
+
     def test_baseline_cannot_use_tools(self):
         job = next(j for j in self.jobs if not j["allowed_tools"])
         row = execute_job(job, lambda _: response([call("cal_lookup")]), self.servers, self.pacer)
