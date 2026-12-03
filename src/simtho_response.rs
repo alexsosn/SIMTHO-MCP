@@ -439,7 +439,10 @@ mod tests {
         body["Lines"] = json!([]);
         let response = decode_concordance(&request, &serde_json::to_vec(&body).unwrap()).unwrap();
         assert_eq!(response.page_navigation().offset, 4);
-        assert_eq!(response.page_navigation().end_of_reported_results, Some(true));
+        assert_eq!(
+            response.page_navigation().end_of_reported_results,
+            Some(true)
+        );
         assert!(!response.reported_zero());
         assert_eq!(response.result_coverage(), ResultCoverage::Subset);
     }

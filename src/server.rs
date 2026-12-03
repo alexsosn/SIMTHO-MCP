@@ -5,7 +5,9 @@ use crate::metadata::MetadataRequest;
 use crate::provenance::{SourceLocator, source_locators};
 use crate::query::{QueryInput, QueryKind, preview};
 use crate::simtho_request::{BasicRequest, FrequencyAttribute, FrequencyRequest};
-use crate::simtho_response::{PageNavigation, PossibleDuplicate, ResultCoverage, SimthoConcordance};
+use crate::simtho_response::{
+    PageNavigation, PossibleDuplicate, ResultCoverage, SimthoConcordance,
+};
 use crate::transport::{SimthoClient, TransportError};
 use rmcp::{
     handler::server::wrapper::Parameters,
