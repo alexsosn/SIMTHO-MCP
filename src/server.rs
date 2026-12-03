@@ -10,7 +10,7 @@ use crate::simtho_response::{
     PageNavigation, PossibleDuplicate, ResultCoverage, SimthoConcordance,
 };
 use crate::transport::{SimthoClient, TransportError};
-use crate::wordlist::{WordlistAttribute, WordlistRequest};
+use crate::wordlist::{MetadataAttribute, WordlistAttribute, WordlistRequest};
 use rmcp::{
     handler::server::wrapper::Parameters,
     model::{CallToolResult, ContentBlock},
@@ -122,6 +122,21 @@ pub struct WordlistInput {
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
+pub struct MetadataValuesInput {
+    #[serde(default)]
+    pub corpus: CorpusId,
+    pub attribute: MetadataAttribute,
+    /// Exact metadata value, or a selective literal prefix. No arbitrary regex.
+    pub value: String,
+    #[serde(default)]
+    pub prefix: bool,
+    #[serde(default = "default_page")]
+    pub page: u32,
+    #[serde(default = "default_page_size")]
+    pub limit: u32,
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
 pub struct CorpusInfoInput {
     /// Explicit discovered corpus identifier. Defaults to v1.0.
     #[serde(default)]
@@ -225,7 +240,7 @@ impl Simtho {
             "published_positional_attributes": ["word", "lc", "lemma"],
             "documented_structural_attributes": ["doc.id", "doc.Author", "doc.Period", "doc.Translation"],
             "observed_structures": ["doc", "chapter", "para", "title", "section", "verse", "note", "book", "psalm", "subsection", "letter", "page", "line", "lemma", "sublemma", "folio", "column", "volume", "margin", "heading", "footnotes", "s", "stanza", "question", "red", "arabic"],
-            "verified_modes": ["basic", "document_restricted_cql", "fullref_http", "hit_metadata_mcp", "frequency_http", "frequency_mcp", "context_http", "context_mcp", "lexical_attributes_http", "lemma_frequency_http", "lexical_attributes_mcp", "pagination_mcp", "zero_mcp", "lemma_mcp", "reduced_phrase_mcp", "wordlist_http", "wordlist_mcp", "corpora_http", "corp_info_http", "corpus_discovery_mcp", "legacy_word_metadata_mcp"],
+            "verified_modes": ["basic", "document_restricted_cql", "fullref_http", "hit_metadata_mcp", "frequency_http", "frequency_mcp", "context_http", "context_mcp", "lexical_attributes_http", "lemma_frequency_http", "lexical_attributes_mcp", "pagination_mcp", "zero_mcp", "lemma_mcp", "reduced_phrase_mcp", "wordlist_http", "wordlist_mcp", "corpora_http", "corp_info_http", "corpus_discovery_mcp", "legacy_word_metadata_mcp", "metadata_values_http"],
             "validation_date": "2026-12-03",
             "validation_run": "https://github.com/alexsosn/SIMTHO-MCP/actions/runs/46981178083",
             "cql_validation_run": "https://github.com/alexsosn/SIMTHO-MCP/actions/runs/46987510252",
@@ -243,6 +258,7 @@ impl Simtho {
             "corpus_discovery_validation_run": "https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47178254627",
             "corpus_discovery_mcp_validation_run": "https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47179123367",
             "legacy_retrieval_validation_run": "https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47182688965",
+            "metadata_values_http_validation_run": "https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47183430937",
             "observed_positional_attributes": ["word", "lc", "lemma", "pos"],
             "lemma_disambiguation": "not established; see corpus-provided raw attr values and docs/lemma-semantics.md",
             "observed_api_version": "open-5.63.9",
@@ -449,6 +465,34 @@ impl Simtho {
             Ok(table) => match serde_json::to_string(&table) {
                 Ok(body) => CallToolResult::success(vec![ContentBlock::text(body)]),
                 Err(_) => error("serialization_error", "Could not serialize wordlist."),
+            },
+            Err(failure) => {
+                let (code, message) = describe_failure(&failure);
+                error(code, message)
+            }
+        }
+    }
+
+    #[tool(
+        description = "Look up a selective structural metadata value or prefix in a single SIMTHO attribute, such as document_id, author, working_title, genre or period. Returns independent provider-reported frequencies, not a joined document catalogue. Count unit is unverified. Only exact document ID has been live tested at HTTP level; other fields and prefix mode are candidates. Live access must be enabled."
+    )]
+    async fn simtho_metadata_values(
+        &self,
+        Parameters(input): Parameters<MetadataValuesInput>,
+    ) -> CallToolResult {
+        let request = match WordlistRequest::metadata(
+            input.corpus, input.attribute, input.value, input.prefix, input.page, input.limit,
+        ) {
+            Ok(request) => request,
+            Err(message) => return error("invalid_query", message),
+        };
+        let Some(client) = &self.client else {
+            return error("live_disabled", "Enable bounded live access to look up metadata values.");
+        };
+        match client.wordlist(&request).await {
+            Ok(table) => match serde_json::to_string(&table) {
+                Ok(body) => CallToolResult::success(vec![ContentBlock::text(body)]),
+                Err(_) => error("serialization_error", "Could not serialize metadata values."),
             },
             Err(failure) => {
                 let (code, message) = describe_failure(&failure);

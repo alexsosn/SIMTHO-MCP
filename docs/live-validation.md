@@ -76,3 +76,7 @@ Run only independently useful, narrowly scoped diagnostics following the access 
 [Discovery MCP 47179123367](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47179123367) passed 76 tests and four paced calls. All list/info sizes agree. V2 and V3b expose only word; V4 exposes word/lc/lemma/pos. V2/V3b/V4 respectively 17/25/26 structures and 26/27/27 doc attributes. No alignments or subcorpora listed. Identity propagation implemented separately, legacy retrieval not yet live verified.
 
 [Legacy retrieval MCP 47182688965](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47182688965) passed all four paced exact word/metadata calls; V3b 20 hits, 53 metadata fields, V2 12 hits, 46 fields. Both corpus identities and locator positions matched. CI 47180770624 passed 78 tests. Other legacy modes remain candidates.
+
+## Structural metadata values HTTP, 2026-12-03
+
+[Diagnostic 47183430937](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47183430937) returned HTTP 200 JSON (797 bytes) for exact doc.id Nars:Hom, one row frq=2, relfreq=0.07477, total=1, totalfrq=2, lastpage=1, wllimit=0, matching echo. The value frequency is not independently established as a count of documents or tokens. The subsequent struct_wordlist request returned HTTP 200 JSON (861 bytes) with an application-level error; error contents were not logged, so the exact cause is unknown. This does not establish that the route is unavailable. A separate bounded metadata-values tool reuses the strict wordlist decoder and common transport. No joint catalogue is inferred.

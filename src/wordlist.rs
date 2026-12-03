@@ -30,10 +30,62 @@ impl WordlistAttribute {
     }
 }
 
+/// Structural fields shared by all three observed corpus schemas.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum MetadataAttribute {
+    DocumentId,
+    Author,
+    WorkingTitle,
+    Genre,
+    Period,
+    Epoch,
+    Denomination,
+    Translation,
+    Medium,
+    DocumentType,
+    Editor,
+    Translator,
+}
+
+impl MetadataAttribute {
+    fn name(self) -> &'static str {
+        match self {
+            Self::DocumentId => "doc.id",
+            Self::Author => "doc.Author",
+            Self::WorkingTitle => "doc.WorkingTitle",
+            Self::Genre => "doc.Genre",
+            Self::Period => "doc.Period",
+            Self::Epoch => "doc.Epoch",
+            Self::Denomination => "doc.Denomination",
+            Self::Translation => "doc.Translation",
+            Self::Medium => "doc.Medium",
+            Self::DocumentType => "doc.DocumentType",
+            Self::Editor => "doc.Editor",
+            Self::Translator => "doc.Translator",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy)]
+enum Field {
+    Lexical(WordlistAttribute),
+    Metadata(MetadataAttribute),
+}
+
+impl Field {
+    fn name(self) -> &'static str {
+        match self {
+            Self::Lexical(attribute) => attribute.name(),
+            Self::Metadata(attribute) => attribute.name(),
+        }
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct WordlistRequest {
     corpus: CorpusId,
-    attribute: WordlistAttribute,
+    attribute: Field,
     pattern: String,
     min_frequency: u64,
     max_frequency: u64,
@@ -74,7 +126,7 @@ impl WordlistRequest {
         }
         Ok(Self {
             corpus: CorpusId::V4,
-            attribute,
+            attribute: Field::Lexical(attribute),
             pattern,
             min_frequency,
             max_frequency,
@@ -84,12 +136,44 @@ impl WordlistRequest {
         })
     }
 
+    /// A selective exact value or prefix, not user-supplied regular expression.
+    /// The restricted character set deliberately excludes regex punctuation.
+    pub fn metadata(
+        corpus: CorpusId,
+        attribute: MetadataAttribute,
+        value: String,
+        prefix: bool,
+        page: u32,
+        limit: u32,
+    ) -> Result<Self, &'static str> {
+        if value.trim() != value
+            || value.chars().count() > 128
+            || value.chars().filter(|c| c.is_alphanumeric()).count() < if prefix { 3 } else { 1 }
+            || !value.chars().all(|c| c.is_alphanumeric() || matches!(c, ' ' | ':' | '-' | '_' | '\'' | '’'))
+            || !(1..=MAX_PAGE).contains(&page)
+            || !(1..=MAX_ROWS).contains(&limit)
+        {
+            return Err("Supply a selective metadata literal (letters, digits, spaces, colon, hyphen, underscore or apostrophe); prefix requires three alphanumeric characters.");
+        }
+        let pattern = if prefix { format!("{value}.*") } else { value };
+        Ok(Self {
+            corpus,
+            attribute: Field::Metadata(attribute),
+            pattern,
+            min_frequency: 1,
+            max_frequency: 0,
+            page,
+            limit,
+            include_nonwords: false,
+        })
+    }
+
     pub fn corpus(&self) -> CorpusId {
         self.corpus
     }
 
     pub fn with_corpus(mut self, corpus: CorpusId) -> Result<Self, &'static str> {
-        if corpus != CorpusId::V4 && self.attribute != WordlistAttribute::Word {
+        if corpus != CorpusId::V4 && matches!(self.attribute, Field::Lexical(WordlistAttribute::ReducedWord | WordlistAttribute::Lemma)) {
             return Err("Older SIMTHO corpora expose only word.");
         }
         self.corpus = corpus;
@@ -97,7 +181,7 @@ impl WordlistRequest {
     }
 
     fn filters(&self) -> Vec<(&'static str, String)> {
-        vec![
+        let mut filters = vec![
             ("corpname", self.corpus.name().into()),
             ("wlmaxitems", self.limit.to_string()),
             ("wlsort", "frq".into()),
@@ -113,9 +197,13 @@ impl WordlistRequest {
             ),
             ("random", "0".into()),
             ("relfreq", "1".into()),
-            ("reldocf", "1".into()),
+            ("reldocf", if matches!(self.attribute, Field::Metadata(_)) { "0" } else { "1" }.into()),
             ("wlpage", self.page.to_string()),
-        ]
+        ];
+        if matches!(self.attribute, Field::Metadata(_)) {
+            filters.push(("format", "json".into()));
+        }
+        filters
     }
 
     pub fn query_parameters(&self) -> Vec<(&'static str, String)> {
@@ -201,6 +289,15 @@ pub fn decode_wordlist(request: &WordlistRequest, bytes: &[u8]) -> Result<Wordli
     {
         return Err(DecodeError::Contradictory);
     }
+    if matches!(request.attribute, Field::Metadata(_)) {
+        let prefix = request.pattern.strip_suffix(".*");
+        if wire.items.iter().any(|row| match prefix {
+            Some(value) => !row.value.starts_with(value),
+            None => row.value != request.pattern,
+        }) {
+            return Err(DecodeError::Contradictory);
+        }
+    }
     if wire.items.len() > request.limit as usize {
         return Err(DecodeError::TooManyHits);
     }
@@ -252,7 +349,11 @@ pub fn decode_wordlist(request: &WordlistRequest, bytes: &[u8]) -> Result<Wordli
         rows: wire.items,
         api_version: wire.api_version,
         manatee_version: wire.manatee_version,
-        scope: "Provider-reported corpus vocabulary frequencies for the requested attribute and pattern, not unique literary attestations. Relative metrics retain provider semantics; absent metrics remain null. Coverage describes reported rows, not exhaustive linguistic recall.",
+        scope: if matches!(request.attribute, Field::Metadata(_)) {
+            "Provider-reported independent structural attribute values and frequencies. Count unit has not been independently established; do not infer token counts, unique documents, authorship, or associations between fields. Duplicate document IDs can occur. Relative metrics retain provider semantics."
+        } else {
+            "Provider-reported corpus vocabulary frequencies for the requested attribute and pattern, not unique literary attestations. Relative metrics retain provider semantics; absent metrics remain null. Coverage describes reported rows, not exhaustive linguistic recall."
+        },
     })
 }
 
@@ -370,4 +471,36 @@ pub(crate) mod tests {
             DecodeError::Oversized
         );
     }
+    #[test]
+    fn metadata_request_restricts_literals_and_keeps_corpus_identity() {
+        let req = WordlistRequest::metadata(CorpusId::V2, MetadataAttribute::DocumentId, "Syn:Doc".into(), false, 1, 5).unwrap();
+        let params: std::collections::BTreeMap<_, _> = req.query_parameters().into_iter().collect();
+        assert_eq!(params["corpname"], "simthoV2");
+        assert_eq!(params["wlattr"], "doc.id");
+        assert_eq!(params["wlpat"], "Syn:Doc");
+        assert_eq!(params["reldocf"], "0");
+        assert_eq!(params["format"], "json");
+        for bad in ["", ".*", "a[bc]", "a\\b", " abc", "a\nb"] {
+            assert!(WordlistRequest::metadata(CorpusId::V4, MetadataAttribute::Author, bad.into(), false, 1, 5).is_err());
+        }
+        assert!(WordlistRequest::metadata(CorpusId::V4, MetadataAttribute::Author, "ab".into(), true, 1, 5).is_err());
+        assert!(WordlistRequest::metadata(CorpusId::V4, MetadataAttribute::Author, "Syn".into(), true, 1, 51).is_err());
+    }
+
+    #[test]
+    fn metadata_frequency_does_not_claim_document_or_token_count() {
+        let req = WordlistRequest::metadata(CorpusId::V4, MetadataAttribute::DocumentId, "Syn:Doc".into(), false, 1, 5).unwrap();
+        let mut body = fixture();
+        body["wlattr_label"] = json!("doc.id");
+        body["request"] = json!(req.filters().into_iter().collect::<std::collections::BTreeMap<_, _>>());
+        body["Items"][0]["str"] = json!("Syn:Doc");
+        body["Items"][0]["frq"] = json!(2);
+        body["totalfrq"] = json!(2);
+        let table = decode_wordlist(&req, &serde_json::to_vec(&body).unwrap()).unwrap();
+        assert_eq!(table.rows[0].frq, 2);
+        assert!(table.scope.contains("Count unit has not been independently established"));
+        body["Items"][0]["str"] = json!("Other");
+        assert_eq!(decode_wordlist(&req, &serde_json::to_vec(&body).unwrap()).unwrap_err(), DecodeError::Contradictory);
+    }
+
 }
