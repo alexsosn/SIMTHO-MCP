@@ -332,7 +332,10 @@ impl Simtho {
         };
         match request {
             Ok(request) => {
-                match request.with_lexical_attributes(input.include_lexical_attributes).with_corpus(input.corpus) {
+                match request
+                    .with_lexical_attributes(input.include_lexical_attributes)
+                    .with_corpus(input.corpus)
+                {
                     Ok(request) => self.execute(request).await,
                     Err(message) => error("invalid_query", message),
                 }
@@ -348,7 +351,9 @@ impl Simtho {
         &self,
         Parameters(input): Parameters<MetadataInput>,
     ) -> CallToolResult {
-        let request = match MetadataRequest::new(input.token_position, input.document_id).and_then(|request| request.with_corpus(input.corpus)) {
+        let request = match MetadataRequest::new(input.token_position, input.document_id)
+            .and_then(|request| request.with_corpus(input.corpus))
+        {
             Ok(request) => request,
             Err(message) => return error("invalid_query", message),
         };
@@ -385,7 +390,9 @@ impl Simtho {
             input.attributes,
             input.page,
             input.limit,
-        ).and_then(|request| request.with_corpus(input.corpus)) {
+        )
+        .and_then(|request| request.with_corpus(input.corpus))
+        {
             Ok(request) => request,
             Err(message) => return error("invalid_query", message),
         };
@@ -425,7 +432,9 @@ impl Simtho {
             input.page,
             input.limit,
             input.include_nonwords,
-        ).and_then(|request| request.with_corpus(input.corpus)) {
+        )
+        .and_then(|request| request.with_corpus(input.corpus))
+        {
             Ok(request) => request,
             Err(message) => return error("invalid_query", message),
         };
@@ -459,7 +468,9 @@ impl Simtho {
             input.hit_length,
             input.left_tokens,
             input.right_tokens,
-        ).and_then(|request| request.with_corpus(input.corpus)) {
+        )
+        .and_then(|request| request.with_corpus(input.corpus))
+        {
             Ok(request) => request,
             Err(message) => return error("invalid_query", message),
         };
@@ -495,7 +506,10 @@ impl Simtho {
         );
         match request {
             Ok(request) => {
-                match request.with_lexical_attributes(input.include_lexical_attributes).with_corpus(input.corpus) {
+                match request
+                    .with_lexical_attributes(input.include_lexical_attributes)
+                    .with_corpus(input.corpus)
+                {
                     Ok(request) => self.execute(request).await,
                     Err(message) => error("invalid_query", message),
                 }

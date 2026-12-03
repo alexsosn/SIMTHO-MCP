@@ -142,12 +142,18 @@ mod tests {
     fn missing_ambiguous_or_conflicting_references_remain_unknown() {
         let mut sample = hit();
         sample.table_references = Some(json!(["DIFFERENT"]));
-        assert_eq!(source_locators(CorpusId::V4, &[sample])[0].document_id, None);
+        assert_eq!(
+            source_locators(CorpusId::V4, &[sample])[0].document_id,
+            None
+        );
         for refs in [None, Some(json!([""])), Some(json!(["A", "B"]))] {
             let mut sample = hit();
             sample.references = refs;
             sample.table_references = None;
-            assert_eq!(source_locators(CorpusId::V4, &[sample])[0].document_id, None);
+            assert_eq!(
+                source_locators(CorpusId::V4, &[sample])[0].document_id,
+                None
+            );
         }
     }
 
@@ -166,7 +172,11 @@ mod tests {
                 url: url.into(),
                 mediatype: "image".into(),
             }]);
-            assert!(source_locators(CorpusId::V4, &[sample])[0].image_crops.is_empty());
+            assert!(
+                source_locators(CorpusId::V4, &[sample])[0]
+                    .image_crops
+                    .is_empty()
+            );
         }
     }
 

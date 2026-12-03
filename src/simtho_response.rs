@@ -1,8 +1,6 @@
 //! Decode the observed SIMTHO concordance response, offline.
 //! Basic search independently validated; other modes require separate evidence.
-use crate::bonito::{
-    Completion, DecodeError, Finished, Hit, MAX_RESPONSE_BYTES,
-};
+use crate::bonito::{Completion, DecodeError, Finished, Hit, MAX_RESPONSE_BYTES};
 use crate::simtho_request::BasicRequest;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -488,15 +486,23 @@ mod tests {
     }
     #[test]
     fn older_corpus_must_match_echo() {
-        let input = crate::query::QueryInput { kind: crate::query::QueryKind::Cql, text: "[word=\"ܡܠܟܐ\"]".into() };
-        let request = BasicRequest::cql(&input, 1, 2).unwrap().with_corpus(crate::corpus::CorpusId::V2).unwrap();
+        let input = crate::query::QueryInput {
+            kind: crate::query::QueryKind::Cql,
+            text: "[word=\"ܡܠܟܐ\"]".into(),
+        };
+        let request = BasicRequest::cql(&input, 1, 2)
+            .unwrap()
+            .with_corpus(crate::corpus::CorpusId::V2)
+            .unwrap();
         let mut body = fixture();
         body["request"]["concordance_query"] = json!([request.query_row()]);
-        assert_eq!(decode_concordance(&request, &serde_json::to_vec(&body).unwrap()).unwrap_err(), DecodeError::Contradictory);
+        assert_eq!(
+            decode_concordance(&request, &serde_json::to_vec(&body).unwrap()).unwrap_err(),
+            DecodeError::Contradictory
+        );
         body["request"]["corpname"] = json!("simthoV2");
         let result = decode_concordance(&request, &serde_json::to_vec(&body).unwrap()).unwrap();
         assert_eq!(result.corpus, "simthoV2");
         assert_eq!(result.reported_version, "0.2");
     }
-
 }

@@ -59,7 +59,10 @@ impl BasicRequest {
         let cql = preview(input)?;
         let mut request = Self::new(cql, page, page_size)?;
         request.kind = SearchKind::Cql;
-        request.requires_lexical_attributes = matches!(input.kind, QueryKind::Lemma | QueryKind::ReducedWord | QueryKind::ReducedPhrase);
+        request.requires_lexical_attributes = matches!(
+            input.kind,
+            QueryKind::Lemma | QueryKind::ReducedWord | QueryKind::ReducedPhrase
+        );
         Ok(request)
     }
 
@@ -70,8 +73,14 @@ impl BasicRequest {
     /// Older schemas only advertise word. Expert raw CQL is passed through;
     /// the provider validates its attribute references.
     pub fn with_corpus(mut self, corpus: CorpusId) -> Result<Self, &'static str> {
-        if corpus != CorpusId::V4 && (self.kind == SearchKind::Basic || self.requires_lexical_attributes || self.lexical_attributes) {
-            return Err("Older SIMTHO corpora expose only word: use exact word/phrase or compatible expert CQL without lexical display.");
+        if corpus != CorpusId::V4
+            && (self.kind == SearchKind::Basic
+                || self.requires_lexical_attributes
+                || self.lexical_attributes)
+        {
+            return Err(
+                "Older SIMTHO corpora expose only word: use exact word/phrase or compatible expert CQL without lexical display.",
+            );
         }
         self.corpus = corpus;
         Ok(self)
@@ -237,7 +246,14 @@ impl FrequencyRequest {
     }
 
     pub fn with_corpus(mut self, corpus: CorpusId) -> Result<Self, &'static str> {
-        if corpus != CorpusId::V4 && self.attributes.iter().any(|a| matches!(a, FrequencyAttribute::Lemma | FrequencyAttribute::ReducedWord)) {
+        if corpus != CorpusId::V4
+            && self.attributes.iter().any(|a| {
+                matches!(
+                    a,
+                    FrequencyAttribute::Lemma | FrequencyAttribute::ReducedWord
+                )
+            })
+        {
             return Err("Older SIMTHO corpora do not expose lemma or lc.");
         }
         self.search = self.search.with_corpus(corpus)?;
@@ -462,16 +478,39 @@ mod tests {
     }
     #[test]
     fn legacy_query_identity_and_attribute_restrictions() {
-        let q = QueryInput { kind: QueryKind::Word, text: "ܕܪܕ".into() };
-        let request = BasicRequest::cql(&q, 1, 1).unwrap().with_corpus(CorpusId::V2).unwrap();
+        let q = QueryInput {
+            kind: QueryKind::Word,
+            text: "ܕܪܕ".into(),
+        };
+        let request = BasicRequest::cql(&q, 1, 1)
+            .unwrap()
+            .with_corpus(CorpusId::V2)
+            .unwrap();
         assert_eq!(request.corpus(), CorpusId::V2);
         let params: BTreeMap<_, _> = request.query_parameters().into_iter().collect();
         assert_eq!(params["corpname"], "simthoV2");
         assert!(request.form_parameters()[0].1.contains("corpname=simthoV2"));
-        assert!(BasicRequest::new("ܕܪܕ".into(), 1, 1).unwrap().with_corpus(CorpusId::V2).is_err());
-        let q = QueryInput { kind: QueryKind::Lemma, text: "ܕܪܕ".into() };
-        assert!(BasicRequest::cql(&q, 1, 1).unwrap().with_corpus(CorpusId::V3b).is_err());
-        assert!(FrequencyRequest::new(&q, vec![FrequencyAttribute::Lemma], 1, 1).unwrap().with_corpus(CorpusId::V2).is_err());
+        assert!(
+            BasicRequest::new("ܕܪܕ".into(), 1, 1)
+                .unwrap()
+                .with_corpus(CorpusId::V2)
+                .is_err()
+        );
+        let q = QueryInput {
+            kind: QueryKind::Lemma,
+            text: "ܕܪܕ".into(),
+        };
+        assert!(
+            BasicRequest::cql(&q, 1, 1)
+                .unwrap()
+                .with_corpus(CorpusId::V3b)
+                .is_err()
+        );
+        assert!(
+            FrequencyRequest::new(&q, vec![FrequencyAttribute::Lemma], 1, 1)
+                .unwrap()
+                .with_corpus(CorpusId::V2)
+                .is_err()
+        );
     }
-
 }

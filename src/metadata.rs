@@ -1,6 +1,6 @@
 //! Fullref contract confirmed by the one-position SIMTHO diagnostic.
 //! Metadata is provider-reported, not independently verified.
-use crate::bonito::{DecodeError};
+use crate::bonito::DecodeError;
 use crate::corpus::CorpusId;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
