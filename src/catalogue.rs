@@ -56,34 +56,66 @@ impl CatalogueRequest {
         if value.trim() != value
             || value.chars().count() > 128
             || value.chars().filter(|c| c.is_alphanumeric()).count() < if prefix { 3 } else { 1 }
-            || !value.chars().all(|c| c.is_alphanumeric() || matches!(c, ' ' | ':' | '-' | '_' | '\'' | '’'))
+            || !value
+                .chars()
+                .all(|c| c.is_alphanumeric() || matches!(c, ' ' | ':' | '-' | '_' | '\'' | '’'))
             || !(1..=MAX_ROWS).contains(&limit)
         {
-            return Err("Supply a selective metadata literal or prefix (three alphanumeric characters for prefix); limit 1–5. No arbitrary regex.");
+            return Err(
+                "Supply a selective metadata literal or prefix (three alphanumeric characters for prefix); limit 1–5. No arbitrary regex.",
+            );
         }
-        let pattern = if prefix { format!("{value}.*") } else { value.clone() };
+        let pattern = if prefix {
+            format!("{value}.*")
+        } else {
+            value.clone()
+        };
         let query = format!("<doc {}=\"{pattern}\"/>", field.name());
-        let search = BasicRequest::cql(&QueryInput { kind: QueryKind::Cql, text: query }, page, limit)?
-            .with_corpus(corpus)?;
+        let search = BasicRequest::cql(
+            &QueryInput {
+                kind: QueryKind::Cql,
+                text: query,
+            },
+            page,
+            limit,
+        )?
+        .with_corpus(corpus)?;
         let mut references = vec!["id", "Author", "WorkingTitle"];
         if !references.contains(&field.name()) {
             references.push(field.name());
         }
-        Ok(Self { search, field, value, prefix, references })
+        Ok(Self {
+            search,
+            field,
+            value,
+            prefix,
+            references,
+        })
     }
 
     fn refs(&self) -> String {
-        self.references.iter().map(|name| format!("=doc.{name}")).collect::<Vec<_>>().join(",")
+        self.references
+            .iter()
+            .map(|name| format!("=doc.{name}"))
+            .collect::<Vec<_>>()
+            .join(",")
     }
 
     pub fn query_parameters(&self) -> Vec<(&'static str, String)> {
-        self.search.query_parameters().into_iter().map(|(key, value)| {
-            (key, match key {
-                "refs" => self.refs(),
-                "kwicleftctx" | "kwicrightctx" => "1#".into(),
-                _ => value,
+        self.search
+            .query_parameters()
+            .into_iter()
+            .map(|(key, value)| {
+                (
+                    key,
+                    match key {
+                        "refs" => self.refs(),
+                        "kwicleftctx" | "kwicrightctx" => "1#".into(),
+                        _ => value,
+                    },
+                )
             })
-        }).collect()
+            .collect()
     }
 
     pub fn form_parameters(&self) -> Vec<(&'static str, String)> {
@@ -120,7 +152,10 @@ pub struct CataloguePage {
     pub scope: &'static str,
 }
 
-pub fn decode_catalogue(request: &CatalogueRequest, bytes: &[u8]) -> Result<CataloguePage, DecodeError> {
+pub fn decode_catalogue(
+    request: &CatalogueRequest,
+    bytes: &[u8],
+) -> Result<CataloguePage, DecodeError> {
     if bytes.len() > MAX_CATALOGUE_BYTES {
         return Err(DecodeError::Oversized);
     }
@@ -140,9 +175,17 @@ pub fn decode_catalogue(request: &CatalogueRequest, bytes: &[u8]) -> Result<Cata
         if !positions.insert(position) {
             return Err(DecodeError::Contradictory);
         }
-        let refs = hit.references.as_ref().and_then(Value::as_array).ok_or(DecodeError::Contradictory)?;
+        let refs = hit
+            .references
+            .as_ref()
+            .and_then(Value::as_array)
+            .ok_or(DecodeError::Contradictory)?;
         if refs.len() != request.references.len()
-            || hit.table_references.as_ref().is_some_and(|table| Some(table) != hit.references.as_ref()) {
+            || hit
+                .table_references
+                .as_ref()
+                .is_some_and(|table| Some(table) != hit.references.as_ref())
+        {
             return Err(DecodeError::Contradictory);
         }
         let mut fields = BTreeMap::new();
@@ -151,8 +194,12 @@ pub fn decode_catalogue(request: &CatalogueRequest, bytes: &[u8]) -> Result<Cata
             fields.insert(format!("doc.{name}"), value.to_owned());
         }
         let selected = &fields[&format!("doc.{}", request.field.name())];
-        if !(if request.prefix { selected.starts_with(&request.value) } else { selected == &request.value })
-            || fields["doc.id"].trim().is_empty() {
+        if !(if request.prefix {
+            selected.starts_with(&request.value)
+        } else {
+            selected == &request.value
+        }) || fields["doc.id"].trim().is_empty()
+        {
             return Err(DecodeError::Contradictory);
         }
         records.push(DocumentRecord {
@@ -192,21 +239,40 @@ pub(crate) mod tests {
     use serde_json::json;
 
     pub(crate) fn request() -> CatalogueRequest {
-        CatalogueRequest::new(CorpusId::V4, DocumentFilter::DocumentId, "Syn:Doc".into(), false, 1, 2).unwrap()
+        CatalogueRequest::new(
+            CorpusId::V4,
+            DocumentFilter::DocumentId,
+            "Syn:Doc".into(),
+            false,
+            1,
+            2,
+        )
+        .unwrap()
     }
 
     fn fixture() -> Value {
-        serde_json::from_slice(include_bytes!("../tests/fixtures/synthetic_catalogue.json")).unwrap()
+        serde_json::from_slice(include_bytes!("../tests/fixtures/synthetic_catalogue.json"))
+            .unwrap()
     }
 
     #[test]
     fn keeps_joint_fields_and_duplicate_ids_without_passages() {
-        let response = decode_catalogue(&request(), &serde_json::to_vec(&fixture()).unwrap()).unwrap();
+        let response =
+            decode_catalogue(&request(), &serde_json::to_vec(&fixture()).unwrap()).unwrap();
         assert_eq!(response.records.len(), 2);
-        assert_eq!(response.records[0].document_id, response.records[1].document_id);
-        assert_ne!(response.records[0].token_position, response.records[1].token_position);
+        assert_eq!(
+            response.records[0].document_id,
+            response.records[1].document_id
+        );
+        assert_ne!(
+            response.records[0].token_position,
+            response.records[1].token_position
+        );
         assert_eq!(response.records[0].author, "Synthetic author");
-        assert_eq!(response.result_coverage, ResultCoverage::AllReportedHitsReturned);
+        assert_eq!(
+            response.result_coverage,
+            ResultCoverage::AllReportedHitsReturned
+        );
         let serialized = serde_json::to_string(&response).unwrap();
         assert!(!serialized.contains("ܡܠܟܐ"));
         assert!(!serialized.contains("Kwic"));
@@ -216,25 +282,75 @@ pub(crate) mod tests {
     fn rejects_wrong_reference_order_conflicts_and_duplicate_positions() {
         let mut body = fixture();
         body["request"]["refs"] = json!("=doc.Author,=doc.id,=doc.WorkingTitle");
-        assert_eq!(decode_catalogue(&request(), &serde_json::to_vec(&body).unwrap()).unwrap_err(), DecodeError::Contradictory);
+        assert_eq!(
+            decode_catalogue(&request(), &serde_json::to_vec(&body).unwrap()).unwrap_err(),
+            DecodeError::Contradictory
+        );
         body = fixture();
         body["Lines"][0]["Tbl_refs"][1] = json!("Other");
-        assert_eq!(decode_catalogue(&request(), &serde_json::to_vec(&body).unwrap()).unwrap_err(), DecodeError::Contradictory);
+        assert_eq!(
+            decode_catalogue(&request(), &serde_json::to_vec(&body).unwrap()).unwrap_err(),
+            DecodeError::Contradictory
+        );
         body = fixture();
         body["Lines"][1]["toknum"] = body["Lines"][0]["toknum"].clone();
-        assert_eq!(decode_catalogue(&request(), &serde_json::to_vec(&body).unwrap()).unwrap_err(), DecodeError::Contradictory);
+        assert_eq!(
+            decode_catalogue(&request(), &serde_json::to_vec(&body).unwrap()).unwrap_err(),
+            DecodeError::Contradictory
+        );
     }
 
     #[test]
     fn restricts_filters_and_requests_only_bounded_metadata_projection() {
         for bad in ["", ".*", "a[bc]", "a\"b", "a\nb"] {
-            assert!(CatalogueRequest::new(CorpusId::V4, DocumentFilter::Author, bad.into(), false, 1, 2).is_err());
+            assert!(
+                CatalogueRequest::new(
+                    CorpusId::V4,
+                    DocumentFilter::Author,
+                    bad.into(),
+                    false,
+                    1,
+                    2
+                )
+                .is_err()
+            );
         }
-        assert!(CatalogueRequest::new(CorpusId::V4, DocumentFilter::Author, "ab".into(), true, 1, 2).is_err());
-        assert!(CatalogueRequest::new(CorpusId::V4, DocumentFilter::Author, "Syn".into(), true, 1, 6).is_err());
-        let req = CatalogueRequest::new(CorpusId::V2, DocumentFilter::Genre, "Poetry".into(), false, 1, 2).unwrap();
-        let params: BTreeMap<_,_> = req.query_parameters().into_iter().collect();
-        assert_eq!(params["refs"], "=doc.id,=doc.Author,=doc.WorkingTitle,=doc.Genre");
+        assert!(
+            CatalogueRequest::new(
+                CorpusId::V4,
+                DocumentFilter::Author,
+                "ab".into(),
+                true,
+                1,
+                2
+            )
+            .is_err()
+        );
+        assert!(
+            CatalogueRequest::new(
+                CorpusId::V4,
+                DocumentFilter::Author,
+                "Syn".into(),
+                true,
+                1,
+                6
+            )
+            .is_err()
+        );
+        let req = CatalogueRequest::new(
+            CorpusId::V2,
+            DocumentFilter::Genre,
+            "Poetry".into(),
+            false,
+            1,
+            2,
+        )
+        .unwrap();
+        let params: BTreeMap<_, _> = req.query_parameters().into_iter().collect();
+        assert_eq!(
+            params["refs"],
+            "=doc.id,=doc.Author,=doc.WorkingTitle,=doc.Genre"
+        );
         assert_eq!(params["corpname"], "simthoV2");
         assert_eq!(params["kwicleftctx"], "1#");
     }

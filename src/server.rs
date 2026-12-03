@@ -538,17 +538,30 @@ impl Simtho {
         &self,
         Parameters(input): Parameters<DocumentListInput>,
     ) -> CallToolResult {
-        let request = match CatalogueRequest::new(input.corpus, input.field, input.value, input.prefix, input.page, input.limit) {
+        let request = match CatalogueRequest::new(
+            input.corpus,
+            input.field,
+            input.value,
+            input.prefix,
+            input.page,
+            input.limit,
+        ) {
             Ok(request) => request,
             Err(message) => return error("invalid_query", message),
         };
         let Some(client) = &self.client else {
-            return error("live_disabled", "Enable bounded live access to list document records.");
+            return error(
+                "live_disabled",
+                "Enable bounded live access to list document records.",
+            );
         };
         match client.catalogue(&request).await {
             Ok(page) => match serde_json::to_string(&page) {
                 Ok(body) => CallToolResult::success(vec![ContentBlock::text(body)]),
-                Err(_) => error("serialization_error", "Could not serialize document records."),
+                Err(_) => error(
+                    "serialization_error",
+                    "Could not serialize document records.",
+                ),
             },
             Err(failure) => {
                 let (code, message) = describe_failure(&failure);
