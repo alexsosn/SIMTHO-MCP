@@ -50,3 +50,7 @@ Run only independently useful, narrowly scoped diagnostics following the access 
 ## Lexical attributes and lemma distribution, 2026-12-03
 
 [Isolated direct HTTP diagnostic 47081460572](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47081460572), two bounded requests for the reduced form ܥܒܕ in Nars:Hom, returned HTTP 200 on both. Concordance with attrs=word,lc,lemma yielded five hits of 115; first two KWIC segments have raw attr=/ܥܒܕ/ܥܒܕ. Other labels were redacted by the diagnostic filter. Grouping by lc,lemma reported six rows, totalfrq=115; first five frequencies 58,44,7,4,1, lastpage=0, wllimit=0. One row not returned. Some grouping labels redacted; no inference about their identity or correctness. See docs/lemma-semantics.md. New optional lexical display in MCP not yet independently replayed.
+
+## Lexical display MCP, 2026-12-03
+
+[Isolated validation 47083667224](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47083667224) built 4ad9da6 and passed stdio smoke before one lexical-display CQL call for reduced ܥܒܕ in Nars:Hom. The response reported 115 occurrences, five returned hits, all five with raw KWIC attr strings; requested/echoed attributes word,lc,lemma, 0.532 s. No passages or annotation strings logged. [CI 47081970168](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47081970168) passed 59 tests and [RustSec 47081970248](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47081970248) passed. This establishes preservation of provider-rendered annotations, not morphological accuracy or contextual disambiguation.

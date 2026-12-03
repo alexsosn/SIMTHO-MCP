@@ -67,4 +67,4 @@ The code license does not apply to the upstream corpus or its editions.
 
 ### Lexical annotation display
 
-Optional `include_lexical_attributes: true` on `simtho_search` and `simtho_search_cql` requests `word,lc,lemma` with five tokens of context per side. The original `attr` strings are preserved in segments; they are not split, normalized or promoted to disambiguated lexical IDs. The direct HTTP attribute display is verified; the new MCP option awaits CI/live verification. See [lemma semantics](docs/lemma-semantics.md).
+Optional `include_lexical_attributes: true` on `simtho_search` and `simtho_search_cql` requests `word,lc,lemma` with five tokens of context per side. The original `attr` strings are preserved in segments; they are not split, normalized or promoted to disambiguated lexical IDs. Direct HTTP and Rust MCP lexical display calls are verified for one document-restricted CQL query. See [lemma semantics](docs/lemma-semantics.md).
