@@ -5,7 +5,7 @@ use crate::corpus::CorpusId;
 use crate::query::QueryKind;
 use crate::query::{MetadataFilter, QueryInput, filtered_literal, preview};
 use schemars::JsonSchema;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::fmt::Write;
 
@@ -17,6 +17,22 @@ pub const MAX_FREQUENCY_ITEMS: u32 = 50;
 enum SearchKind {
     Basic,
     Cql,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize, JsonSchema)]
+pub struct NextWordFilter {
+    /// Exact printed Syriac word in the next logical token (visual left in RTL).
+    pub word: String,
+    /// Exclude matches followed by this word instead of including them.
+    #[serde(default)]
+    pub exclude: bool,
+}
+
+impl NextWordFilter {
+    fn operation(&self) -> String {
+        let op = if self.exclude { 'n' } else { 'p' };
+        format!("{op}1>0 1>0 1 [word=\"{}\"]", self.word)
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -32,6 +48,7 @@ pub struct BasicRequest {
     left_context: Option<u32>,
     right_context: Option<u32>,
     server_sort: bool,
+    next_word_filter: Option<NextWordFilter>,
 }
 
 impl BasicRequest {
@@ -58,6 +75,7 @@ impl BasicRequest {
             left_context: None,
             right_context: None,
             server_sort: false,
+            next_word_filter: None,
         })
     }
 
@@ -91,6 +109,7 @@ impl BasicRequest {
             && (self.kind != SearchKind::Cql
                 || self.corpus != CorpusId::V4
                 || self.lexical_attributes
+                || self.next_word_filter.is_some()
                 || self.left_context.is_some()
                 || self.right_context.is_some())
         {
@@ -106,8 +125,37 @@ impl BasicRequest {
         self.server_sort
     }
 
+    pub fn with_next_word_filter(mut self, filter: Option<NextWordFilter>) -> Result<Self, &'static str> {
+        if let Some(ref f) = filter {
+            if self.kind != SearchKind::Cql || self.corpus != CorpusId::V4
+                || self.lexical_attributes || self.server_sort
+                || self.left_context.is_some() || self.right_context.is_some()
+                || f.word.chars().count() > 128 || !crate::query::literal(&f.word, false)
+            {
+                return Err("Next-word filter requires V4 CQL, one exact Syriac literal, word display and fixed view widths; cannot combine with server sorting.");
+            }
+        }
+        self.next_word_filter = filter;
+        Ok(self)
+    }
+
+    pub fn next_word_filter(&self) -> Option<&NextWordFilter> {
+        self.next_word_filter.as_ref()
+    }
+
+    pub fn uses_view(&self) -> bool {
+        self.server_sort || self.next_word_filter.is_some()
+    }
+
     pub fn sort_chain(&self) -> Vec<String> {
-        vec![format!("q{}", self.query), "sword/ 1>0".into()]
+        let mut chain = vec![format!("q{}", self.query)];
+        if let Some(filter) = &self.next_word_filter {
+            chain.push(filter.operation());
+        }
+        if self.server_sort {
+            chain.push("sword/ 1>0".into());
+        }
+        chain
     }
 
     pub fn view_parameters(&self) -> Vec<(&'static str, String)> {
@@ -221,7 +269,7 @@ impl BasicRequest {
     }
 
     pub fn left_context_width(&self) -> String {
-        if self.server_sort {
+        if self.uses_view() {
             return "-1".into();
         }
         self.left_context
@@ -229,7 +277,7 @@ impl BasicRequest {
     }
 
     pub fn right_context_width(&self) -> String {
-        if self.server_sort {
+        if self.uses_view() {
             return "1".into();
         }
         self.right_context
@@ -705,4 +753,18 @@ mod tests {
             .is_err()
         );
     }
+    #[test]
+    fn next_word_filter_is_bounded_and_exclusive_of_sort() {
+        let input = QueryInput { kind: QueryKind::Word, text: "ܡܠܟܐ".into() };
+        let request = BasicRequest::cql(&input, 1, 2).unwrap();
+        let filter = NextWordFilter { word: "ܦ".into(), exclude: true };
+        let filtered = request.clone().with_next_word_filter(Some(filter.clone())).unwrap();
+        assert!(filtered.uses_view());
+        assert_eq!(filtered.sort_chain()[1], "n1>0 1>0 1 [word=\"ܦ\"]");
+        assert!(filtered.with_right_word_sort(true).is_err());
+        assert!(request.clone().with_right_word_sort(true).unwrap().with_next_word_filter(Some(filter.clone())).is_err());
+        assert!(request.clone().with_corpus(CorpusId::V2).unwrap().with_next_word_filter(Some(filter)).is_err());
+        assert!(request.with_next_word_filter(Some(NextWordFilter { word: "ܦ.*".into(), exclude: false })).is_err());
+    }
+
 }

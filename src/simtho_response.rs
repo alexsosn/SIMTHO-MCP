@@ -1,7 +1,7 @@
 //! Decode the observed SIMTHO concordance response, offline.
 //! Basic search independently validated; other modes require separate evidence.
 use crate::bonito::{Completion, DecodeError, Finished, Hit, MAX_RESPONSE_BYTES};
-use crate::simtho_request::BasicRequest;
+use crate::simtho_request::{BasicRequest, NextWordFilter};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
@@ -68,6 +68,8 @@ pub struct SimthoConcordance {
     pub lexical_annotation_note: &'static str,
     pub effective_queries: Option<Vec<String>>,
     pub server_sort: Option<&'static str>,
+    pub next_word_filter: Option<NextWordFilter>,
+    pub requested_operation_chain: Option<Vec<String>>,
     pub page: u32,
     pub page_size: u32,
     pub reported_occurrences: Option<u64>,
@@ -211,13 +213,14 @@ pub fn decode_concordance(
     let requested_query = json!([request.query_row()]);
     let page = wire.request.fromp.number()?;
     let page_size = wire.request.pagesize.number()?;
+    let explicit_empty_view = wire.lines.is_empty() && page == 1 && wire.concsize == Some(0) && wire.fullsize == Some(0) && matches!(wire.finished, Some(Finished::Bool(true) | Finished::Number(1))) && matches!(wire.concordance_size_limit, None | Some(0));
     if wire.request.corpname != request.corpus().name()
         || page != request.page()
         || page_size != request.page_size()
-        || (!request.is_sorted() && wire.request.concordance_query != requested_query)
-        || (request.is_sorted()
+        || (!request.uses_view() && wire.request.concordance_query != requested_query)
+        || (request.uses_view()
             && (wire.request.q.as_ref() != Some(&request.sort_chain())
-                || wire.q.as_ref() != Some(&request.sort_chain())
+                || (wire.q.as_ref() != Some(&request.sort_chain()) && !(explicit_empty_view && wire.q.is_none()))
                 || wire.request.refs.as_deref() != Some("=doc.id")
                 || wire.request.viewmode.as_deref() != Some("kwic")
                 || wire.request.attrs.as_deref() != Some("word")
@@ -269,9 +272,11 @@ pub fn decode_concordance(
         requested_right_context: request.right_context_width(),
         echoed_left_context: wire.request.kwicleftctx,
         echoed_right_context: wire.request.kwicrightctx,
-        lexical_annotation_note: "Sorted view uses signed token widths per provider documentation; ordinary concordance uses # units. Raw attr strings are provider-rendered; lemma/POS accuracy, separator semantics and contextual disambiguation are not established. Context widths use provider # units, not verified token counts. A search match is not a validated morphological analysis.",
+        lexical_annotation_note: "Operation view uses signed token widths per provider documentation; in the tested RTL view Left contains the following token; ordinary concordance uses # units. Raw attr strings are provider-rendered; lemma/POS accuracy, separator semantics and contextual disambiguation are not established. Context widths use provider # units, not verified token counts. A search match is not a validated morphological analysis.",
         effective_queries: wire.q,
         server_sort: request.is_sorted().then_some("word_after_kwic"),
+        next_word_filter: request.next_word_filter().cloned(),
+        requested_operation_chain: request.uses_view().then(|| request.sort_chain()),
         page,
         page_size,
         reported_occurrences: wire.concsize,
@@ -585,4 +590,29 @@ mod tests {
             DecodeError::Contradictory
         );
     }
+    #[test]
+    fn context_filter_requires_chain_and_preserves_explicit_zero() {
+        let request = BasicRequest::cql(&crate::query::QueryInput { kind: crate::query::QueryKind::Word, text: "ܡܠܟܐ".into() }, 1, 2).unwrap()
+            .with_next_word_filter(Some(NextWordFilter { word: "ܦ".into(), exclude: false })).unwrap();
+        let mut body: Value = serde_json::from_slice(include_bytes!("../tests/fixtures/synthetic_sorted_view.json")).unwrap();
+        let chain = request.sort_chain();
+        assert_eq!(chain[1], "p1>0 1>0 1 [word=\"ܦ\"]");
+        body["q"] = json!(chain);
+        body["request"]["q"] = json!(chain);
+        let page = decode_concordance(&request, &serde_json::to_vec(&body).unwrap()).unwrap();
+        assert_eq!(page.next_word_filter, request.next_word_filter().cloned());
+        assert_eq!(page.requested_operation_chain, Some(chain));
+        assert_eq!(page.server_sort, None);
+        body.as_object_mut().unwrap().remove("q");
+        assert_eq!(decode_concordance(&request, &serde_json::to_vec(&body).unwrap()).unwrap_err(), DecodeError::Contradictory);
+        body["Lines"] = json!([]);
+        body["concsize"] = json!(0);
+        body["fullsize"] = json!(0);
+        let empty = decode_concordance(&request, &serde_json::to_vec(&body).unwrap()).unwrap();
+        assert!(empty.reported_zero());
+        assert!(empty.effective_queries.is_none());
+        body["request"]["q"] = json!(["wrong"]);
+        assert_eq!(decode_concordance(&request, &serde_json::to_vec(&body).unwrap()).unwrap_err(), DecodeError::Contradictory);
+    }
+
 }
