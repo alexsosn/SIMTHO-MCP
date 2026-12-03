@@ -25,3 +25,5 @@ The provenance module projects source_locators from each returned Hit using only
 Fullref metadata request and decoder in src/metadata.rs are based on the published API and one successful deployment-specific HTTP diagnostic. simtho_hit_metadata uses the same shared request gate, a 64 KiB cap and strict document/position validation. No automatic enrichment or doc.id-only cache. Live Rust MCP metadata replay succeeded.
 
 Frequency is implemented in src/frequency.rs against the observed freqml response, with strict request echo and grouping header checks, row/size bounds and conservative table coverage. It uses the same shared request gate as search and fullref. No automatic pagination, no interpretation of returned filter expressions, no extra dependency. See docs/frequency.md.
+
+Metadata citation_fields is an additive projection over exact Refs IDs, preserving the raw list. Missing, placeholder-like and conflicting values are distinguished; no additional HTTP requests or bibliography synthesis. Citation verification remains a separate research task.

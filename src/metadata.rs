@@ -3,6 +3,7 @@
 use crate::bonito::{DecodeError, REPORTED_CORPUS};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use std::collections::BTreeMap;
 
 pub const FULLREF_URL: &str = "https://simtho.bethmardutho.org/bonito-free/run.cgi/fullref";
 pub const MAX_METADATA_BYTES: usize = 64 * 1024;
@@ -74,12 +75,76 @@ struct Wire {
     manatee_version: Option<String>,
 }
 
+/// Projection for citation construction. The raw reference array is preserved.
+/// Placeholder-like values are not interpreted as valid bibliographic strings.
+#[derive(Debug, Serialize, PartialEq, Eq)]
+#[serde(tag = "status", rename_all = "snake_case")]
+pub enum CitationField {
+    Reported { value: String },
+    Absent,
+    PlaceholderLike,
+    Conflicting,
+}
+
+const CITATION_FIELDS: &[&str] = &[
+    "doc.Author",
+    "doc.WorkingTitle",
+    "doc.Editor",
+    "doc.Translator",
+    "doc.Reference",
+    "doc.DocumentSource",
+    "volume.nr",
+    "volume.OriginalVolumeTitle",
+    "volume.VolumeReference",
+    "section.name",
+    "section.Title",
+    "section.EnglishTitle",
+    "chapter.name",
+    "book.name",
+    "verse.name",
+    "psalm.name",
+    "folio.nr",
+    "folio.ref",
+    "column.ref",
+    "page.nr",
+    "line.nr",
+];
+
+fn citation_field(fields: &[ReferenceField], id: &str) -> CitationField {
+    let mut values = fields.iter().filter(|field| field.id == id);
+    let Some(first) = values.next() else {
+        return CitationField::Absent;
+    };
+    if values.any(|field| field.val != first.val) {
+        return CitationField::Conflicting;
+    }
+    let value = first.val.trim();
+    if value.is_empty()
+        || value == "-"
+        || value.eq_ignore_ascii_case("None")
+        || value.eq_ignore_ascii_case("===NONE===")
+    {
+        return CitationField::PlaceholderLike;
+    }
+    CitationField::Reported {
+        value: first.val.clone(),
+    }
+}
+
+fn citation_fields(fields: &[ReferenceField]) -> BTreeMap<&'static str, CitationField> {
+    CITATION_FIELDS
+        .iter()
+        .map(|&id| (id, citation_field(fields, id)))
+        .collect()
+}
+
 #[derive(Debug, Serialize)]
 pub struct HitMetadata {
     pub corpus: &'static str,
     pub token_position: u64,
     pub document_id: String,
     pub fields: Vec<ReferenceField>,
+    pub citation_fields: BTreeMap<&'static str, CitationField>,
     pub api_version: Option<String>,
     pub manatee_version: Option<String>,
     /// Corpus metadata is not an independently checked bibliography.
@@ -120,6 +185,7 @@ pub fn decode_fullref(request: &MetadataRequest, bytes: &[u8]) -> Result<HitMeta
         corpus: REPORTED_CORPUS,
         token_position: request.token_position,
         document_id: request.expected_document_id.clone(),
+        citation_fields: citation_fields(&wire.refs),
         fields: wire.refs,
         api_version: wire.api_version,
         manatee_version: wire.manatee_version,
@@ -205,5 +271,58 @@ mod tests {
         );
         assert!(MetadataRequest::new(42, "".into()).is_err());
         assert!(MetadataRequest::new(42, "x\n".into()).is_err());
+    }
+
+    #[test]
+    fn citation_projection_preserves_reported_values_and_missing_states() {
+        let mut body = fixture();
+        let refs = body["Refs"].as_array_mut().unwrap();
+        refs.extend([
+            json!({"id": "doc.Reference", "name": "Reference", "val": " Synthetic reference "}),
+            json!({"id": "page.nr", "name": "Page", "val": "17"}),
+            json!({"id": "line.nr", "name": "Line", "val": "-"}),
+            json!({"id": "volume.VolumeReference", "name": "Volume", "val": "===NONE==="}),
+            json!({"id": "doc.Editor", "name": "Editor", "val": "None"}),
+        ]);
+        let response = decode(&body).unwrap();
+        assert_eq!(
+            response.citation_fields["doc.Reference"],
+            CitationField::Reported {
+                value: " Synthetic reference ".into()
+            }
+        );
+        assert_eq!(
+            response.citation_fields["page.nr"],
+            CitationField::Reported { value: "17".into() }
+        );
+        for field in ["line.nr", "volume.VolumeReference", "doc.Editor"] {
+            assert_eq!(
+                response.citation_fields[field],
+                CitationField::PlaceholderLike
+            );
+        }
+        assert_eq!(response.citation_fields["folio.nr"], CitationField::Absent);
+        assert_eq!(response.fields.len(), 9);
+        assert_eq!(response.fields[6].val, "-");
+        assert!(!response.bibliography_verified);
+    }
+
+    #[test]
+    fn repeated_citation_fields_never_choose_between_conflicting_values() {
+        let mut body = fixture();
+        let refs = body["Refs"].as_array_mut().unwrap();
+        refs.push(json!({"id": "doc.Author", "name": "Author", "val": "Different author"}));
+        refs.push(json!({"id": "page.nr", "name": "Page", "val": "17"}));
+        refs.push(json!({"id": "page.nr", "name": "Page", "val": "17"}));
+        let response = decode(&body).unwrap();
+        assert_eq!(
+            response.citation_fields["doc.Author"],
+            CitationField::Conflicting
+        );
+        assert_eq!(
+            response.citation_fields["page.nr"],
+            CitationField::Reported { value: "17".into() }
+        );
+        assert_eq!(response.fields.len(), 7);
     }
 }

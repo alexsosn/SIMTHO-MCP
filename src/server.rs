@@ -498,6 +498,9 @@ mod tests {
         assert_eq!(body["document_id"], "SYNTHETIC");
         assert_eq!(body["fields"][4]["id"], "doc.Reference");
         assert_eq!(body["fields"][5]["val"], "17");
+        assert_eq!(body["citation_fields"]["page.nr"]["value"], "17");
+        assert_eq!(body["citation_fields"]["page.nr"]["status"], "reported");
+        assert_eq!(body["citation_fields"]["folio.nr"]["status"], "absent");
         assert_eq!(body["bibliography_verified"], false);
         server.join().unwrap();
     }
