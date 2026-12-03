@@ -42,13 +42,14 @@ jobs:
           persist-credentials: false
       - name: Verify native Rust host
         shell: bash
-        run: rustc -vV | grep -Fx 'host: ${{ matrix.target }}'
+        run: |
+          rustc -vV | grep -Fx 'host: ${{ matrix.target }}'
       - run: cargo test --locked
       - run: cargo build --release --locked
       - name: Offline executable smoke test
-        run: python3 scripts/smoke.py "${{ matrix.binary }}"
+        run: python scripts/smoke.py "${{ matrix.binary }}"
       - name: Package native candidate
-        run: python3 scripts/package_candidate.py --binary "${{ matrix.binary }}" --target "${{ matrix.target }}" --out dist
+        run: python scripts/package_candidate.py --binary "${{ matrix.binary }}" --target "${{ matrix.target }}" --out dist
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: simtho-mcp-${{ matrix.target }}
