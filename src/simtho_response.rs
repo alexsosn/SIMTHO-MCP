@@ -346,7 +346,10 @@ mod tests {
         zero["fullsize"] = json!(0);
         assert!(decode(&zero).unwrap().reported_zero());
         let mut observed = zero.clone();
-        observed.as_object_mut().unwrap().remove("concordance_size_limit");
+        observed
+            .as_object_mut()
+            .unwrap()
+            .remove("concordance_size_limit");
         observed.as_object_mut().unwrap().remove("q");
         let response = decode(&observed).unwrap();
         assert!(response.reported_zero());
