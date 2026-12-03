@@ -213,14 +213,23 @@ pub fn decode_concordance(
     let requested_query = json!([request.query_row()]);
     let page = wire.request.fromp.number()?;
     let page_size = wire.request.pagesize.number()?;
-    let explicit_empty_view = wire.lines.is_empty() && page == 1 && wire.concsize == Some(0) && wire.fullsize == Some(0) && matches!(wire.finished, Some(Finished::Bool(true) | Finished::Number(1))) && matches!(wire.concordance_size_limit, None | Some(0));
+    let explicit_empty_view = wire.lines.is_empty()
+        && page == 1
+        && wire.concsize == Some(0)
+        && wire.fullsize == Some(0)
+        && matches!(
+            wire.finished,
+            Some(Finished::Bool(true) | Finished::Number(1))
+        )
+        && matches!(wire.concordance_size_limit, None | Some(0));
     if wire.request.corpname != request.corpus().name()
         || page != request.page()
         || page_size != request.page_size()
         || (!request.uses_view() && wire.request.concordance_query != requested_query)
         || (request.uses_view()
             && (wire.request.q.as_ref() != Some(&request.sort_chain())
-                || (wire.q.as_ref() != Some(&request.sort_chain()) && !(explicit_empty_view && wire.q.is_none()))
+                || (wire.q.as_ref() != Some(&request.sort_chain())
+                    && !(explicit_empty_view && wire.q.is_none()))
                 || wire.request.refs.as_deref() != Some("=doc.id")
                 || wire.request.viewmode.as_deref() != Some("kwic")
                 || wire.request.attrs.as_deref() != Some("word")
@@ -592,9 +601,24 @@ mod tests {
     }
     #[test]
     fn context_filter_requires_chain_and_preserves_explicit_zero() {
-        let request = BasicRequest::cql(&crate::query::QueryInput { kind: crate::query::QueryKind::Word, text: "ܡܠܟܐ".into() }, 1, 2).unwrap()
-            .with_next_word_filter(Some(NextWordFilter { word: "ܦ".into(), exclude: false })).unwrap();
-        let mut body: Value = serde_json::from_slice(include_bytes!("../tests/fixtures/synthetic_sorted_view.json")).unwrap();
+        let request = BasicRequest::cql(
+            &crate::query::QueryInput {
+                kind: crate::query::QueryKind::Word,
+                text: "ܡܠܟܐ".into(),
+            },
+            1,
+            2,
+        )
+        .unwrap()
+        .with_next_word_filter(Some(NextWordFilter {
+            word: "ܦ".into(),
+            exclude: false,
+        }))
+        .unwrap();
+        let mut body: Value = serde_json::from_slice(include_bytes!(
+            "../tests/fixtures/synthetic_sorted_view.json"
+        ))
+        .unwrap();
         let chain = request.sort_chain();
         assert_eq!(chain[1], "p1>0 1>0 1 [word=\"ܦ\"]");
         body["q"] = json!(chain);
@@ -604,7 +628,10 @@ mod tests {
         assert_eq!(page.requested_operation_chain, Some(chain));
         assert_eq!(page.server_sort, None);
         body.as_object_mut().unwrap().remove("q");
-        assert_eq!(decode_concordance(&request, &serde_json::to_vec(&body).unwrap()).unwrap_err(), DecodeError::Contradictory);
+        assert_eq!(
+            decode_concordance(&request, &serde_json::to_vec(&body).unwrap()).unwrap_err(),
+            DecodeError::Contradictory
+        );
         body["Lines"] = json!([]);
         body["concsize"] = json!(0);
         body["fullsize"] = json!(0);
@@ -612,7 +639,9 @@ mod tests {
         assert!(empty.reported_zero());
         assert!(empty.effective_queries.is_none());
         body["request"]["q"] = json!(["wrong"]);
-        assert_eq!(decode_concordance(&request, &serde_json::to_vec(&body).unwrap()).unwrap_err(), DecodeError::Contradictory);
+        assert_eq!(
+            decode_concordance(&request, &serde_json::to_vec(&body).unwrap()).unwrap_err(),
+            DecodeError::Contradictory
+        );
     }
-
 }
