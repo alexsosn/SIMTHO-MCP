@@ -1,6 +1,9 @@
 //! Bounded HTTPS adapter. The MCP entrypoint defaults to offline.
 use crate::bonito::{DecodeError, MAX_RESPONSE_BYTES};
 use crate::catalogue::{CataloguePage, CatalogueRequest, MAX_CATALOGUE_BYTES, decode_catalogue};
+use crate::collocations::{
+    CollocationRequest, CollocationTable, MAX_COLLOCATION_BYTES, decode_collocations,
+};
 use crate::context::{
     CONTEXT_URL, ContextRequest, ExtendedContext, MAX_CONTEXT_BYTES, decode_context,
 };
@@ -198,6 +201,21 @@ impl SimthoClient {
             .query(&request.query_parameters());
         self.fetch(builder, MAX_WORDLIST_BYTES, |body| {
             decode_wordlist(request, body)
+        })
+        .await
+    }
+
+    pub async fn collocations(
+        &self,
+        request: &CollocationRequest,
+    ) -> Result<CollocationTable, TransportError> {
+        let builder = self
+            .client
+            .post(format!("{}collx", self.discovery_base))
+            .query(&request.query_parameters())
+            .form(&request.form_parameters());
+        self.fetch(builder, MAX_COLLOCATION_BYTES, |body| {
+            decode_collocations(request, body)
         })
         .await
     }
@@ -718,5 +736,25 @@ pub(crate) mod tests {
         let raw = server.join().unwrap();
         assert!(raw.starts_with("POST "));
         assert!(raw.contains("refs=%3Ddoc.id%2C%3Ddoc.Author%2C%3Ddoc.WorkingTitle"));
+    }
+    #[tokio::test]
+    async fn collocations_share_gate_and_preserve_counts() {
+        let (client, server) = fixed(
+            "200 OK",
+            include_bytes!("../tests/fixtures/synthetic_collocations.json").to_vec(),
+            "",
+        );
+        let result = client
+            .collocations(&crate::collocations::tests::request())
+            .await
+            .unwrap();
+        assert_eq!(result.rows[0].candidate_count, 12);
+        assert_eq!(
+            client.search(&request()).await.unwrap_err(),
+            TransportError::Cooldown
+        );
+        let raw = server.join().unwrap();
+        assert!(raw.starts_with("POST /collx?"));
+        assert!(raw.contains("cbgrfns=t&cbgrfns=m"));
     }
 }

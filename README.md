@@ -95,3 +95,7 @@ Optional `include_lexical_attributes: true` on `simtho_search` and `simtho_searc
 ### Document catalogue
 
 `simtho_list_documents` accepts a selective `field` (`document_id`, `author`, `working_title`, `genre`, `period`), `value`, optional `prefix`, corpus, page and limit (max 5). It projects a structural concordance to associated document metadata only, retaining repeated IDs at distinct corpus-local token positions. Example: `{"field":"document_id","value":"Nars:Hom","limit":2}`. Exact ID and author prefix verified through MCP; matching fullref verified. Other fields and legacy corpus modes still require validation. Use the returned corpus, token_position and document_id with simtho_hit_metadata for fuller bibliography. No claim of unique documents or verified edition identities; no corpus text in catalogue output.
+
+### Window collocations
+
+`simtho_collocations` takes selective CQL, corpus, attribute (word/reduced_word/lemma), left/right window (0–5 each, not both zero), minimum corpus and cooccurrence frequencies, sort (cooccurrence/t_score/mi) and limit (max 50). Returns distinct provider counts, T-score and MI; row coverage is unknown because the observed response lacks total candidates. No automatic pagination, no grammar inference. Document-restricted word/frequency sort and lemma/MI sort with +/-2 window verified through MCP; other options pending.
