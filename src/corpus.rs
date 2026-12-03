@@ -123,7 +123,8 @@ pub struct CorpusEntry {
     pub is_error_corpus: bool,
     pub compilation_status: Option<String>,
     pub reported_alignment_count: usize,
-    /// Discovery is not evidence that every retrieval tool works.
+    /// At least one concordance and metadata call were verified for this corpus.
+    /// Not a claim that every retrieval mode works or that the provider is up.
     pub retrieval_verified: bool,
 }
 
@@ -185,9 +186,7 @@ pub fn decode_corpora(bytes: &[u8]) -> Result<CorpusList, DecodeError> {
             is_error_corpus: row.is_error_corpus,
             compilation_status: row.compilation_status,
             reported_alignment_count: row.aligned.len(),
-            retrieval_verified: known == Some(CorpusId::V4)
-                && row.user_can_read
-                && !row.is_error_corpus,
+            retrieval_verified: known.is_some() && row.user_can_read && !row.is_error_corpus,
         });
     }
     Ok(CorpusList {
@@ -195,7 +194,7 @@ pub fn decode_corpora(bytes: &[u8]) -> Result<CorpusList, DecodeError> {
         corpora,
         api_version: wire.api_version,
         manatee_version: wire.manatee_version,
-        scope: "Live public corpus list. Sizes are provider-reported; tokens, words and documents are different units. Older corpus retrieval modes require independent validation; positions are corpus-local.",
+        scope: "Live public corpus list. Sizes are provider-reported; tokens, words and documents are different units. Exact word concordance and hit metadata verified on older corpora; other legacy retrieval modes require independent validation. Positions are corpus-local.",
     })
 }
 
@@ -346,13 +345,14 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn list_preserves_units_and_marks_legacy_retrieval_unverified() {
+    fn list_preserves_units_and_marks_known_retrieval_verified() {
         let result = decode_corpora(&serde_json::to_vec(&list()).unwrap()).unwrap();
         assert_eq!(result.corpora.len(), 3);
         assert_eq!(result.corpora[0].sizes.tokens, Some(120));
         assert_eq!(result.corpora[0].sizes.words, Some(100));
         assert!(result.corpora[0].retrieval_verified);
-        assert!(!result.corpora[1].retrieval_verified);
+        assert!(result.corpora[1].retrieval_verified);
+        assert!(result.corpora[2].retrieval_verified);
         assert_eq!(result.corpora[2].reported_version, Some("0.2"));
     }
 

@@ -5,11 +5,11 @@ Status at 2026-12-03, feature/corpus-discovery. This describes the development s
 | Web capability | Route | MCP | Evidence / limitation | Issue |
 |---|---|---|---|---|
 | Basic search | concordance | simtho_search | [V4 live](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/46981178083); legacy basic search disabled by client | #5, #23 |
-| Exact word and expert CQL | concordance | simtho_search, simtho_search_cql | [V4 live](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/46987510252); V2/V3b candidate | #5, #23 |
+| Exact word and expert CQL | concordance | simtho_search, simtho_search_cql | [V4 live](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/46987510252); [V2/V3b exact word live](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47182688965); other CQL candidate | #5, #23 |
 | Lemma / reduced phrase | concordance | simtho_search | [V4 live](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47099624712); attributes not present in legacy schemas | #6, #16, #23 |
 | Paging / explicit zero | concordance | simtho_search, simtho_search_cql | [Pages](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47099014634), [zero](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47099624712); zero is not proof of global absence | #20 |
 | Lexical display | concordance | include_lexical_attributes | [V4 live](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47083667224); raw annotations only | #16, #27 |
-| Citation metadata | fullref | simtho_hit_metadata | [V4 live](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47074826989); bibliography not independently verified | #13 |
+| Citation metadata | fullref | simtho_hit_metadata | [V4 live](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47074826989); [V2/V3b live](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47182688965); bibliography not independently verified | #13 |
 | Image crops | concordance | source_locators | V4 observed IIIF URLs; no scan fetching or page inference | #12 |
 | Wider context | widectx | simtho_get_context | [V4 live](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47080365010); document boundaries unverified | #15 |
 | Frequency distribution | freqml | simtho_frequency | [V4 live](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47078975849); limited grouping and context options | #14, #27 |
