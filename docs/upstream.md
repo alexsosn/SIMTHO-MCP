@@ -2,9 +2,9 @@
 
 Provider: https://simtho.bethmardutho.org/ (Beth Mardutho). General NoSketch Engine API documentation is not evidence that the actual deployment exposes a particular route.
 
-See [discovery evidence](discovery.md) for documented candidate corpus IDs, endpoint history and attribute semantics. The [live validation record](live-validation.md) establishes compatibility for one basic search, not general automated access permission.
+See [discovery evidence](discovery.md) for documented candidate corpus IDs, endpoint history and attribute semantics. The [live validation record](live-validation.md) records successful bounded public-interface diagnostics.
 
-## Gate before live access
+## Verified routes and remaining checks
 
 - Completed: maintainer-supplied browser requests establish the current basic and advanced CQL concordance routes/envelopes and freqml route. See [browser request contract](simtho-browser-api.md). No cookies or tokens are retained.
 - Completed: maintainer-supplied concordance response inspected; synthetic response parser tests preserve effective CQL, raw references and IIIF links.
@@ -13,15 +13,16 @@ See [discovery evidence](discovery.md) for documented candidate corpus IDs, endp
 - Completed: isolated direct HTTP fullref lookup verified metadata field schema (47006526925); Rust MCP metadata handler subsequently passed a live diagnostic (47074826989); bibliography values not independently verified.
 - Completed: one bounded two-level frequency HTTP diagnostic (47074826989); Rust MCP integration subsequently passed (47078975849).
 - Remaining: other CQL modes, pagination, zero-result behavior, metadata completeness, other frequency modes and statistics semantics. Record redacted evidence without redistributing corpus text.
-- Review provider terms and seek clarification/permission for automated access and larger benchmarking if needed. Public searchability does not imply redistribution rights.
-- Record evidence in an issue before enabling live tools. Offline implementation and tests may proceed.
+- Ordinary bounded development tests do not need a separate large-scale access agreement. Follow any provider-specific restrictions; public searchability does not imply redistribution rights.
 
-Proposed conservative defaults pending review: one in-flight request, at least two seconds between upstream requests, at most 20 hits per call, no automatic pagination, no automatic retry, stop on 429/403, bounded time and response size. Do not work around access controls.
+## Development request policy (maintainer guidance, 2026-12-03)
+
+Use a conservative ceiling of six requests per minute in total across all endpoints (stricter than six per endpoint), with ten seconds between starts and one in flight. One active live client/process; do not overlap one-shot workflows. The Rust client enforces the ceiling across its clones, not across separately launched processes; serialize any external diagnostic scripts and apply the same interval. Prefer synthetic fixtures for repeated regression tests. Use selective bounded queries, at most 20 concordance hits or 50 frequency rows per call, no automatic pagination or retries, and stop on 401/403/429/503 or signs of overload. Do not work around access controls. Small development tests and limited incremental research pilots may proceed without a separate large-scale agreement, subject to any applicable provider restrictions. This is a self-imposed development limit, not a published SIMTHO rate limit or permission to harvest or redistribute the corpus.
 
 No corpus dump, real textual fixtures or caching by default. Keep synthetic fixtures visibly marked. Preserve source metadata and Unicode verbatim; mark missing locators/counts as unknown. Do not label failed, partial or truncated retrieval as absence. Research outputs must identify corpus/version and retrieval scope.
 
 No live traffic from ordinary CI.
 
-The transport draft uses reqwest with no cookies, proxies, redirects or retries; one shared client per MCP process, a non-queuing request gate, a two-second start-to-start interval and a hard stop on 401/403/429. Retry-After is reported, not automatically acted on. Default tests use synthetic responses on loopback only; no provider requests. Live basic and one document-restricted CQL response passed the JSON media-type check; other response modes are unverified. Search handlers are wired but disabled by default; only the local operator can opt in after policy/replay review via both documented environment variables. No network request is performed by startup. The opt-in is an acknowledgment, not provider authorization.
+The transport draft uses reqwest with no cookies, proxies, redirects or retries; one shared client per MCP process, a non-queuing request gate, a ten-second start-to-start interval and a hard stop on 401/403/429/503. Retry-After is reported, not automatically acted on. Default tests use synthetic responses on loopback only; no provider requests. Live diagnostics verified basic/CQL search, metadata, frequency, extended context and lexical display; individual combinations remain to be tested. Search handlers are wired but disabled by default; only the local operator can opt in via both documented environment variables under the bounded development policy. No network request is performed by startup. The opt-in is an acknowledgment, not provider authorization.
 
-Public-source review (2026-12-02): https://simtho.bethmardutho.org/ lists all versions as free corpora. The project lead discusses future interoperability and copyright restrictions in https://digitalorientalist.com/2021/04/13/ongoing-projects-in-beth-mardutho-the-syriac-digital-humanities-an-interview-with-george-a-kiraz-part-5/ . No specific automated-access terms were located; do not infer blanket permission or prohibition from these sources. Two limited live diagnostics (basic and document-restricted CQL) completed successfully. Broader automation terms remain unresolved.
+Public-source review (2026-12-02): https://simtho.bethmardutho.org/ lists all versions as free corpora. The project lead discusses future interoperability and copyright restrictions in https://digitalorientalist.com/2021/04/13/ongoing-projects-in-beth-mardutho-the-syriac-digital-humanities-an-interview-with-george-a-kiraz-part-5/ . No specific automated-access terms were located; do not infer blanket permission or prohibition from these sources. Further bounded diagnostics are documented in live-validation.md. Broader automation and redistribution are outside the development policy.

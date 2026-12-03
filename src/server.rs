@@ -117,7 +117,7 @@ impl Simtho {
         let Some(client) = &self.client else {
             return error(
                 "live_disabled",
-                "No live retrieval. Operator must review upstream access conditions and explicitly enable live access.",
+                "No live retrieval. Explicitly enable bounded live access in the local server configuration.",
             );
         };
         match client.search(&request).await {
@@ -242,7 +242,7 @@ impl Simtho {
         let Some(client) = &self.client else {
             return error(
                 "live_disabled",
-                "No live retrieval. Operator must review upstream access conditions and explicitly enable live access.",
+                "No live retrieval. Explicitly enable bounded live access in the local server configuration.",
             );
         };
         match client.metadata(&request).await {
@@ -279,7 +279,7 @@ impl Simtho {
         let Some(client) = &self.client else {
             return error(
                 "live_disabled",
-                "No live retrieval. Operator must review upstream access conditions and explicitly enable live access.",
+                "No live retrieval. Explicitly enable bounded live access in the local server configuration.",
             );
         };
         match client.frequency(&request).await {
@@ -316,7 +316,7 @@ impl Simtho {
         let Some(client) = &self.client else {
             return error(
                 "live_disabled",
-                "No live retrieval. Operator must review upstream access conditions and explicitly enable live access.",
+                "No live retrieval. Explicitly enable bounded live access in the local server configuration.",
             );
         };
         match client.context(&request).await {
@@ -362,11 +362,11 @@ fn describe_failure(failure: &TransportError) -> (&'static str, &'static str) {
     match failure {
         TransportError::Busy | TransportError::Cooldown => (
             "local_throttle",
-            "Local request limit reached. Do not retry automatically.",
+            "One shared request at a time; allow at least 10 seconds between request starts. Do not retry automatically.",
         ),
         TransportError::Stopped | TransportError::AccessDenied => (
             "access_stopped",
-            "Upstream access denied or stopped; operator review required.",
+            "Upstream access denied, rate limited or unavailable; client stopped. Do not circumvent the stop.",
         ),
         TransportError::RateLimited { .. } => (
             "rate_limited",

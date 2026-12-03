@@ -14,7 +14,8 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 use tokio::sync::Mutex;
 
-const COOLDOWN: Duration = Duration::from_secs(2);
+/// At most six request starts per rolling minute, shared across all routes.
+pub const COOLDOWN: Duration = Duration::from_secs(10);
 const DEADLINE: Duration = Duration::from_secs(20);
 
 #[derive(Debug, PartialEq, Eq)]
@@ -40,6 +41,19 @@ struct Gate {
     stopped: bool,
 }
 
+impl Gate {
+    fn reserve(&mut self, now: Instant) -> Result<(), TransportError> {
+        if self.stopped {
+            return Err(TransportError::Stopped);
+        }
+        if self.next_start.is_some_and(|next| next > now) {
+            return Err(TransportError::Cooldown);
+        }
+        self.next_start = Some(now + COOLDOWN);
+        Ok(())
+    }
+}
+
 /// Clones share a single request gate. The MCP process must own only one
 /// instance. No cookies, redirects, retries, or automatic pagination.
 #[derive(Clone)]
@@ -53,8 +67,8 @@ pub struct SimthoClient {
 }
 
 impl SimthoClient {
-    /// Construction is inert. Do not call search against the provider until
-    /// the documented access-policy and independent replay gates are satisfied.
+    /// Construction is inert. Use only bounded public read-only operations
+    /// under the documented development policy.
     pub fn for_simtho() -> Result<Self, TransportError> {
         Self::build(
             CONCORDANCE_URL.to_owned(),
@@ -153,14 +167,7 @@ impl SimthoClient {
         decode: impl FnOnce(&[u8]) -> Result<T, DecodeError>,
     ) -> Result<T, TransportError> {
         let mut gate = self.gate.try_lock().map_err(|_| TransportError::Busy)?;
-        if gate.stopped {
-            return Err(TransportError::Stopped);
-        }
-        let now = Instant::now();
-        if gate.next_start.is_some_and(|next| next > now) {
-            return Err(TransportError::Cooldown);
-        }
-        gate.next_start = Some(now + COOLDOWN);
+        gate.reserve(Instant::now())?;
         let mut response = builder
             .header(header::ACCEPT, "application/json")
             .send()
@@ -185,6 +192,10 @@ impl SimthoClient {
             return Err(TransportError::Redirect);
         }
         if !status.is_success() {
+            // Pause the entire client on upstream overload, not just this route.
+            if status == StatusCode::SERVICE_UNAVAILABLE {
+                gate.stopped = true;
+            }
             return Err(TransportError::HttpStatus(status.as_u16()));
         }
         let content_type = response
@@ -415,6 +426,10 @@ pub(crate) mod tests {
             client.search(&request()).await.unwrap_err(),
             TransportError::HttpStatus(503)
         );
+        assert_eq!(
+            client.clone().search(&request()).await.unwrap_err(),
+            TransportError::Stopped
+        );
         server.join().unwrap();
     }
 
@@ -538,5 +553,25 @@ pub(crate) mod tests {
         assert!(raw.starts_with("GET /widectx?"));
         assert!(raw.contains("detail_left_ctx=25"));
         assert!(raw.contains("detail_right_ctx=25"));
+    }
+
+    #[test]
+    fn gate_allows_at_most_six_starts_per_minute_without_bursts() {
+        let start = Instant::now();
+        let mut gate = Gate::default();
+        for n in 0..6 {
+            let at = start + Duration::from_secs(n * 10);
+            assert_eq!(gate.reserve(at), Ok(()));
+            assert_eq!(
+                gate.reserve(at + Duration::from_secs(9)),
+                Err(TransportError::Cooldown)
+            );
+        }
+        assert_eq!(gate.reserve(start + Duration::from_secs(60)), Ok(()));
+        gate.stopped = true;
+        assert_eq!(
+            gate.reserve(start + Duration::from_secs(120)),
+            Err(TransportError::Stopped)
+        );
     }
 }

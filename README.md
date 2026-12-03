@@ -2,7 +2,7 @@
 
 A Rust MCP adapter for [SIMTHO: The Syriac Thesaurus](https://simtho.bethmardutho.org/), operated by Beth Mardutho. Independent project, not affiliated with the corpus provider.
 
-**Status: experimental, offline by default.** [Live basic and document-restricted CQL diagnostics](docs/live-validation.md) succeeded without cookies or API keys. Other search modes, pagination and comprehensive automated-access conditions remain to be verified. No corpus content is included or redistributed.
+**Status: experimental, offline by default.** [Live basic and document-restricted CQL diagnostics](docs/live-validation.md) succeeded without cookies or API keys. The principal read-only routes have been verified; further bounded testing is ongoing. No corpus content is included or redistributed.
 
 ## Development
 
@@ -40,15 +40,15 @@ Search tools return structured JSON as MCP text content with reported counts, ef
 
 ### Experimental operator-controlled access
 
-Only after reviewing the provider's terms/obtaining clarification as needed and ensuring the intended use is permitted, configure both environment variables in the local MCP client:
+For ordinary bounded testing of the public interface, explicitly enable live access in the local MCP client:
 
 ```json
 {"mcpServers":{"simtho":{"command":"/absolute/path/to/target/debug/simtho-mcp","env":{"SIMTHO_ENABLE_LIVE":"1","SIMTHO_ACCESS_POLICY_REVIEWED":"1"}}}}
 ```
 
-These settings are an operator acknowledgment, not proof of provider authorization. Do not enable in unattended deployments or benchmarks until conditions are established. No automatic live calls at startup, no retries or background harvesting. Default CI strips both variables. Raw CQL can be expensive even with small output; use selective queries only.
+These settings acknowledge the documented limits, not a provider-issued API license. Development testing does not require separate approval for every ordinary bounded query. The shared client permits at most six request starts per minute in total across all endpoints (one every ten seconds), one in flight, no automatic retries or pagination, and stops on 401/403/429/503. Keep one live client/process at a time; do not parallelize diagnostic jobs. Follow any stricter provider instructions. No automatic live calls at startup, routine CI or background harvesting. Raw CQL can be expensive even with small output; use selective queries only. Large-scale extraction, unattended deployment and redistribution are outside this development policy.
 
-For a one-request diagnostic after access review, using the same MCP stdio interface as an agent:
+For a bounded diagnostic, using the same MCP stdio interface as an agent:
 
 ```sh
 SIMTHO_ENABLE_LIVE=1 SIMTHO_ACCESS_POLICY_REVIEWED=1 \
