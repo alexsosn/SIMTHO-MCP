@@ -288,37 +288,79 @@ pub(crate) mod tests {
     #[test]
     fn neighbor_frequency_validates_position_and_sort_echo() {
         let request = FrequencyRequest::new(
-            &QueryInput { kind: QueryKind::Cql, text: "[word=\"ܡܠܟܐ\"]".into() },
-            vec![FrequencyAttribute::Word], 1, 5,
-        ).unwrap().with_options(FrequencyContext::NextWord, FrequencySort::FirstValue).unwrap();
+            &QueryInput {
+                kind: QueryKind::Cql,
+                text: "[word=\"ܡܠܟܐ\"]".into(),
+            },
+            vec![FrequencyAttribute::Word],
+            1,
+            5,
+        )
+        .unwrap()
+        .with_options(FrequencyContext::NextWord, FrequencySort::FirstValue)
+        .unwrap();
         let mut body = fixture();
-        body["request"] = json!(request.query_parameters().into_iter().filter(|(k,_)| k != "json").collect::<std::collections::BTreeMap<_,_>>());
+        body["request"] = json!(
+            request
+                .query_parameters()
+                .into_iter()
+                .filter(|(k, _)| k != "json")
+                .collect::<std::collections::BTreeMap<_, _>>()
+        );
         body["request"]["concordance_query"] = request.requested_query();
         body["Blocks"][0]["Head"].as_array_mut().unwrap().remove(0);
-        body["Blocks"][0]["Items"][0]["Word"].as_array_mut().unwrap().remove(0);
+        body["Blocks"][0]["Items"][0]["Word"]
+            .as_array_mut()
+            .unwrap()
+            .remove(0);
         let table = decode_frequency(&request, &serde_json::to_vec(&body).unwrap()).unwrap();
         assert_eq!(table.context, FrequencyContext::NextWord);
         assert_eq!(table.sort, FrequencySort::FirstValue);
         assert_eq!(table.rows[0].frq, 7);
         body["request"]["ml1ctx"] = json!("-1<0");
-        assert_eq!(decode_frequency(&request, &serde_json::to_vec(&body).unwrap()).unwrap_err(), DecodeError::Contradictory);
+        assert_eq!(
+            decode_frequency(&request, &serde_json::to_vec(&body).unwrap()).unwrap_err(),
+            DecodeError::Contradictory
+        );
         body["request"]["ml1ctx"] = json!("1>0");
         body["request"]["freq_sort"] = json!("freq");
-        assert_eq!(decode_frequency(&request, &serde_json::to_vec(&body).unwrap()).unwrap_err(), DecodeError::Contradictory);
+        assert_eq!(
+            decode_frequency(&request, &serde_json::to_vec(&body).unwrap()).unwrap_err(),
+            DecodeError::Contradictory
+        );
     }
 
     #[test]
     fn neighbor_options_restrict_unverified_schema_combinations() {
-        assert!(request().with_options(FrequencyContext::NextWord, FrequencySort::Frequency).is_err());
+        assert!(
+            request()
+                .with_options(FrequencyContext::NextWord, FrequencySort::Frequency)
+                .is_err()
+        );
         let request = FrequencyRequest::new(
-            &QueryInput { kind: QueryKind::Cql, text: "[word=\"ܡܠܟܐ\"]".into() },
-            vec![FrequencyAttribute::Word], 1, 5,
-        ).unwrap();
-        let previous = request.clone().with_options(FrequencyContext::PreviousWord, FrequencySort::Frequency).unwrap();
-        let params: std::collections::BTreeMap<_,_> = previous.query_parameters().into_iter().collect();
+            &QueryInput {
+                kind: QueryKind::Cql,
+                text: "[word=\"ܡܠܟܐ\"]".into(),
+            },
+            vec![FrequencyAttribute::Word],
+            1,
+            5,
+        )
+        .unwrap();
+        let previous = request
+            .clone()
+            .with_options(FrequencyContext::PreviousWord, FrequencySort::Frequency)
+            .unwrap();
+        let params: std::collections::BTreeMap<_, _> =
+            previous.query_parameters().into_iter().collect();
         assert_eq!(params["ml1ctx"], "-1<0");
         assert!(previous.with_corpus(crate::corpus::CorpusId::V2).is_err());
-        assert!(request.with_corpus(crate::corpus::CorpusId::V2).unwrap().with_options(FrequencyContext::NextWord, FrequencySort::Frequency).is_err());
+        assert!(
+            request
+                .with_corpus(crate::corpus::CorpusId::V2)
+                .unwrap()
+                .with_options(FrequencyContext::NextWord, FrequencySort::Frequency)
+                .is_err()
+        );
     }
-
 }

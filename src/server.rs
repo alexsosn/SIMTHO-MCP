@@ -9,7 +9,10 @@ use crate::keywords::{KeywordOptions, KeywordRequest};
 use crate::metadata::MetadataRequest;
 use crate::provenance::{SourceLocator, source_locators};
 use crate::query::{MetadataFilter, QueryInput, QueryKind, preview};
-use crate::simtho_request::{BasicRequest, FrequencyAttribute, FrequencyContext, FrequencyRequest, FrequencySort, NextWordFilter};
+use crate::simtho_request::{
+    BasicRequest, FrequencyAttribute, FrequencyContext, FrequencyRequest, FrequencySort,
+    NextWordFilter,
+};
 use crate::simtho_response::{
     PageNavigation, PossibleDuplicate, ResultCoverage, SimthoConcordance,
 };

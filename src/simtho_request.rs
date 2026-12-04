@@ -521,11 +521,17 @@ impl FrequencyRequest {
         Ok(self)
     }
 
-    pub fn with_options(mut self, context: FrequencyContext, sort: FrequencySort) -> Result<Self, &'static str> {
+    pub fn with_options(
+        mut self,
+        context: FrequencyContext,
+        sort: FrequencySort,
+    ) -> Result<Self, &'static str> {
         if (context != FrequencyContext::Kwic || sort != FrequencySort::Frequency)
             && (self.corpus() != CorpusId::V4 || self.attributes != [FrequencyAttribute::Word])
         {
-            return Err("Neighbor context and alternative sorting currently require V4 and a single word grouping.");
+            return Err(
+                "Neighbor context and alternative sorting currently require V4 and a single word grouping.",
+            );
         }
         self.context = context;
         self.sort = sort;
