@@ -493,8 +493,9 @@ impl Simtho {
                     .and_then(|request| request.with_corpus(input.corpus))
                     .and_then(|request| request.with_right_word_sort(input.sort_right_word))
                     .and_then(|request| request.with_next_word_filter(input.next_word_filter))
-                    .and_then(|request| request.with_previous_word_filter(input.previous_word_filter))
-                {
+                    .and_then(|request| {
+                        request.with_previous_word_filter(input.previous_word_filter)
+                    }) {
                     Ok(request) => self.execute(request, input.export_tsv).await,
                     Err(message) => error("invalid_query", message),
                 }
@@ -813,8 +814,9 @@ impl Simtho {
                     .and_then(|request| request.with_corpus(input.corpus))
                     .and_then(|request| request.with_right_word_sort(input.sort_right_word))
                     .and_then(|request| request.with_next_word_filter(input.next_word_filter))
-                    .and_then(|request| request.with_previous_word_filter(input.previous_word_filter))
-                {
+                    .and_then(|request| {
+                        request.with_previous_word_filter(input.previous_word_filter)
+                    }) {
                     Ok(request) => self.execute(request, input.export_tsv).await,
                     Err(message) => error("invalid_query", message),
                 }

@@ -648,10 +648,26 @@ mod tests {
     }
     #[test]
     fn combined_filter_sort_requires_complete_chain() {
-        let request = BasicRequest::cql(&crate::query::QueryInput { kind: crate::query::QueryKind::Word, text: "ܡܠܟܐ".into() }, 1, 2).unwrap()
-            .with_next_word_filter(Some(NextWordFilter { word: "ܦ".into(), exclude: true })).unwrap()
-            .with_right_word_sort(true).unwrap();
-        let mut body: Value = serde_json::from_slice(include_bytes!("../tests/fixtures/synthetic_sorted_view.json")).unwrap();
+        let request = BasicRequest::cql(
+            &crate::query::QueryInput {
+                kind: crate::query::QueryKind::Word,
+                text: "ܡܠܟܐ".into(),
+            },
+            1,
+            2,
+        )
+        .unwrap()
+        .with_next_word_filter(Some(NextWordFilter {
+            word: "ܦ".into(),
+            exclude: true,
+        }))
+        .unwrap()
+        .with_right_word_sort(true)
+        .unwrap();
+        let mut body: Value = serde_json::from_slice(include_bytes!(
+            "../tests/fixtures/synthetic_sorted_view.json"
+        ))
+        .unwrap();
         let chain = request.sort_chain();
         body["q"] = json!(chain);
         body["request"]["q"] = json!(chain);
@@ -660,7 +676,9 @@ mod tests {
         assert_eq!(page.next_word_filter, request.next_word_filter().cloned());
         assert_eq!(page.requested_operation_chain, Some(chain));
         body["q"].as_array_mut().unwrap().remove(1);
-        assert_eq!(decode_concordance(&request, &serde_json::to_vec(&body).unwrap()).unwrap_err(), DecodeError::Contradictory);
+        assert_eq!(
+            decode_concordance(&request, &serde_json::to_vec(&body).unwrap()).unwrap_err(),
+            DecodeError::Contradictory
+        );
     }
-
 }

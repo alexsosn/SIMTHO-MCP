@@ -811,14 +811,44 @@ mod tests {
         assert!(filtered.uses_view());
         assert_eq!(filtered.sort_chain()[1], "n1>0 1>0 1 [word=\"ܦ\"]");
         let combined = filtered.clone().with_right_word_sort(true).unwrap();
-        assert_eq!(combined.sort_chain(), vec!["q[word=\"ܡܠܟܐ\"]", "n1>0 1>0 1 [word=\"ܦ\"]", "sword/ 1>0"]);
-        assert_eq!(combined.view_parameters().into_iter().filter(|(k,_)| *k=="q").count(), 3);
-        assert!(filtered.with_previous_word_filter(Some(filter.clone())).is_err());
-        let previous = request.clone().with_previous_word_filter(Some(filter.clone())).unwrap();
+        assert_eq!(
+            combined.sort_chain(),
+            vec!["q[word=\"ܡܠܟܐ\"]", "n1>0 1>0 1 [word=\"ܦ\"]", "sword/ 1>0"]
+        );
+        assert_eq!(
+            combined
+                .view_parameters()
+                .into_iter()
+                .filter(|(k, _)| *k == "q")
+                .count(),
+            3
+        );
+        assert!(
+            filtered
+                .with_previous_word_filter(Some(filter.clone()))
+                .is_err()
+        );
+        let previous = request
+            .clone()
+            .with_previous_word_filter(Some(filter.clone()))
+            .unwrap();
         assert_eq!(previous.sort_chain()[1], "n-1 -1 -1 [word=\"ܦ\"]");
         assert!(previous.clone().with_right_word_sort(true).is_err());
-        assert!(previous.with_next_word_filter(Some(filter.clone())).is_err());
-        assert_eq!(request.clone().with_right_word_sort(true).unwrap().with_next_word_filter(Some(filter.clone())).unwrap().sort_chain(), combined.sort_chain());
+        assert!(
+            previous
+                .with_next_word_filter(Some(filter.clone()))
+                .is_err()
+        );
+        assert_eq!(
+            request
+                .clone()
+                .with_right_word_sort(true)
+                .unwrap()
+                .with_next_word_filter(Some(filter.clone()))
+                .unwrap()
+                .sort_chain(),
+            combined.sort_chain()
+        );
         assert!(
             request
                 .clone()
