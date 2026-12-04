@@ -13,7 +13,7 @@ cargo install --locked --path .
 simtho-mcp --version
 ```
 
-Configure your MCP client to start the installed executable with `--live` for bounded live research. It is offline by default. See [installation and first queries](docs/installation.md) for executable paths, Windows configuration, CLI flags and release-candidate archives.
+Configure your MCP client to start the installed executable with `--live` for bounded live research. It is offline by default. See [release readiness](docs/release-readiness.md) for the development stack review gates. See [installation and first queries](docs/installation.md) for executable paths, Windows configuration, CLI flags and release-candidate archives.
 
 ## Development
 
@@ -131,3 +131,7 @@ Use `simtho_search` with explicit `kind` and up to three `metadata_filters`, e.g
 ### Next-token context filter
 
 Both search tools accept `next_word_filter: {"word":"ܦ","exclude":false}` in V4 CQL mode (typed lexical search or expert CQL). This filters the original KWIC by the next logical token; in the tested RTL view that token appears in `Left`. Set `exclude:true` for the complement. Word display and fixed signed context, one neighbor filter only. Next-token filter can be combined with right-word sorting (filter first); previous-token filter is separate. The original query link does not replay the filter; `requested_operation_chain` and `effective_queries` preserve requested/observed operations. Positive, negative and explicit zero modes verified through MCP. `previous_word_filter` has the same object shape and refers to the previous logical token (visual Right in tested RTL view). Previous positive/negative and next-negative plus sort verified through MCP.
+
+### Neighboring frequency distributions
+
+For `simtho_frequency` with `corpus: "simthoV4"` and `attributes: ["word"]`, set `context: "previous_word"` or `"next_word"` (logical reading order), and optionally `sort: "first_value"` instead of `"frequency"`. Default `context: "kwic"` retains the captured `NaN0` syntax; other grouping combinations use defaults only. Neighboring counts and alternate sort verified through MCP against independently tested filter counts. Returned context and sort are explicit. No claim that boundary handling or relative statistics are independently validated.

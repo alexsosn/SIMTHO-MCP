@@ -1,7 +1,7 @@
 //! Decode the observed freqml table schema; never interpret frequencies as
 //! unique literary attestations or assume that a bounded table is exhaustive.
 use crate::bonito::DecodeError;
-use crate::simtho_request::FrequencyRequest;
+use crate::simtho_request::{FrequencyContext, FrequencyRequest, FrequencySort};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -63,6 +63,8 @@ pub struct FrequencyTable {
     pub reported_version: &'static str,
     pub requested_query: Value,
     pub attributes: Vec<&'static str>,
+    pub context: FrequencyContext,
+    pub sort: FrequencySort,
     pub page: u32,
     pub limit: u32,
     pub reported_total_rows: u64,
@@ -168,6 +170,8 @@ pub fn decode_frequency(
         reported_version: request.corpus().version(),
         requested_query: request.requested_query(),
         attributes,
+        context: request.context(),
+        sort: request.sort(),
         page: request.page(),
         limit: request.limit(),
         reported_total_rows: block.total,
@@ -181,7 +185,7 @@ pub fn decode_frequency(
         rows: block.items,
         api_version: wire.api_version,
         manatee_version: wire.manatee_version,
-        scope: "Provider-reported frequencies of matches in one requested table page; not unique literary attestations. No backend completion assertion. Relative statistics retain provider semantics.",
+        scope: "Provider-reported frequencies of grouping values for the requested match or logical neighboring position in one table page; not unique literary attestations. Default KWIC uses provider NaN0; multi-token semantics not independently established. No backend completion assertion. Relative statistics retain provider semantics.",
     })
 }
 
@@ -279,6 +283,84 @@ pub(crate) mod tests {
         assert_eq!(
             decode(&json!({"error": "unavailable"})).unwrap_err(),
             DecodeError::UpstreamError
+        );
+    }
+    #[test]
+    fn neighbor_frequency_validates_position_and_sort_echo() {
+        let request = FrequencyRequest::new(
+            &QueryInput {
+                kind: QueryKind::Cql,
+                text: "[word=\"ܡܠܟܐ\"]".into(),
+            },
+            vec![FrequencyAttribute::Word],
+            1,
+            5,
+        )
+        .unwrap()
+        .with_options(FrequencyContext::NextWord, FrequencySort::FirstValue)
+        .unwrap();
+        let mut body = fixture();
+        body["request"] = json!(
+            request
+                .query_parameters()
+                .into_iter()
+                .filter(|(k, _)| k != "json")
+                .collect::<std::collections::BTreeMap<_, _>>()
+        );
+        body["request"]["concordance_query"] = request.requested_query();
+        body["Blocks"][0]["Head"].as_array_mut().unwrap().remove(0);
+        body["Blocks"][0]["Items"][0]["Word"]
+            .as_array_mut()
+            .unwrap()
+            .remove(0);
+        let table = decode_frequency(&request, &serde_json::to_vec(&body).unwrap()).unwrap();
+        assert_eq!(table.context, FrequencyContext::NextWord);
+        assert_eq!(table.sort, FrequencySort::FirstValue);
+        assert_eq!(table.rows[0].frq, 7);
+        body["request"]["ml1ctx"] = json!("-1<0");
+        assert_eq!(
+            decode_frequency(&request, &serde_json::to_vec(&body).unwrap()).unwrap_err(),
+            DecodeError::Contradictory
+        );
+        body["request"]["ml1ctx"] = json!("1>0");
+        body["request"]["freq_sort"] = json!("freq");
+        assert_eq!(
+            decode_frequency(&request, &serde_json::to_vec(&body).unwrap()).unwrap_err(),
+            DecodeError::Contradictory
+        );
+    }
+
+    #[test]
+    fn neighbor_options_restrict_unverified_schema_combinations() {
+        assert!(
+            request()
+                .with_options(FrequencyContext::NextWord, FrequencySort::Frequency)
+                .is_err()
+        );
+        let request = FrequencyRequest::new(
+            &QueryInput {
+                kind: QueryKind::Cql,
+                text: "[word=\"ܡܠܟܐ\"]".into(),
+            },
+            vec![FrequencyAttribute::Word],
+            1,
+            5,
+        )
+        .unwrap();
+        let previous = request
+            .clone()
+            .with_options(FrequencyContext::PreviousWord, FrequencySort::Frequency)
+            .unwrap();
+        let params: std::collections::BTreeMap<_, _> =
+            previous.query_parameters().into_iter().collect();
+        assert_eq!(params["ml1ctx"], "-1<0");
+        assert!(previous.with_corpus(crate::corpus::CorpusId::V2).is_err());
+        assert!(
+            request
+                .with_corpus(crate::corpus::CorpusId::V2)
+                .unwrap()
+                .with_options(FrequencyContext::NextWord, FrequencySort::Frequency)
+                .is_err()
         );
     }
 }

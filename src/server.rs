@@ -9,7 +9,10 @@ use crate::keywords::{KeywordOptions, KeywordRequest};
 use crate::metadata::MetadataRequest;
 use crate::provenance::{SourceLocator, source_locators};
 use crate::query::{MetadataFilter, QueryInput, QueryKind, preview};
-use crate::simtho_request::{BasicRequest, FrequencyAttribute, FrequencyRequest, NextWordFilter};
+use crate::simtho_request::{
+    BasicRequest, FrequencyAttribute, FrequencyContext, FrequencyRequest, FrequencySort,
+    NextWordFilter,
+};
 use crate::simtho_response::{
     PageNavigation, PossibleDuplicate, ResultCoverage, SimthoConcordance,
 };
@@ -122,6 +125,12 @@ pub struct MetadataInput {
 
 #[derive(Debug, Deserialize, JsonSchema)]
 pub struct FrequencyInput {
+    /// Match or immediate logical neighbor; extended options require a single word grouping in V4.
+    #[serde(default)]
+    pub context: FrequencyContext,
+    /// Frequency ranking or first grouping value (single word grouping in V4).
+    #[serde(default)]
+    pub sort: FrequencySort,
     /// Corpus identity; pass the same ID from source locators. Defaults to v1.0.
     #[serde(default)]
     pub corpus: CorpusId,
@@ -342,6 +351,8 @@ impl Simtho {
             "next_word_filter_mcp",
             "previous_word_filter_sort_http",
             "previous_word_filter_sort_mcp",
+            "neighbor_frequency_http",
+            "neighbor_frequency_mcp",
         ];
         let mut profile = serde_json::json!({
             "corpus": REPORTED_CORPUS,
@@ -553,6 +564,7 @@ impl Simtho {
             input.limit,
         )
         .and_then(|request| request.with_corpus(input.corpus))
+        .and_then(|request| request.with_options(input.context, input.sort))
         {
             Ok(request) => request,
             Err(message) => return error("invalid_query", message),
@@ -1081,6 +1093,8 @@ mod tests {
         let service = Simtho::new(Some(client));
         let result = service
             .simtho_frequency(Parameters(FrequencyInput {
+                context: FrequencyContext::Kwic,
+                sort: FrequencySort::Frequency,
                 corpus: CorpusId::V4,
                 cql: r#"[word="ܡܠܟܐ"]"#.into(),
                 attributes: vec![FrequencyAttribute::DocumentId, FrequencyAttribute::Word],

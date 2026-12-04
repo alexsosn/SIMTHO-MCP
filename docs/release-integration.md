@@ -26,6 +26,6 @@ Review #9 -> #10 -> #30 -> #31 -> #33 -> #34 -> #35 -> #36 -> #37 -> #38 -> #39 
 
 ## Remaining research and product gaps
 
-Browser query link replay is unverified; links intentionally do not replay operation chains. Arbitrary context windows and multi-filter combinations are not verified; neighboring frequency and alternate frequency sort under investigation. Wildcard and additional version/attribute combinations are candidates. No verified alignment/subcorpus functionality; no inference of POS quality or document boundaries. These gaps should be explicit, not disguised as completed coverage. Large-scale harvesting is outside scope.
+Browser query link replay is unverified; links intentionally do not replay operation chains. Arbitrary context windows and multi-filter combinations are not verified; neighboring frequency and alternate sort verified via HTTP; MCP replay pending. Wildcard and additional version/attribute combinations are candidates. No verified alignment/subcorpus functionality; no inference of POS quality or document boundaries. These gaps should be explicit, not disguised as completed coverage. Large-scale harvesting is outside scope.
 
 The benchmark harness remains separate; original prompts and independent gold data are missing, and no paid model comparison has been executed.
