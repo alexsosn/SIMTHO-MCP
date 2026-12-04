@@ -13,7 +13,7 @@ cargo install --locked --path .
 simtho-mcp --version
 ```
 
-Configure your MCP client to start the installed executable with `--live` for bounded live research. It is offline by default. See [installation and first queries](docs/installation.md) for executable paths, Windows configuration, CLI flags and release-candidate archives.
+Configure your MCP client to start the installed executable with `--live` for bounded live research. It is offline by default. See [release readiness](docs/release-readiness.md) for the development stack review gates. See [installation and first queries](docs/installation.md) for executable paths, Windows configuration, CLI flags and release-candidate archives.
 
 ## Development
 
@@ -134,4 +134,4 @@ Both search tools accept `next_word_filter: {"word":"ܦ","exclude":false}` in V4
 
 ### Neighboring frequency distributions
 
-For `simtho_frequency` with `corpus: "simthoV4"` and `attributes: ["word"]`, set `context: "previous_word"` or `"next_word"` (logical reading order), and optionally `sort: "first_value"` instead of `"frequency"`. Default `context: "kwic"` retains the captured `NaN0` syntax; other grouping combinations use defaults only. Neighboring counts and alternate sort verified at HTTP level against independent filters; MCP replay pending. Returned context and sort are explicit. No claim that boundary handling or relative statistics are independently validated.
+For `simtho_frequency` with `corpus: "simthoV4"` and `attributes: ["word"]`, set `context: "previous_word"` or `"next_word"` (logical reading order), and optionally `sort: "first_value"` instead of `"frequency"`. Default `context: "kwic"` retains the captured `NaN0` syntax; other grouping combinations use defaults only. Neighboring counts and alternate sort verified through MCP against independently tested filter counts. Returned context and sort are explicit. No claim that boundary handling or relative statistics are independently validated.

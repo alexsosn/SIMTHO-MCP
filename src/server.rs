@@ -352,6 +352,7 @@ impl Simtho {
             "previous_word_filter_sort_http",
             "previous_word_filter_sort_mcp",
             "neighbor_frequency_http",
+            "neighbor_frequency_mcp",
         ];
         let mut profile = serde_json::json!({
             "corpus": REPORTED_CORPUS,
