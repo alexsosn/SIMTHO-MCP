@@ -18,7 +18,7 @@ See feature-parity.md for exact mode-level evidence. Verified examples are not a
 
 The cumulative stack at this snapshot contains 78 commits and 54 changed files relative to the merge base with main. The reverse comparison reports one main-only commit with no net file changes relative to the merge base (bootstrap merge). Recheck the comparison and conflict status at integration time.
 
-The review chain is #9 → #10 → #30 → #31 → #33 → #34 → #35 → #36 → #37 → #38 → #39 → #40 → #41 → #42 → #43. PR #32 is an older parallel Intel packaging change already carried forward in #41; reconcile it rather than applying the same patch twice. PR #18 is the independent offline benchmark harness: assess separately, not part of the server candidate.
+The cumulative integration proposal and exact ancestry are described in [release-integration.md](release-integration.md). The review chain is #9 → #10 → #30 → #31 → #33 → #34 → #35 → #36 → #37 → #38 → #39 → #40 → #41 → #42 → #43. PR #32 is an older parallel Intel packaging change already carried forward in #41; reconcile it rather than applying the same patch twice. PR #18 is the independent offline benchmark harness: assess separately, not part of the server candidate.
 
 Do not merge or publish autonomously. Maintainer can choose staged review/merge of the stack or a single cumulative integration review; preserve ancestry and evidence, avoid duplicate application. Do not equate draft PR green status with approval.
 

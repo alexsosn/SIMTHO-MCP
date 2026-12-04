@@ -13,7 +13,7 @@ cargo install --locked --path .
 simtho-mcp --version
 ```
 
-Configure your MCP client to start the installed executable with `--live` for bounded live research. It is offline by default. See [release readiness](docs/release-readiness.md) for the development stack review gates. See [installation and first queries](docs/installation.md) for executable paths, Windows configuration, CLI flags and release-candidate archives.
+Configure your MCP client to start the installed executable with `--live` for bounded live research. It is offline by default. See [release readiness](docs/release-readiness.md) and [integration review](docs/release-integration.md) for the development stack review gates. See [installation and first queries](docs/installation.md) for executable paths, Windows configuration, CLI flags and release-candidate archives.
 
 ## Development
 
