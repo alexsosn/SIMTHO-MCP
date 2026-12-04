@@ -1,0 +1,31 @@
+{
+  "content": [
+    {
+      "str": " ܐ ",
+      "class": ""
+    },
+    {
+      "str": "ܡܠܟ̈ܐ",
+      "class": "coll"
+    },
+    {
+      "str": " ܒ ",
+      "class": ""
+    }
+  ],
+  "pos": 42,
+  "righttoleft": true,
+  "maxcontext": 100,
+  "leftlink": "synthetic-not-followed",
+  "rightlink": "synthetic-not-followed",
+  "wrapdetail": "<p>",
+  "api_version": "synthetic",
+  "request": {
+    "corpname": "simthoV4",
+    "pos": "42",
+    "hitlen": "1",
+    "detail_left_ctx": "25",
+    "detail_right_ctx": "25",
+    "structs": "s,g"
+  }
+}

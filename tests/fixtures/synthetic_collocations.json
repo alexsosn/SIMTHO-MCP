@@ -1,0 +1,65 @@
+{
+  "Head": [
+    {
+      "n": ""
+    },
+    {
+      "n": "Cooccurrence count",
+      "s": "f"
+    },
+    {
+      "n": "Candidate count",
+      "s": "F"
+    },
+    {
+      "n": "T-score",
+      "s": "t"
+    },
+    {
+      "n": "MI",
+      "s": "m"
+    }
+  ],
+  "Items": [
+    {
+      "str": "ܡܠܬܐ",
+      "freq": 2,
+      "coll_freq": 12,
+      "Stats": [
+        {
+          "n": "t",
+          "s": "1.4"
+        },
+        {
+          "n": "m",
+          "s": "2.5"
+        }
+      ]
+    }
+  ],
+  "lastpage": 0,
+  "wllimit": 0,
+  "concsize": 5,
+  "request": {
+    "corpname": "simthoV4",
+    "format": "json",
+    "cattr": "word",
+    "cfromw": "-2",
+    "ctow": "2",
+    "cminfreq": "1",
+    "cminbgr": "1",
+    "cmaxitems": "5",
+    "csortfn": "f",
+    "cbgrfns": [
+      "t",
+      "m"
+    ],
+    "concordance_query": [
+      {
+        "queryselector": "cqlrow",
+        "cql": "[word=\"ܡܠܟܐ\"]",
+        "default_attr": ""
+      }
+    ]
+  }
+}

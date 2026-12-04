@@ -1,0 +1,63 @@
+name: Native release candidates
+on:
+  pull_request:
+    paths:
+      - Cargo.toml
+      - Cargo.lock
+      - 'src/**'
+      - 'scripts/**'
+      - 'docs/**'
+      - README.md
+      - LICENSE
+      - .github/workflows/release-candidate.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: native-candidates-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            target: x86_64-unknown-linux-gnu
+            binary: target/release/simtho-mcp
+          - os: macos-15
+            target: aarch64-apple-darwin
+            binary: target/release/simtho-mcp
+          - os: macos-15-intel
+            target: x86_64-apple-darwin
+            binary: target/release/simtho-mcp
+          - os: windows-2022
+            target: x86_64-pc-windows-msvc
+            binary: target/release/simtho-mcp.exe
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Verify native Rust host
+        shell: bash
+        run: |
+          rustc -vV | grep -Fx 'host: ${{ matrix.target }}'
+      - run: cargo test --locked
+      - run: cargo build --release --locked
+      - name: Offline executable smoke test
+        run: python scripts/smoke.py "${{ matrix.binary }}"
+      - name: Package native candidate
+        run: python scripts/package_candidate.py --binary "${{ matrix.binary }}" --target "${{ matrix.target }}" --out dist
+      - name: Verify archive checksum and smoke-test extracted binary
+        run: python scripts/verify_candidate.py --binary "${{ matrix.binary }}" --target "${{ matrix.target }}" --out dist
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: simtho-mcp-${{ matrix.target }}
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 14

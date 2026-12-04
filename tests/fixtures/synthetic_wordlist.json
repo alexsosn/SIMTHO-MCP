@@ -1,0 +1,33 @@
+{
+  "new_maxitems": 5,
+  "wllimit": 0,
+  "total": 1,
+  "totalfrq": 7,
+  "lastpage": 1,
+  "Items": [
+    {
+      "str": "ܡܠܟܐ",
+      "frq": 7,
+      "relfreq": 0.25
+    }
+  ],
+  "wlattr_label": "lc",
+  "frtp": "synthetic",
+  "api_version": "synthetic",
+  "request": {
+    "wltype": "simple",
+    "wlsort": "frq",
+    "include_nonwords": "0",
+    "wlicase": "0",
+    "random": "0",
+    "reldocf": "1",
+    "wlattr": "lc",
+    "corpname": "simthoV4",
+    "wlpat": "ܡܠܟܐ",
+    "relfreq": "1",
+    "wlminfreq": "1",
+    "wlpage": "1",
+    "wlmaxitems": "5",
+    "wlmaxfreq": "0"
+  }
+}

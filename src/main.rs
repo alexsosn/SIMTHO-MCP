@@ -1,38 +1,51 @@
-use rmcp::{
-    ServiceExt,
-    handler::server::wrapper::Parameters,
-    model::{CallToolResult, ContentBlock},
-    tool, tool_router,
-    transport::stdio,
-};
-use simtho_mcp::query::{QueryInput, preview};
+use rmcp::{ServiceExt, transport::stdio};
+use simtho_mcp::{server::Simtho, transport::SimthoClient};
 
-#[derive(Clone)]
-struct Simtho;
+const HELP: &str = "\
+SIMTHO-MCP — local read-only Syriac corpus server
 
-#[tool_router(server_handler)]
-impl Simtho {
-    #[tool(description = "Report SIMTHO-MCP availability; no live corpus access is implemented.")]
-    fn simtho_status(&self) -> String {
-        "Offline bootstrap. Provider: https://simtho.bethmardutho.org/. No live retrieval. Published v1.0 corpus ID: simthoV4 (not independently verified).".into()
-    }
+Usage: simtho-mcp [--live | --offline | --help | --version]
 
-    #[tool(
-        description = "Preview candidate CQL only. Does not execute a corpus query or verify a hit."
-    )]
-    fn simtho_preview_query(&self, Parameters(input): Parameters<QueryInput>) -> CallToolResult {
-        match preview(&input) {
-            Ok(cql) => CallToolResult::success(vec![ContentBlock::text(format!(
-                "UNEXECUTED candidate CQL (not live-verified): {cql}"
-            ))]),
-            Err(message) => CallToolResult::error(vec![ContentBlock::text(message)]),
-        }
-    }
-}
+  --live      Enable bounded live SIMTHO queries (six starts/minute total).
+  --offline   Disable upstream access even if legacy environment flags are set.
+  --help      Print this help and exit.
+  --version   Print version and exit.
+
+With no arguments, live access is disabled unless both legacy environment
+flags SIMTHO_ENABLE_LIVE and SIMTHO_ACCESS_POLICY_REVIEWED equal 1.
+Server mode uses MCP stdio; no upstream requests occur at startup.
+Use one live process at a time; do not harvest the corpus.
+";
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
-    let service = Simtho.serve(stdio()).await?;
+    let args: Vec<_> = std::env::args_os().skip(1).collect();
+    let enabled = match args.as_slice() {
+        [] => {
+            std::env::var("SIMTHO_ENABLE_LIVE").as_deref() == Ok("1")
+                && std::env::var("SIMTHO_ACCESS_POLICY_REVIEWED").as_deref() == Ok("1")
+        }
+        [arg] if arg == "--live" => true,
+        [arg] if arg == "--offline" => false,
+        [arg] if arg == "--help" || arg == "-h" => {
+            print!("{HELP}");
+            return Ok(());
+        }
+        [arg] if arg == "--version" || arg == "-V" => {
+            println!("simtho-mcp {}", env!("CARGO_PKG_VERSION"));
+            return Ok(());
+        }
+        _ => anyhow::bail!("Invalid arguments. Run simtho-mcp --help."),
+    };
+    let client = if enabled {
+        Some(
+            SimthoClient::for_simtho()
+                .map_err(|_| anyhow::anyhow!("Could not configure SIMTHO HTTP client"))?,
+        )
+    } else {
+        None
+    };
+    let service = Simtho::new(client).serve(stdio()).await?;
     service.waiting().await?;
     Ok(())
 }

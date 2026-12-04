@@ -1,0 +1,66 @@
+{
+  "Lines": [
+    {
+      "toknum": 42,
+      "hitlen": 100,
+      "Refs": [
+        "Syn:Doc",
+        "Synthetic author",
+        "Synthetic title"
+      ],
+      "Tbl_refs": [
+        "Syn:Doc",
+        "Synthetic author",
+        "Synthetic title"
+      ],
+      "Left": [],
+      "Kwic": [
+        {
+          "str": "ܡܠܟܐ",
+          "coll": 1
+        }
+      ],
+      "Right": []
+    },
+    {
+      "toknum": 142,
+      "hitlen": 100,
+      "Refs": [
+        "Syn:Doc",
+        "Synthetic author",
+        "Synthetic title"
+      ],
+      "Tbl_refs": [
+        "Syn:Doc",
+        "Synthetic author",
+        "Synthetic title"
+      ],
+      "Left": [],
+      "Kwic": [
+        {
+          "str": "ܡܠܟܐ",
+          "coll": 1
+        }
+      ],
+      "Right": []
+    }
+  ],
+  "request": {
+    "corpname": "simthoV4",
+    "fromp": "1",
+    "pagesize": "2",
+    "attrs": "word",
+    "refs": "=doc.id,=doc.Author,=doc.WorkingTitle",
+    "concordance_query": [
+      {
+        "queryselector": "cqlrow",
+        "cql": "<doc id=\"Syn:Doc\"/>",
+        "default_attr": ""
+      }
+    ]
+  },
+  "concsize": 2,
+  "fullsize": 2,
+  "finished": 1,
+  "concordance_size_limit": 0
+}

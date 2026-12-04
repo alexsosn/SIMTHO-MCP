@@ -1,0 +1,50 @@
+{
+  "Refs": [
+    {
+      "id": "#",
+      "name": "Token number",
+      "val": "42"
+    },
+    {
+      "id": "doc.id",
+      "name": "doc.id",
+      "val": "SYNTHETIC"
+    },
+    {
+      "id": "doc.Author",
+      "name": "doc.Author",
+      "val": "Synthetic author"
+    },
+    {
+      "id": "doc.WorkingTitle",
+      "name": "doc.WorkingTitle",
+      "val": "Synthetic work"
+    },
+    {
+      "id": "doc.Reference",
+      "name": "doc.Reference",
+      "val": "Synthetic edition reference"
+    },
+    {
+      "id": "page.nr",
+      "name": "page.nr",
+      "val": "17"
+    },
+    {
+      "id": "line.nr",
+      "name": "line.nr",
+      "val": "3"
+    },
+    {
+      "id": "doc.POSTagging",
+      "name": "doc.POSTagging",
+      "val": "===NONE==="
+    }
+  ],
+  "doc_id": "SYNTHETIC",
+  "api_version": "synthetic",
+  "request": {
+    "corpname": "simthoV4",
+    "pos": "42"
+  }
+}

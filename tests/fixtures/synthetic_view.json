@@ -1,0 +1,34 @@
+{
+  "Lines": [
+    {
+      "Left": [
+        {
+          "class": "",
+          "str": "ܐ "
+        }
+      ],
+      "Kwic": [
+        {
+          "class": "col0 coll",
+          "str": " ܡܠܟ̈ܐ"
+        }
+      ],
+      "Right": [
+        {
+          "class": "",
+          "str": " ܒ"
+        }
+      ],
+      "ref": "SYNTHETIC DOCUMENT",
+      "Refs": [
+        "SYNTHETIC-01",
+        null
+      ],
+      "toknum": 42
+    }
+  ],
+  "concsize": 3,
+  "numofpages": 2,
+  "fromp": 1,
+  "finished": 1
+}

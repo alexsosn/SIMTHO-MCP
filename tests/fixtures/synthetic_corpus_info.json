@@ -1,0 +1,51 @@
+{
+  "request": {
+    "corpname": "simthoV4",
+    "format": "json"
+  },
+  "name": "Synthetic corpus",
+  "lang": "Syriac",
+  "encoding": "UTF-8",
+  "defaultattr": "word",
+  "righttoleft": true,
+  "docstructure": "doc",
+  "shortref": "doc.id",
+  "compiled": "synthetic",
+  "sizes": {
+    "tokencount": "120",
+    "wordcount": "100",
+    "doccount": "3"
+  },
+  "attributes": [
+    {
+      "name": "word",
+      "id_range": 25,
+      "label": "Word",
+      "dynamic": "",
+      "fromattr": ""
+    },
+    {
+      "name": "pos",
+      "id_range": 3,
+      "label": "POS",
+      "dynamic": "",
+      "fromattr": ""
+    }
+  ],
+  "structures": [
+    {
+      "name": "doc",
+      "attributes": [
+        {
+          "name": "id",
+          "size": "3"
+        }
+      ],
+      "size": "3"
+    }
+  ],
+  "aligned": [],
+  "subcorpora": [],
+  "is_error_corpus": false,
+  "api_version": "synthetic"
+}

@@ -1,0 +1,38 @@
+# Release readiness — development stack, 2026-12-04
+
+This is a review snapshot of 4bf8feea377b7c3e6a7aaf055ead63326e863c8b, not a released version or maintainer approval. Current Cargo version is 0.1.0; the development stack exposes 15 tools.
+
+## Evidence already obtained
+
+| Gate | Evidence |
+|---|---|
+| Locked fmt, lint, test, build and stdio smoke | [47328177102](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47328177102), 110 tests, passed |
+| Native Linux x64, Windows x64, macOS ARM64 and Intel | [47237320645](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47237320645), all four passed at 72da573 (before formatter-only change); Intel artifact 15789333025, macOS 15, unsigned |
+| Neighbor filters and sort | [47234369933](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47234369933), all three cases passed |
+| Neighbor frequency and alternative sort | [47328411711](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47328411711), all three cases passed |
+| Dependency audit | [47113268781](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47113268781), passed 2026-12-03 for identical Cargo.lock blob f6ca01b1aaf3512b2fc66285903914d83d3cf12d (173 dependencies). Not a fresh release-date audit. |
+
+See feature-parity.md for exact mode-level evidence. Verified examples are not a claim of full web-UI parity.
+
+## Integration candidate evidence
+
+PR [#44](https://github.com/alexsosn/SIMTHO-MCP/pull/44) is the cumulative draft. On `45f79ba`, locked CI, fresh RustSec and four native archive checks passed; see [integration review](release-integration.md). See [draft release notes](release-notes-0.1.0.md). Re-run checks on the final integrated commit after approval.
+
+## Integration plan
+
+The cumulative stack at this snapshot contains 78 commits and 54 changed files relative to the merge base with main. The reverse comparison reports one main-only commit with no net file changes relative to the merge base (bootstrap merge). Recheck the comparison and conflict status at integration time.
+
+The cumulative integration proposal and exact ancestry are described in [release-integration.md](release-integration.md). The review chain is #9 → #10 → #30 → #31 → #33 → #34 → #35 → #36 → #37 → #38 → #39 → #40 → #41 → #42 → #43. PR #32 is an older parallel Intel packaging change already carried forward in #41; reconcile it rather than applying the same patch twice. PR #18 is the independent offline benchmark harness: assess separately, not part of the server candidate.
+
+Do not merge or publish autonomously. Maintainer can choose staged review/merge of the stack or a single cumulative integration review; preserve ancestry and evidence, avoid duplicate application. Do not equate draft PR green status with approval.
+
+## Remaining release gates
+
+- [ ] Maintainer review and explicit merge approval; integrate current heads and resolve conflicts.
+- [ ] Run locked CI, a fresh RustSec audit and four native builds on the exact integrated release commit, verify archive checksums and smoke results.
+- [ ] Confirm intended version, release notes, packaging and user-facing instructions; artifact signing/notarization and older macOS compatibility are not established.
+- [ ] Confirm upstream access policy for public distribution/use. Bounded development approval and free public search do not establish blanket automated-access or redistribution permission. Explicit operator opt-in, one process, six starts per minute total, one request in flight, no retries or harvesting remain mandatory.
+- [ ] Review remaining candidate options and disclose limits. Optional advanced parity is not required for a narrowly scoped release if explicitly excluded: unverified browser replay, arbitrary context windows and combined filters, broader wildcard/regex and legacy combinations, relative-frequency semantics, and unavailable commercial/parallel/subcorpus features. No claim of contextual lemma/POS disambiguation.
+- [ ] Keep benchmark evaluation separate; the corpus adapter checks do not establish improvement over a model baseline.
+
+No additional upstream traffic is needed for review of this snapshot. Ordinary CI remains offline.
