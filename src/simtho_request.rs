@@ -129,8 +129,8 @@ impl BasicRequest {
         mut self,
         filter: Option<NextWordFilter>,
     ) -> Result<Self, &'static str> {
-        if let Some(ref f) = filter {
-            if self.kind != SearchKind::Cql
+        if filter.as_ref().is_some_and(|f| {
+            self.kind != SearchKind::Cql
                 || self.corpus != CorpusId::V4
                 || self.lexical_attributes
                 || self.server_sort
@@ -138,11 +138,10 @@ impl BasicRequest {
                 || self.right_context.is_some()
                 || f.word.chars().count() > 128
                 || !crate::query::literal(&f.word, false)
-            {
-                return Err(
-                    "Next-word filter requires V4 CQL, one exact Syriac literal, word display and fixed view widths; cannot combine with server sorting.",
-                );
-            }
+        }) {
+            return Err(
+                "Next-word filter requires V4 CQL, one exact Syriac literal, word display and fixed view widths; cannot combine with server sorting.",
+            );
         }
         self.next_word_filter = filter;
         Ok(self)
