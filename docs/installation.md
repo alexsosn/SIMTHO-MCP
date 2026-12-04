@@ -13,12 +13,12 @@ Cargo normally installs under ~/.cargo/bin (Unix) or %USERPROFILE%\.cargo\bin (W
 
 ## Candidate binaries
 
-The release-candidate workflow builds native archives on Linux x86_64, macOS arm64 and Windows x86_64. Download the matching artifact from a successful GitHub Actions run (or an approved release when available), extract the archive and verify SHA-256 against its .sha256 file. On Unix, mark the binary executable if extraction did not preserve permissions:
+The release-candidate workflow builds native archives on Linux x86_64, macOS arm64 and Intel x86_64, and Windows x86_64. Download the matching artifact from a successful GitHub Actions run (or an approved release when available), extract the archive and verify SHA-256 against its .sha256 file. On Unix, mark the binary executable if extraction did not preserve permissions:
 
     chmod +x simtho-mcp
     ./simtho-mcp --version
 
-On Windows use simtho-mcp.exe. On macOS, local Gatekeeper policy may require a trusted source build; these candidate archives are not signed or notarized. Do not bypass platform security warnings without verifying provenance. These are native candidate builds, not a guarantee of compatibility with every OS version.
+For Intel Macs select x86_64-apple-darwin; for Apple Silicon select aarch64-apple-darwin. Check your architecture with uname -m. The native Intel candidate is tested on macOS 15; older macOS compatibility is not yet verified. On Windows use simtho-mcp.exe. On macOS, local Gatekeeper policy may require a trusted source build; these candidate archives are not signed or notarized. Do not bypass platform security warnings without verifying provenance. These are native candidate builds, not a guarantee of compatibility with every OS version.
 
 ## Configure an MCP client
 
@@ -41,8 +41,8 @@ Use one server process for live research, not multiple parallel clients. With no
 
 1. Ask for the corpus version and tool limitations (simtho_corpus_info).
 2. Ask to find attestations of ܐܣܛܠܐ using literal lemma search. The tool call is simtho_search with {"text":"ܐܣܛܠܐ","kind":"lemma","page_size":3}.
-3. Ask to verify one hit's edition and page. The assistant should pass that hit's token_position and document_id to simtho_hit_metadata.
-4. Ask for surrounding context only when necessary, using that hit's token_position and hit_length. Context windows do not establish document boundaries.
+3. Ask to verify one hit's edition and page. The assistant should pass that hit's corpus, token_position and document_id to simtho_hit_metadata.
+4. Ask for surrounding context only when necessary, using that hit's corpus, token_position and hit_length. Context windows do not establish document boundaries.
 5. Ask for the original IIIF link and distinguish the provider's metadata from a checked printed edition.
 
 For phrases, reduced_phrase searches adjacent reduced forms; phrase searches exact written forms. Include lexical attributes to inspect provider-rendered annotations without treating them as contextually resolved analyses. For a returned zero, distinguish the exact search and scope from absence throughout Syriac literature.
