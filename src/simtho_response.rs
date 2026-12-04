@@ -69,6 +69,7 @@ pub struct SimthoConcordance {
     pub effective_queries: Option<Vec<String>>,
     pub server_sort: Option<&'static str>,
     pub next_word_filter: Option<NextWordFilter>,
+    pub previous_word_filter: Option<NextWordFilter>,
     pub requested_operation_chain: Option<Vec<String>>,
     pub page: u32,
     pub page_size: u32,
@@ -285,6 +286,7 @@ pub fn decode_concordance(
         effective_queries: wire.q,
         server_sort: request.is_sorted().then_some("word_after_kwic"),
         next_word_filter: request.next_word_filter().cloned(),
+        previous_word_filter: request.previous_word_filter().cloned(),
         requested_operation_chain: request.uses_view().then(|| request.sort_chain()),
         page,
         page_size,
@@ -639,6 +641,41 @@ mod tests {
         assert!(empty.reported_zero());
         assert!(empty.effective_queries.is_none());
         body["request"]["q"] = json!(["wrong"]);
+        assert_eq!(
+            decode_concordance(&request, &serde_json::to_vec(&body).unwrap()).unwrap_err(),
+            DecodeError::Contradictory
+        );
+    }
+    #[test]
+    fn combined_filter_sort_requires_complete_chain() {
+        let request = BasicRequest::cql(
+            &crate::query::QueryInput {
+                kind: crate::query::QueryKind::Word,
+                text: "ܡܠܟܐ".into(),
+            },
+            1,
+            2,
+        )
+        .unwrap()
+        .with_next_word_filter(Some(NextWordFilter {
+            word: "ܦ".into(),
+            exclude: true,
+        }))
+        .unwrap()
+        .with_right_word_sort(true)
+        .unwrap();
+        let mut body: Value = serde_json::from_slice(include_bytes!(
+            "../tests/fixtures/synthetic_sorted_view.json"
+        ))
+        .unwrap();
+        let chain = request.sort_chain();
+        body["q"] = json!(chain);
+        body["request"]["q"] = json!(chain);
+        let page = decode_concordance(&request, &serde_json::to_vec(&body).unwrap()).unwrap();
+        assert_eq!(page.server_sort, Some("word_after_kwic"));
+        assert_eq!(page.next_word_filter, request.next_word_filter().cloned());
+        assert_eq!(page.requested_operation_chain, Some(chain));
+        body["q"].as_array_mut().unwrap().remove(1);
         assert_eq!(
             decode_concordance(&request, &serde_json::to_vec(&body).unwrap()).unwrap_err(),
             DecodeError::Contradictory

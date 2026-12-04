@@ -44,8 +44,10 @@ pub struct SearchInput {
     /// Sort globally by word immediately following KWIC (V4 CQL mode only).
     #[serde(default)]
     pub sort_right_word: bool,
-    /// Include or exclude the exact next logical token; cannot combine with sorting.
+    /// Include or exclude the exact next logical token; may combine with sorting.
     pub next_word_filter: Option<NextWordFilter>,
+    /// Include or exclude the exact previous logical token; cannot combine with next filter or sort.
+    pub previous_word_filter: Option<NextWordFilter>,
     /// Also serialize this retrieved page as TSV with JSON cells. No additional requests.
     #[serde(default)]
     pub export_tsv: bool,
@@ -79,8 +81,10 @@ pub struct CqlInput {
     /// Sort globally by word immediately following KWIC (V4, word display, fixed context).
     #[serde(default)]
     pub sort_right_word: bool,
-    /// Include or exclude the exact next logical token; cannot combine with sorting.
+    /// Include or exclude the exact next logical token; may combine with sorting.
     pub next_word_filter: Option<NextWordFilter>,
+    /// Include or exclude the exact previous logical token; cannot combine with next filter or sort.
+    pub previous_word_filter: Option<NextWordFilter>,
     /// Also serialize this retrieved page as TSV with JSON cells. No additional requests.
     #[serde(default)]
     pub export_tsv: bool,
@@ -336,6 +340,8 @@ impl Simtho {
             "typed_filters_sort_mcp",
             "next_word_filter_http",
             "next_word_filter_mcp",
+            "previous_word_filter_sort_http",
+            "previous_word_filter_sort_mcp",
         ];
         let mut profile = serde_json::json!({
             "corpus": REPORTED_CORPUS,
@@ -488,7 +494,9 @@ impl Simtho {
                     .and_then(|request| request.with_corpus(input.corpus))
                     .and_then(|request| request.with_right_word_sort(input.sort_right_word))
                     .and_then(|request| request.with_next_word_filter(input.next_word_filter))
-                {
+                    .and_then(|request| {
+                        request.with_previous_word_filter(input.previous_word_filter)
+                    }) {
                     Ok(request) => self.execute(request, input.export_tsv).await,
                     Err(message) => error("invalid_query", message),
                 }
@@ -807,7 +815,9 @@ impl Simtho {
                     .and_then(|request| request.with_corpus(input.corpus))
                     .and_then(|request| request.with_right_word_sort(input.sort_right_word))
                     .and_then(|request| request.with_next_word_filter(input.next_word_filter))
-                {
+                    .and_then(|request| {
+                        request.with_previous_word_filter(input.previous_word_filter)
+                    }) {
                     Ok(request) => self.execute(request, input.export_tsv).await,
                     Err(message) => error("invalid_query", message),
                 }
@@ -883,6 +893,7 @@ mod tests {
                 metadata_filters: vec![],
                 sort_right_word: false,
                 next_word_filter: None,
+                previous_word_filter: None,
                 corpus: CorpusId::V4,
                 text: "ܡܠܟܐ".into(),
                 kind: None,

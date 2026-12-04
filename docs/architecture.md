@@ -2,9 +2,9 @@
 
 Decision: use official Rust MCP SDK (rmcp 3.x), Tokio, typed Serde/Schemars contracts, local stdio first. No remote service or auth until the upstream adapter is proven. Avoid premature multi-crate abstractions.
 
-Current boundary: query construction is pure; MCP tool handlers expose offline previews. The [offline Bonito contract](bonito-contract.md) adds a bounded request and synthetic-fixture response parser. A reqwest transport and MCP search handlers are implemented in a stacked draft. Live access defaults to disabled and requires explicit operator configuration under the bounded development policy. Isolated basic and document-restricted CQL probes succeeded; see [live validation](live-validation.md). Candidate CQL and generic wire format are not proof of deployed compatibility.
+Current development candidate: pure query construction, a common bounded reqwest transport, typed decoders, and 15 MCP tools. Offline status/profile/preview do not call the provider. Live retrieval uses the same fixed-host gate across all routes, preserving request identity, provider counts and corpus-local provenance. The stack is not merged into main. See [feature coverage](feature-parity.md) and [live validation](live-validation.md) for mode-specific evidence; generic wire format is not proof of deployed compatibility.
 
-Planned layers:
+Implemented layers:
 
 - query: word/lemma/phrase and bounded expert CQL, schema-aware normalization
 - upstream: Bonito transport behind an injectable interface, fixed allowlisted provider, no redirect to other hosts, bounded request/response, single concurrency, timeouts, respect Retry-After
