@@ -4,7 +4,7 @@ The current cumulative proposal is the branch integration/release-0.1.0-candidat
 
 ## Verified baseline
 
-See [release readiness](release-readiness.md), [feature coverage](feature-parity.md), and [live validation](live-validation.md). Baseline 2ddbb7932148c06aa7f12e8a27bd10f3e4647ff5 passed CI 47328848800. The same lockfile passed RustSec on 2026-12-03. Four native packages passed at 72da573. The latest exact integration PR checks, including a fresh audit and four packages, must pass before approval.
+See [release readiness](release-readiness.md), [feature coverage](feature-parity.md), and [live validation](live-validation.md). Baseline 2ddbb7932148c06aa7f12e8a27bd10f3e4647ff5 passed CI 47328848800. The same lockfile passed RustSec on 2026-12-03. Four native packages passed at 72da573. Exact integration commit `45f79ba75b0e77654f09dfb6ec8caeb101e586b2` passed [locked CI](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47329459959) (110 tests), [fresh RustSec audit](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47329459926) (173 dependencies, 1597 advisories loaded), and [four native archive checks](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47329459914). The auditor installation emitted a yanked pin-project-lite 0.2.17 warning from its own lockfile; the server lockfile has 0.2.19. No audit failure or server dependency change was indicated. The subsequent documentation revision does not alter executable source, but exact-head checks must be verified before merge.
 
 ## Ancestry and integration
 

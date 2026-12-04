@@ -14,6 +14,10 @@ This is a review snapshot of 4bf8feea377b7c3e6a7aaf055ead63326e863c8b, not a rel
 
 See feature-parity.md for exact mode-level evidence. Verified examples are not a claim of full web-UI parity.
 
+## Integration candidate evidence
+
+PR [#44](https://github.com/alexsosn/SIMTHO-MCP/pull/44) is the cumulative draft. On `45f79ba`, locked CI, fresh RustSec and four native archive checks passed; see [integration review](release-integration.md). See [draft release notes](release-notes-0.1.0.md). Re-run checks on the final integrated commit after approval.
+
 ## Integration plan
 
 The cumulative stack at this snapshot contains 78 commits and 54 changed files relative to the merge base with main. The reverse comparison reports one main-only commit with no net file changes relative to the merge base (bootstrap merge). Recheck the comparison and conflict status at integration time.
