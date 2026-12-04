@@ -1,6 +1,6 @@
 # SIMTHO feature coverage
 
-Status at 2026-12-04, feature/neighbor-filter-sort. This describes the development stack, not the current main branch or a published release. A verified example does not validate every option. Evidence is dated, not a live health check.
+Status at 2026-12-04, feature/frequency-neighbors. This describes the development stack, not the current main branch or a published release. A verified example does not validate every option. Evidence is dated, not a live health check.
 
 | Web capability | Route | MCP | Evidence / limitation | Issue |
 |---|---|---|---|---|
@@ -12,7 +12,7 @@ Status at 2026-12-04, feature/neighbor-filter-sort. This describes the developme
 | Citation metadata | fullref | simtho_hit_metadata | [V4 live](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47074826989); [V2/V3b live](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47182688965); bibliography not independently verified | #13 |
 | Image crops | concordance | source_locators | V4 observed IIIF URLs; no scan fetching or page inference | #12 |
 | Wider context | widectx | simtho_get_context | [V4 live](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47080365010); document boundaries unverified | #15 |
-| Frequency distribution | freqml | simtho_frequency | [V4 live](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47078975849); [one and three grouping levels incl. genre/meter HTTP verified](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47214758296); [MCP verified](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47215840734); neighboring context/sort pending | #14, #27 |
+| Frequency distribution | freqml | simtho_frequency | [V4 live](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47078975849); [one and three grouping levels incl. genre/meter HTTP verified](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47214758296); [MCP verified](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47215840734); [neighboring word and first-value sort HTTP verified](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47236783753); MCP replay pending | #14, #27 |
 | Vocabulary list | wordlist | simtho_wordlist | [V4 exact lc live](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47177253383), count agrees with CQL; other modes candidate | #22 |
 | Corpus list | corpora | simtho_list_corpora | [Live](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47179123367), three known IDs | #23 |
 | Corpus schema | corp_info | simtho_live_corpus_info | Same live run, all three schemas; V2/V3b word only, V4 word/lc/lemma/pos | #23 |

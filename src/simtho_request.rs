@@ -420,10 +420,49 @@ impl FrequencyAttribute {
     }
 }
 
+/// Logical token position relative to the KWIC, independent of visual RTL.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize, Serialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum FrequencyContext {
+    #[default]
+    Kwic,
+    PreviousWord,
+    NextWord,
+}
+
+impl FrequencyContext {
+    fn code(self) -> &'static str {
+        match self {
+            Self::Kwic => "NaN0",
+            Self::PreviousWord => "-1<0",
+            Self::NextWord => "1>0",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize, Serialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum FrequencySort {
+    #[default]
+    Frequency,
+    FirstValue,
+}
+
+impl FrequencySort {
+    fn code(self) -> &'static str {
+        match self {
+            Self::Frequency => "freq",
+            Self::FirstValue => "0",
+        }
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct FrequencyRequest {
     search: BasicRequest,
     attributes: Vec<FrequencyAttribute>,
+    context: FrequencyContext,
+    sort: FrequencySort,
     page: u32,
     limit: u32,
 }
@@ -451,6 +490,8 @@ impl FrequencyRequest {
         Ok(Self {
             search: BasicRequest::cql(input, 1, 1)?,
             attributes,
+            context: FrequencyContext::Kwic,
+            sort: FrequencySort::Frequency,
             page,
             limit,
         })
@@ -461,6 +502,11 @@ impl FrequencyRequest {
     }
 
     pub fn with_corpus(mut self, corpus: CorpusId) -> Result<Self, &'static str> {
+        if corpus != CorpusId::V4
+            && (self.context != FrequencyContext::Kwic || self.sort != FrequencySort::Frequency)
+        {
+            return Err("Neighbor context and alternative sorting currently require V4.");
+        }
         if corpus != CorpusId::V4
             && self.attributes.iter().any(|a| {
                 matches!(
@@ -473,6 +519,25 @@ impl FrequencyRequest {
         }
         self.search = self.search.with_corpus(corpus)?;
         Ok(self)
+    }
+
+    pub fn with_options(mut self, context: FrequencyContext, sort: FrequencySort) -> Result<Self, &'static str> {
+        if (context != FrequencyContext::Kwic || sort != FrequencySort::Frequency)
+            && (self.corpus() != CorpusId::V4 || self.attributes != [FrequencyAttribute::Word])
+        {
+            return Err("Neighbor context and alternative sorting currently require V4 and a single word grouping.");
+        }
+        self.context = context;
+        self.sort = sort;
+        Ok(self)
+    }
+
+    pub fn context(&self) -> FrequencyContext {
+        self.context
+    }
+
+    pub fn sort(&self) -> FrequencySort {
+        self.sort
     }
 
     pub fn attributes(&self) -> &[FrequencyAttribute] {
@@ -497,7 +562,7 @@ impl FrequencyRequest {
             ("format".into(), "json".into()),
             ("fmaxitems".into(), self.limit.to_string()),
             ("fpage".into(), self.page.to_string()),
-            ("freq_sort".into(), "freq".into()),
+            ("freq_sort".into(), self.sort.code().into()),
             ("group".into(), "0".into()),
             ("showpoc".into(), "1".into()),
             ("showreltt".into(), "1".into()),
@@ -506,8 +571,9 @@ impl FrequencyRequest {
         ];
         for (index, attr) in self.attributes.iter().enumerate() {
             params.push((format!("ml{}attr", index + 1), attr.name().into()));
-            // The UI capture uses this opaque value; semantics unverified.
-            params.push((format!("ml{}ctx", index + 1), "NaN0".into()));
+            // The default retains the captured opaque NaN0; only explicit
+            // single-word neighboring positions have independent live evidence.
+            params.push((format!("ml{}ctx", index + 1), self.context.code().into()));
         }
         params.push((
             "json".into(),
@@ -518,6 +584,11 @@ impl FrequencyRequest {
 
     /// Candidate nested UI state, derived from the supplied capture.
     pub fn form_parameters(&self) -> Vec<(&'static str, String)> {
+        // For extended options use only the original query link, as in the
+        // live diagnostic. Do not invent a browser state for the frequency form.
+        if self.context != FrequencyContext::Kwic || self.sort != FrequencySort::Frequency {
+            return self.search.form_parameters();
+        }
         let levels: Vec<_> = self
             .attributes
             .iter()
