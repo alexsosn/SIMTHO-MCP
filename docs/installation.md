@@ -18,7 +18,7 @@ The release-candidate workflow builds native archives on Linux x86_64, macOS arm
     chmod +x simtho-mcp
     ./simtho-mcp --version
 
-For Intel Macs select x86_64-apple-darwin; for Apple Silicon select aarch64-apple-darwin. Check your architecture with uname -m. The native Intel candidate is tested on macOS 15; older macOS compatibility is not yet verified. On Windows use simtho-mcp.exe. On macOS, local Gatekeeper policy may require a trusted source build; these candidate archives are not signed or notarized. Do not bypass platform security warnings without verifying provenance. These are native candidate builds, not a guarantee of compatibility with every OS version.
+For Intel Macs select x86_64-apple-darwin; for Apple Silicon select aarch64-apple-darwin. Check your architecture with uname -m. The native Intel candidate is tested on macOS 15; older macOS compatibility is not yet verified. The 15-tool candidate at b767f33 passed all four native builds in https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47234301910 (artifacts have limited retention). On Windows use simtho-mcp.exe. On macOS, local Gatekeeper policy may require a trusted source build; these candidate archives are not signed or notarized. Do not bypass platform security warnings without verifying provenance. These are native candidate builds, not a guarantee of compatibility with every OS version.
 
 ## Configure an MCP client
 

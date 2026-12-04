@@ -44,10 +44,22 @@ The local server uses stdio; server-mode stdout is reserved for MCP.
 
 - `simtho_search`: basic search or explicit `kind` = word, reduced_word, lemma, phrase, reduced_phrase. Required text, optional page (default 1), page_size (default 5, max 20).
 - `simtho_search_cql`: selective expert CQL, same page bounds. Required cql.
-- `simtho_hit_metadata`: retrieve provider-reported bibliographic and structural fields for one hit, using its `token_position` and `document_id`. Direct fullref HTTP route and live MCP integration verified. No automatic enrichment. The `citation_fields` projection labels each bibliographic field as `reported`, `absent`, `placeholder_like` or `conflicting`; raw `fields` remain intact. Do not infer edition or printed page from scan names.
-- `simtho_frequency`: bounded frequency table over selective CQL with one to three distinct grouping attributes (`word`, `lemma`, `reduced_word`, `document_id`, `author`, `period`, `translation`), optional page and limit (max 50). Direct HTTP and Rust MCP diagnostics verified for the document_id/word pair. Other grouping combinations remain unverified. Counts refer to matches, not unique passages.
+- `simtho_hit_metadata`: retrieve provider-reported bibliographic and structural fields for one hit, using its `corpus`, `token_position` and `document_id`. Direct fullref HTTP route and live MCP integration verified. No automatic enrichment. The `citation_fields` projection labels each bibliographic field as `reported`, `absent`, `placeholder_like` or `conflicting`; raw `fields` remain intact. Do not infer edition or printed page from scan names.
+- `simtho_frequency`: bounded frequency table over selective CQL with one to three distinct grouping attributes (`word`, `lemma`, `reduced_word`, `document_id`, `author`, `period`, `translation`, `genre`, `meter`), optional page and limit (max 50). Document ID/word, genre, and genre/meter/word verified through MCP; other combinations remain candidates. Counts refer to matches, not unique passages.
 
-Search tools return structured JSON as MCP text content with reported counts, effective queries, unmodified segments, references and IIIF URLs. The machine-readable result coverage distinguishes a returned subset from all reported hits or unknown coverage. Even all reported hits are limited to the exact corpus and query. `page_navigation` gives an explicit next-page hint only for a full returned page with a known finished count and within local bounds. An empty later page is not a zero-attestation result. `reported_zero` denotes an explicit finished zero in both provider counts on page one. The observed empty response omits the size-limit field; `result_coverage` remains `unknown` when that field is missing. This is not a proof of global non-attestation. No automatic navigation. Each returned hit has a source locator with doc.id (if unambiguous), corpus token position and recognized SIMTHO IIIF pixel crops. The scan identifier is not the printed page number; full bibliography remains unverified. Possible duplicate groups are hints; all corpus occurrences are retained. Offline calls return an explicit tool error.
+Other tools (details below):
+
+- `simtho_get_context`: bounded surrounding context.
+- `simtho_wordlist`: selective vocabulary frequencies.
+- `simtho_list_corpora` and `simtho_live_corpus_info`: live corpus identity and schema.
+- `simtho_metadata_values`: structural value frequencies.
+- `simtho_list_documents`: associated document ID, author, title and anchor.
+- `simtho_collocations`: window counts and association scores.
+- `simtho_keywords`: selective cross-version comparison.
+
+The complete candidate exposes 15 tools; only status, static corpus info and preview work offline. See [feature coverage](docs/feature-parity.md), [live evidence](docs/live-validation.md) and [release integration checklist](docs/release-integration.md) before relying on unverified option combinations.
+
+Search tools return structured JSON as MCP text content with reported counts, effective queries, unmodified segments, references and IIIF URLs. The machine-readable result coverage distinguishes a returned subset from all reported hits or unknown coverage. Even all reported hits are limited to the exact corpus and query. `page_navigation` gives an explicit next-page hint only for a full returned page with a known finished count and within local bounds. An empty later page is not a zero-attestation result. `reported_zero` denotes an explicit finished zero in both provider counts on page one. The observed empty response omits the size-limit field; `result_coverage` remains `unknown` when that field is missing. This is not a proof of global non-attestation. No automatic navigation. Each returned hit has a source locator with corpus ID, doc.id (if unambiguous), corpus-local token position and recognized SIMTHO IIIF pixel crops. The scan identifier is not the printed page number; full bibliography remains unverified. Possible duplicate groups are hints; all corpus occurrences are retained. Offline calls return an explicit tool error.
 
 ### Experimental operator-controlled access
 
@@ -74,15 +86,15 @@ The code license does not apply to the upstream corpus or its editions.
 
 ### Extended context (experimental)
 
-`simtho_get_context` takes `token_position`, `hit_length` from an existing concordance hit and optional `left_tokens`/`right_tokens` (default 25 each, max 50). Returns provider text segments with the `coll` highlight intact. No automatic expansion, no following UI links. Direct HTTP and Rust MCP context calls are live verified. Document boundaries are not established by this endpoint, so use fullref/concordance to attribute the hit, not the entire surrounding window.
+`simtho_get_context` takes `corpus`, `token_position`, `hit_length` from an existing concordance hit and optional `left_tokens`/`right_tokens` (default 25 each, max 50). Returns provider text segments with the `coll` highlight intact. No automatic expansion, no following UI links. Direct HTTP and Rust MCP context calls are live verified. Document boundaries are not established by this endpoint, so use fullref/concordance to attribute the hit, not the entire surrounding window.
 
 ### Lexical annotation display
 
-Optional `include_lexical_attributes: true` on `simtho_search` and `simtho_search_cql` requests `word,lc,lemma` with five tokens of context per side. The original `attr` strings are preserved in segments; they are not split, normalized or promoted to disambiguated lexical IDs. Direct HTTP and Rust MCP lexical display calls are verified for one document-restricted CQL query. See [lemma semantics](docs/lemma-semantics.md).
+Optional `include_lexical_attributes: true` on `simtho_search` and `simtho_search_cql` requests `word,lc,lemma` with a provider-defined `5#` context on each side by default (not independently established as five tokens). The original `attr` strings are preserved in segments; they are not split, normalized or promoted to disambiguated lexical IDs. Direct HTTP and Rust MCP lexical display calls are verified for one document-restricted CQL query. See [lemma semantics](docs/lemma-semantics.md).
 
 ### Corpus wordlists
 
-`simtho_wordlist` returns one frequency-ranked vocabulary page, with `attribute` (`word`, `reduced_word`, `lemma`), `pattern` (Syriac literal with optional `.*` at either edge; at least two letters for wildcard patterns), `min_frequency` (default 1), `max_frequency` (0 means unbounded), `page` (1), `limit` (5, max 50), and `include_nonwords` (false). Arbitrary regex and whole-vocabulary enumeration are intentionally excluded from this first slice. Exact reduced-form HTTP and MCP routes verified against equivalent CQL; other options require live verification. See [wordlists](docs/wordlist.md).
+`simtho_wordlist` returns one frequency-ranked vocabulary page, with `attribute` (`word`, `reduced_word`, `lemma`), `pattern` (Syriac literal with optional `.*` at either edge; at least two letters for wildcard patterns), `min_frequency` (default 1), `max_frequency` (0 means unbounded), `page` (1), `limit` (5, max 50), and `include_nonwords` (false). Arbitrary regex and whole-vocabulary enumeration are intentionally excluded from this first slice. Exact reduced-form verified against equivalent CQL; exact word on V4 and V3b verified against Keywords. Other options require live verification. See [wordlists](docs/wordlist.md).
 
 ### Live corpus discovery
 
@@ -106,7 +118,7 @@ Optional `include_lexical_attributes: true` on `simtho_search` and `simtho_searc
 
 ### Extended frequency and display options
 
-Frequency tables accept one to three distinct grouping attributes, including genre (`doc.Genre`) and meter (`doc.Meter`). Both single-level genre and three-level genre/meter/word returned five matching occurrences in bounded HTTP diagnostics. Search and CQL tools accept `include_pos` (implies raw word/lc/lemma/POS display in v1.0) plus optional `left_context` and `right_context`, each 1–50 in the provider's `#` syntax, not independently verified token counts. Defaults remain unchanged. Exact 3#/7# display HTTP verified; MCP replay pending. These settings expose raw annotations, not validated POS or morphology.
+Frequency tables accept one to three distinct grouping attributes, including genre (`doc.Genre`) and meter (`doc.Meter`). Both single-level genre and three-level genre/meter/word returned five matching occurrences in bounded HTTP and MCP diagnostics. Search and CQL tools accept `include_pos` (implies raw word/lc/lemma/POS display in v1.0) plus optional `left_context` and `right_context`, each 1–50 in the provider's `#` syntax, not independently verified token counts. Defaults remain unchanged. Exact 3#/7# display verified through MCP. These settings expose raw annotations, not validated POS or morphology.
 
 ### Search links and bounded page export
 
@@ -114,7 +126,7 @@ Search tools return a locally constructed `query_url` for reopening the original
 
 ### Typed document filters and server-side sorting
 
-Use `simtho_search` with explicit `kind` and up to three `metadata_filters`, e.g. `{"kind":"word","text":"ܕܪܕ","metadata_filters":[{"field":"document_id","value":"Nars:Hom"}]}`. Filters are ANDed inside the same document structure, exact safe literals only; other punctuation, regex or advanced combinations require expert CQL. `sort_right_word: true` on either search tool with CQL mode requests the verified `view` sort operation by the word immediately following KWIC (V4 only, word display, fixed -1/+1 token contexts, no custom display). Result order is provider order across the concordance; only one page returned. The query URL reopens the unsorted original query. Exact document ID + author filter equivalence, export and right-word sorting verified through MCP; other filter combinations remain candidates.
+Use `simtho_search` with explicit `kind` and up to three `metadata_filters`, e.g. `{"kind":"word","text":"ܕܪܕ","metadata_filters":[{"field":"document_id","value":"Nars:Hom"}]}`. Filters are ANDed inside the same document structure, exact safe literals only; other punctuation, regex or advanced combinations require expert CQL. `sort_right_word: true` on either search tool with CQL mode requests the verified `view` sort operation by the word immediately following KWIC (V4 only, word display, fixed -1/+1 token contexts, no custom display). Result order is provider order across the concordance; only one page returned. The query URL targets the unsorted original query; browser replay remains unverified. Exact document ID + author filter equivalence, export and right-word sorting verified through MCP; other filter combinations remain candidates.
 
 ### Next-token context filter
 
