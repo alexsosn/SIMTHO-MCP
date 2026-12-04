@@ -129,7 +129,7 @@ impl SimthoClient {
         &self,
         request: &BasicRequest,
     ) -> Result<SimthoConcordance, TransportError> {
-        let builder = if request.is_sorted() {
+        let builder = if request.uses_view() {
             self.client
                 .get(format!("{}view", self.discovery_base))
                 .query(&request.view_parameters())

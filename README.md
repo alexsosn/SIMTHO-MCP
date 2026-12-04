@@ -115,3 +115,7 @@ Search tools return a locally constructed `query_url` for reopening the original
 ### Typed document filters and server-side sorting
 
 Use `simtho_search` with explicit `kind` and up to three `metadata_filters`, e.g. `{"kind":"word","text":"ܕܪܕ","metadata_filters":[{"field":"document_id","value":"Nars:Hom"}]}`. Filters are ANDed inside the same document structure, exact safe literals only; other punctuation, regex or advanced combinations require expert CQL. `sort_right_word: true` on either search tool with CQL mode requests the verified `view` sort operation by the word immediately following KWIC (V4 only, word display, fixed -1/+1 token contexts, no custom display). Result order is provider order across the concordance; only one page returned. The query URL reopens the unsorted original query. Exact document ID + author filter equivalence, export and right-word sorting verified through MCP; other filter combinations remain candidates.
+
+### Next-token context filter
+
+Both search tools accept `next_word_filter: {"word":"ܦ","exclude":false}` in V4 CQL mode (typed lexical search or expert CQL). This filters the original KWIC by the next logical token; in the tested RTL view that token appears in `Left`. Set `exclude:true` for the complement. Word display and fixed signed context, one filter only, no combination with sorting. The original query link does not replay the filter; `requested_operation_chain` and `effective_queries` preserve requested/observed operations. Positive, negative and explicit zero modes verified through MCP.

@@ -9,7 +9,7 @@ use crate::keywords::{KeywordOptions, KeywordRequest};
 use crate::metadata::MetadataRequest;
 use crate::provenance::{SourceLocator, source_locators};
 use crate::query::{MetadataFilter, QueryInput, QueryKind, preview};
-use crate::simtho_request::{BasicRequest, FrequencyAttribute, FrequencyRequest};
+use crate::simtho_request::{BasicRequest, FrequencyAttribute, FrequencyRequest, NextWordFilter};
 use crate::simtho_response::{
     PageNavigation, PossibleDuplicate, ResultCoverage, SimthoConcordance,
 };
@@ -44,6 +44,8 @@ pub struct SearchInput {
     /// Sort globally by word immediately following KWIC (V4 CQL mode only).
     #[serde(default)]
     pub sort_right_word: bool,
+    /// Include or exclude the exact next logical token; cannot combine with sorting.
+    pub next_word_filter: Option<NextWordFilter>,
     /// Also serialize this retrieved page as TSV with JSON cells. No additional requests.
     #[serde(default)]
     pub export_tsv: bool,
@@ -77,6 +79,8 @@ pub struct CqlInput {
     /// Sort globally by word immediately following KWIC (V4, word display, fixed context).
     #[serde(default)]
     pub sort_right_word: bool,
+    /// Include or exclude the exact next logical token; cannot combine with sorting.
+    pub next_word_filter: Option<NextWordFilter>,
     /// Also serialize this retrieved page as TSV with JSON cells. No additional requests.
     #[serde(default)]
     pub export_tsv: bool,
@@ -255,7 +259,7 @@ impl Simtho {
                 };
                 let output = SearchOutput {
                     query_url: request.query_url(),
-                    query_url_scope: "Locally generated SIMTHO link to reopen the original query; does not encode server sorting, and UI replay, exact page and display settings are not independently verified.",
+                    query_url_scope: "Locally generated SIMTHO link to reopen the original query; does not encode server sorting or context filters, and UI replay, exact page and display settings are not independently verified.",
                     page_export,
                     page_export_error,
                     scope: "One SIMTHO response page; occurrence counts are not unique literary attestations. reported_zero means the provider explicitly reported a finished zero count, not independently established absence. Coverage can remain unknown. Verify OCR and edition locators against the source.",
@@ -330,6 +334,8 @@ impl Simtho {
             "extended_frequency_display_mcp",
             "server_sort_http",
             "typed_filters_sort_mcp",
+            "next_word_filter_http",
+            "next_word_filter_mcp",
         ];
         let mut profile = serde_json::json!({
             "corpus": REPORTED_CORPUS,
@@ -481,6 +487,7 @@ impl Simtho {
                     .with_display(input.include_pos, input.left_context, input.right_context)
                     .and_then(|request| request.with_corpus(input.corpus))
                     .and_then(|request| request.with_right_word_sort(input.sort_right_word))
+                    .and_then(|request| request.with_next_word_filter(input.next_word_filter))
                 {
                     Ok(request) => self.execute(request, input.export_tsv).await,
                     Err(message) => error("invalid_query", message),
@@ -799,6 +806,7 @@ impl Simtho {
                     .with_display(input.include_pos, input.left_context, input.right_context)
                     .and_then(|request| request.with_corpus(input.corpus))
                     .and_then(|request| request.with_right_word_sort(input.sort_right_word))
+                    .and_then(|request| request.with_next_word_filter(input.next_word_filter))
                 {
                     Ok(request) => self.execute(request, input.export_tsv).await,
                     Err(message) => error("invalid_query", message),
@@ -874,6 +882,7 @@ mod tests {
                 export_tsv: true,
                 metadata_filters: vec![],
                 sort_right_word: false,
+                next_word_filter: None,
                 corpus: CorpusId::V4,
                 text: "ܡܠܟܐ".into(),
                 kind: None,
