@@ -26,10 +26,15 @@ The cumulative integration proposal and exact ancestry are described in [release
 
 Do not merge or publish autonomously. Maintainer can choose staged review/merge of the stack or a single cumulative integration review; preserve ancestry and evidence, avoid duplicate application. Do not equate draft PR green status with approval.
 
+## Post-merge security update, 2026-12-07
+
+The scheduled RustSec audit on main `6b74a91` failed ([47854596813](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47854596813)) on serde_json 1.0.154 (RUSTSEC-2026-0649, RUSTSEC-2026-0650). [#45](https://github.com/alexsosn/SIMTHO-MCP/pull/45) upgrades it to 1.0.157 with an unchanged dependency set. On `8ac346b`: locked CI with 110 tests ([47896212309](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47896212309)), fresh RustSec ([47896212188](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47896212188)) and four native archive checks ([47896212332](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47896212332)) passed. A code review of the transport and decoders found no panics on provider data, unbounded reads or unchecked arithmetic on provider values.
+
 ## Remaining release gates
 
-- [ ] Maintainer review and explicit merge approval; integrate current heads and resolve conflicts.
-- [ ] Run locked CI, a fresh RustSec audit and four native builds on the exact integrated release commit, verify archive checksums and smoke results.
+- [x] Maintainer review and merge of the cumulative candidate (#44, merged 2026-12-04).
+- [ ] Maintainer review and merge of the serde_json security update (#45).
+- [ ] Run locked CI, a fresh RustSec audit and four native builds (workflow_dispatch of *Native release candidates* on main) on the exact merged release commit, verify archive checksums and smoke results.
 - [ ] Confirm intended version, release notes, packaging and user-facing instructions; artifact signing/notarization and older macOS compatibility are not established.
 - [ ] Confirm upstream access policy for public distribution/use. Bounded development approval and free public search do not establish blanket automated-access or redistribution permission. Explicit operator opt-in, one process, six starts per minute total, one request in flight, no retries or harvesting remain mandatory.
 - [ ] Review remaining candidate options and disclose limits. Optional advanced parity is not required for a narrowly scoped release if explicitly excluded: unverified browser replay, arbitrary context windows and combined filters, broader wildcard/regex and legacy combinations, relative-frequency semantics, and unavailable commercial/parallel/subcorpus features. No claim of contextual lemma/POS disambiguation.
