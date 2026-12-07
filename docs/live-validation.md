@@ -114,3 +114,26 @@ Context filter diagnostics 47231554015 / 47231660346 / 47231855661 established s
 [Neighboring frequency HTTP 47236783753](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47236783753) succeeded for 3 paced freqml calls on the five-hit Nars:Hom CQL: word 1>0 freq sort, -1<0 freq sort, 1>0 freq_sort=0. Each had three rows, totalfrq=5, sum=5; independently verified ܦ next count 2 and ܐܝܢܐ previous count 1. Frequency order [2,2,1], value sort [1,2,2]; fcrit confirms positions. Extended options restricted to V4 single word grouping; default NaN0 unchanged. MCP replay pending.
 
 [Neighboring frequency MCP 47328411711](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47328411711) passed 110 tests and three paced calls: next-word frequency order [2,2,1] (0.481 s), previous-word frequency order [2,2,1] (0.437 s), next-word first-value order [1,2,2] (0.447 s). All three tables have five reported occurrences, three distinct rows, all reported rows returned; known form frequencies match independent filter results. Sorting preserves the next-word count mapping. CI 47328177102 passed after rustfmt correction 4bf8fee. Four native packages from the preceding source-equivalent pre-format commit 72da573 passed in 47237320645. RustSec 47113268781 passed for identical Cargo.lock Git blob f6ca01b1aaf3512b2fc66285903914d83d3cf12d (173 dependencies, advisory database fetched 2026-12-03); a fresh integrated release audit remains required.
+
+## Release end-to-end MCP pass, 2026-12-07
+
+One local `--live` process on macOS 15 Intel, using the verified CI archive of `8ac346b` (run 47896212332, SHA-256 checked). The release branch changes packaging only, not `src/`. Twelve serialized live calls, at least 11 s apart, one per live tool, plus three offline tools. No refusal, retry or overload signal. No corpus text kept.
+
+| Tool | Request | Result |
+|---|---|---|
+| simtho_status, simtho_corpus_info, simtho_preview_query | offline | pass |
+| simtho_list_corpora | — | 3 corpora, API open-5.63.9, Manatee 2.36.7-open-2.223.6, 0.66 s |
+| simtho_live_corpus_info | simthoV4 | version 1.0, 4 positional attributes, 26 structures, RTL, 0.60 s |
+| simtho_search | word ܕܪܕ, page_size 2, TSV | 2 hits with source locators, subset, 1.65 s |
+| simtho_search_cql | `[word="ܕܪܕ"] within <doc id="Nars:Hom"/>`, lexical display | 1 hit, 1.49 s |
+| simtho_hit_metadata | first locator of the search above | 54 fields, bibliography_verified false, 0.61 s |
+| simtho_get_context | same locator, 10/10 tokens | 3 segments, document boundary not verified, 1.62 s |
+| simtho_frequency | `[word="ܕܪܕ"]` by document_id, limit 5 | 17 rows, total 31, 5 returned, 0.89 s |
+| simtho_wordlist | word ܕܪܕ.*, limit 5 | 263 rows, 5 returned, 2.17 s |
+| simtho_metadata_values | document_id Nars:Hom | 1 row, frequency 2, all returned, 1.20 s |
+| simtho_list_documents | document_id Nars:Hom | 2 records, finished, 2.14 s |
+| simtho_collocations | `[word="ܕܪܕ"]`, word, ±2, limit 5 | concordance size 31, 5 rows, coverage unknown, 1.02 s |
+| simtho_keywords | V4 vs simthoV3b, ܕܪܕ | 1 row, 2.49 s |
+| simtho_search | nonexistent word | reported_zero true, 0 hits, 1.43 s |
+
+The exact-word count 31 matches the 2026-12-03 keyword diagnostic. The earlier basic-search figure of 38 is a different query mode, not a regression.
