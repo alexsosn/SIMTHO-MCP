@@ -1,6 +1,6 @@
 # Release readiness — 0.1.0
 
-This is a review snapshot of 4bf8feea377b7c3e6a7aaf055ead63326e863c8b, not a released version or maintainer approval. Current Cargo version is 0.1.0; the development stack exposes 15 tools.
+Release checklist for version 0.1.0 (15 tools). The 2026-12-04 evidence below refers to the pre-release stack at 4bf8fee.
 
 ## Evidence already obtained
 
