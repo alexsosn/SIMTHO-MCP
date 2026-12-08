@@ -9,6 +9,7 @@ use crate::keywords::{KeywordOptions, KeywordRequest};
 use crate::metadata::MetadataRequest;
 use crate::provenance::{SourceLocator, source_locators};
 use crate::query::{MetadataFilter, QueryInput, QueryKind, preview};
+use crate::sedra::SedraRequest;
 use crate::simtho_request::{
     BasicRequest, FrequencyAttribute, FrequencyContext, FrequencyRequest, FrequencySort,
     NextWordFilter,
@@ -230,6 +231,18 @@ pub struct ContextInput {
     pub right_tokens: u32,
 }
 
+#[derive(Debug, Deserialize, JsonSchema)]
+pub struct SedraWordInput {
+    /// Positive decimal SEDRA word ID or one Syriac spelling, preserving marks.
+    pub query: String,
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+pub struct SedraLexemeInput {
+    /// Positive SEDRA lexeme ID (not a SIMTHO token position or word ID).
+    pub lexeme_id: u64,
+}
+
 #[derive(Serialize)]
 struct SearchOutput {
     query_url: String,
@@ -251,6 +264,43 @@ struct SearchOutput {
 impl Simtho {
     pub fn new(client: Option<SimthoClient>) -> Self {
         Self { client }
+    }
+
+    async fn execute_sedra(&self, request: SedraRequest) -> CallToolResult {
+        let Some(client) = &self.client else {
+            return error(
+                "live_disabled",
+                "No live retrieval. Explicitly enable bounded live access in the local server configuration.",
+            );
+        };
+        let Ok(url) = request.source_url() else {
+            return error("invalid_query", "Could not construct SEDRA lookup URL.");
+        };
+        match client.sedra(&request).await {
+            Ok(payload) => {
+                let output = serde_json::json!({
+                    "provider": "SEDRA, Beth Mardutho: The Syriac Institute",
+                    "api_contract": "SEDRA IV-compatible API; current data, release not pinned",
+                    "data_license": "CC BY-NC 4.0",
+                    "source_url": url.as_str(),
+                    "scope": "Upstream lookup response, not a disambiguated analysis or a corpus attestation. IDs are SEDRA IDs, not SIMTHO token positions. No inferred cross-resource mapping.",
+                    "payload": payload
+                });
+                CallToolResult::success(vec![ContentBlock::text(output.to_string())])
+            }
+            Err(TransportError::HttpStatus(status)) => error(
+                "upstream_http_status",
+                &format!("SEDRA request returned HTTP {status}. No lookup conclusion."),
+            ),
+            Err(failure) => {
+                let (code, message) = describe_failure(&failure);
+                if code == "upstream_unavailable" {
+                    error(code, "SEDRA request failed.")
+                } else {
+                    error(code, message)
+                }
+            }
+        }
     }
 
     async fn execute(&self, request: BasicRequest, export_tsv: bool) -> CallToolResult {
@@ -299,6 +349,32 @@ impl Simtho {
 
 #[tool_router(server_handler)]
 impl Simtho {
+    #[tool(
+        description = "Look up a SEDRA word ID or Syriac spelling (consonantal or vocalized) through the IV-compatible API. Returns upstream candidate analyses, not a disambiguated lemma. Requires bounded live access."
+    )]
+    async fn sedra_lookup_word(
+        &self,
+        Parameters(input): Parameters<SedraWordInput>,
+    ) -> CallToolResult {
+        match SedraRequest::word(&input.query) {
+            Ok(request) => self.execute_sedra(request).await,
+            Err(message) => error("invalid_query", message),
+        }
+    }
+
+    #[tool(
+        description = "Retrieve a SEDRA lexeme by positive numeric lexeme ID. Preserves upstream lexical, grammatical and other fields. Not a SIMTHO identifier. Requires bounded live access."
+    )]
+    async fn sedra_get_lexeme(
+        &self,
+        Parameters(input): Parameters<SedraLexemeInput>,
+    ) -> CallToolResult {
+        match SedraRequest::lexeme(input.lexeme_id) {
+            Ok(request) => self.execute_sedra(request).await,
+            Err(message) => error("invalid_query", message),
+        }
+    }
+
     #[tool(description = "Report SIMTHO corpus and whether live access is configured.")]
     fn simtho_status(&self) -> String {
         let mode = if self.client.is_some() {
@@ -881,6 +957,46 @@ mod tests {
     use rmcp::ServiceExt;
     use std::time::Duration;
     use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+
+    #[tokio::test]
+    async fn sedra_handler_preserves_payload_and_shares_cooldown() {
+        let payload = serde_json::json!([{"id": 42, "syriac": "ܐܰ", "unknown": null}]);
+        let (client, server) = fixed("200 OK", payload.to_string().into_bytes(), "");
+        let service = Simtho::new(Some(client.clone()));
+        let result = service
+            .sedra_lookup_word(Parameters(SedraWordInput {
+                query: "ܐܒܪܐ".into(),
+            }))
+            .await;
+        let result = serde_json::to_value(result).unwrap();
+        assert_ne!(result["isError"], true);
+        let body: serde_json::Value =
+            serde_json::from_str(result["content"][0]["text"].as_str().unwrap()).unwrap();
+        assert_eq!(body["payload"], payload);
+        assert_eq!(body["data_license"], "CC BY-NC 4.0");
+        assert_eq!(
+            body["source_url"],
+            "https://sedra.bethmardutho.org/api/word/%DC%90%DC%92%DC%AA%DC%90.json"
+        );
+        assert!(server.join().unwrap().starts_with("GET /api/word/%DC%90%DC%92%DC%AA%DC%90.json "));
+        assert_eq!(
+            client.list_corpora().await.unwrap_err(),
+            TransportError::Cooldown
+        );
+    }
+
+    #[tokio::test]
+    async fn sedra_lexeme_http_error_is_not_empty_success() {
+        let (client, server) = fixed("404 Not Found", b"{}".to_vec(), "");
+        let service = Simtho::new(Some(client));
+        let result = service
+            .sedra_get_lexeme(Parameters(SedraLexemeInput { lexeme_id: 42 }))
+            .await;
+        let result = serde_json::to_value(result).unwrap();
+        assert_eq!(result["isError"], true);
+        assert!(result["content"][0]["text"].as_str().unwrap().contains("HTTP 404"));
+        assert!(server.join().unwrap().starts_with("GET /api/lexeme/42.json "));
+    }
 
     #[test]
     fn error_categories_do_not_claim_absence() {
