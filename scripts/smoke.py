@@ -37,9 +37,17 @@ def test_sedra_probe_contract():
     lexeme = {
         "provider": word["provider"], "data_license": word["data_license"],
         "source_url": "https://sedra.bethmardutho.org/api/lexeme/1.json",
-        "payload": {"lexeme": {"id": 1}, "syriac": "ܐܒܪܐ"},
+        "payload": [{"lexeme": {"id": 1}, "syriac": "ܐܒܪܐ"}],
     }
     assert summarize_sedra(lexeme, "sedra-lexeme", args, 0.1)["id_verified"]
+    original = lexeme["payload"]
+    lexeme["payload"] = original[0]
+    assert not summarize_sedra(lexeme, "sedra-lexeme", args, 0.1)["ok"]
+    lexeme["payload"] = [original[0], original[0]]
+    assert not summarize_sedra(lexeme, "sedra-lexeme", args, 0.1)["ok"]
+    lexeme["payload"] = [{"lexeme": {"id": 2}, "syriac": "ܐܒܪܐ"}]
+    assert not summarize_sedra(lexeme, "sedra-lexeme", args, 0.1)["ok"]
+    lexeme["payload"] = original
     lexeme["source_url"] = "https://example.invalid/api/lexeme/1.json"
     assert not summarize_sedra(lexeme, "sedra-lexeme", args, 0.1)["ok"]
 
