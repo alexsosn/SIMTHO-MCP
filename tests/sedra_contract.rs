@@ -63,16 +63,19 @@ fn keeps_raw_candidates_and_unknown_fields() {
         payload
     );
     let lexeme = json!({"id": 42, "unknown": [1, null]});
-    assert_eq!(
-        decode_sedra(lexeme.to_string().as_bytes()).unwrap(),
-        lexeme
-    );
+    assert_eq!(decode_sedra(lexeme.to_string().as_bytes()).unwrap(), lexeme);
     assert_eq!(decode_sedra(b"[]").unwrap(), json!([]));
 }
 
 #[test]
 fn malformed_or_error_payload_is_not_an_empty_result() {
-    for invalid in [b"not-json".as_slice(), b"null", b"42", b"true", b"[] trailing"] {
+    for invalid in [
+        b"not-json".as_slice(),
+        b"null",
+        b"42",
+        b"true",
+        b"[] trailing",
+    ] {
         assert_eq!(decode_sedra(invalid), Err(DecodeError::InvalidJsonOrShape));
     }
     assert_eq!(
