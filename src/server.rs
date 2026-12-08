@@ -17,7 +17,7 @@ use crate::simtho_request::{
 use crate::simtho_response::{
     PageNavigation, PossibleDuplicate, ResultCoverage, SimthoConcordance,
 };
-use crate::transport::{SimthoClient, TransportError};
+use crate::transport::{LiveGateState, SimthoClient, TransportError};
 use crate::wordlist::{MetadataAttribute, WordlistAttribute, WordlistRequest};
 use rmcp::{
     handler::server::wrapper::Parameters,
@@ -388,6 +388,33 @@ impl Simtho {
             "No live retrieval; offline mode."
         };
         format!("{mode} Provider: https://simtho.bethmardutho.org/. Corpus: {REPORTED_CORPUS}.")
+    }
+
+    #[tool(
+        description = "Report the shared SIMTHO/SEDRA process-local live request gate: offline, ready, busy, cooldown (remaining_ms), or stopped. No network request or reservation. A snapshot only; ready does not mean upstream is available. Do not retry automatically or circumvent a stopped gate."
+    )]
+    fn simtho_live_status(&self) -> CallToolResult {
+        #[derive(Serialize)]
+        struct Status {
+            #[serde(flatten)]
+            gate: LiveGateState,
+            provider_availability_checked: bool,
+            scope: &'static str,
+            policy: &'static str,
+        }
+        let status = Status {
+            gate: self
+                .client
+                .as_ref()
+                .map_or(LiveGateState::Offline, SimthoClient::live_gate_state),
+            provider_availability_checked: false,
+            scope: "Current MCP process only; snapshot does not reserve a slot or guarantee the next call.",
+            policy: "One shared SIMTHO/SEDRA request at a time; ten seconds between starts. Do not retry automatically or circumvent a stopped gate.",
+        };
+        match serde_json::to_string(&status) {
+            Ok(body) => CallToolResult::success(vec![ContentBlock::text(body)]),
+            Err(_) => error("serialization_error", "Could not serialize local status."),
+        }
     }
 
     #[tool(
@@ -1067,6 +1094,14 @@ mod tests {
         let body: serde_json::Value =
             serde_json::from_str(result["content"][0]["text"].as_str().unwrap()).unwrap();
         assert_eq!(body["error"], "rate_limited");
+        let status = service.simtho_live_status();
+        let status = serde_json::to_value(status).unwrap();
+        assert_ne!(status["isError"], true);
+        let body: serde_json::Value =
+            serde_json::from_str(status["content"][0]["text"].as_str().unwrap()).unwrap();
+        assert_eq!(body["state"], "stopped");
+        assert_eq!(body["provider_availability_checked"], false);
+        assert!(body.get("remaining_ms").is_none());
         server.join().unwrap();
         assert_eq!(
             client.list_corpora().await.unwrap_err(),

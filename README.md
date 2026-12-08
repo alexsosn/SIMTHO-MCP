@@ -39,6 +39,7 @@ The local server uses stdio; server-mode stdout is reserved for MCP.
 ### MCP tools
 
 - `simtho_status`: reports whether live access is configured and identifies the provider.
+- `simtho_live_status`: machine-readable, offline-safe snapshot of the shared SIMTHO/SEDRA request gate. Returns `state` (`offline`, `ready`, `busy`, `cooldown`, or `stopped`), and rounded-up `remaining_ms` only during cooldown. It never reserves a slot or checks provider availability. `ready` is local only; another call may reserve the gate. If stopped, do not restart or retry to circumvent the provider's refusal; operator review is required. Existing `simtho_status` remains a startup/configuration report.
 - `simtho_corpus_info`: offline corpus profile, documented attributes, observed structures and validation evidence; no live refresh.
 - `simtho_preview_query`: creates candidate CQL using exact surface forms (`word`), reduced surface forms (`lc`), lemmas (`lemma`), adjacent phrases or raw CQL. It does not execute searches. Reduced input must be unmarked; the adapter never silently strips marks. The word and doc.id attributes, lemma mode, reduced phrase mode and explicit pagination have been tested live. Other combinations still need validation.
 
@@ -57,7 +58,7 @@ Other tools (details below):
 - `simtho_collocations`: window counts and association scores.
 - `simtho_keywords`: selective cross-version comparison.
 
-The candidate exposes 17 tools (15 SIMTHO and 2 SEDRA); only status, static corpus info and preview work without live access. See [feature coverage](docs/feature-parity.md), [live evidence](docs/live-validation.md) and [release integration checklist](docs/release-integration.md) before relying on unverified option combinations.
+The candidate exposes 18 tools (16 SIMTHO and 2 SEDRA); only status, local live gate status, static corpus info and preview work without live access. See [feature coverage](docs/feature-parity.md), [live evidence](docs/live-validation.md) and [release integration checklist](docs/release-integration.md) before relying on unverified option combinations.
 
 Search tools return structured JSON as MCP text content with reported counts, effective queries, unmodified segments, references and IIIF URLs. The machine-readable result coverage distinguishes a returned subset from all reported hits or unknown coverage. Even all reported hits are limited to the exact corpus and query. `page_navigation` gives an explicit next-page hint only for a full returned page with a known finished count and within local bounds. An empty later page is not a zero-attestation result. `reported_zero` denotes an explicit finished zero in both provider counts on page one. The observed empty response omits the size-limit field; `result_coverage` remains `unknown` when that field is missing. This is not a proof of global non-attestation. No automatic navigation. Each returned hit has a source locator with corpus ID, doc.id (if unambiguous), corpus-local token position and recognized SIMTHO IIIF pixel crops. The scan identifier is not the printed page number; full bibliography remains unverified. Possible duplicate groups are hints; all corpus occurrences are retained. Offline calls return an explicit tool error.
 

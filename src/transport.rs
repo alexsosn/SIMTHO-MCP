@@ -48,6 +48,17 @@ pub enum TransportError {
     Decode(DecodeError),
 }
 
+/// A read-only process-local snapshot, never a provider availability check.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+#[serde(tag = "state", rename_all = "snake_case")]
+pub enum LiveGateState {
+    Offline,
+    Ready,
+    Busy,
+    Cooldown { remaining_ms: u64 },
+    Stopped,
+}
+
 #[derive(Default)]
 struct Gate {
     next_start: Option<Instant>,
@@ -55,6 +66,20 @@ struct Gate {
 }
 
 impl Gate {
+    fn snapshot(&self, now: Instant) -> LiveGateState {
+        if self.stopped {
+            return LiveGateState::Stopped;
+        }
+        if let Some(next) = self.next_start.filter(|next| *next > now) {
+            let remaining = next.duration_since(now);
+            return LiveGateState::Cooldown {
+                remaining_ms: u64::try_from(remaining.as_nanos().div_ceil(1_000_000))
+                    .unwrap_or(u64::MAX),
+            };
+        }
+        LiveGateState::Ready
+    }
+
     fn reserve(&mut self, now: Instant) -> Result<(), TransportError> {
         if self.stopped {
             return Err(TransportError::Stopped);
@@ -126,6 +151,14 @@ impl SimthoClient {
             sedra_base: SEDRA_BASE.to_owned(),
             gate: Arc::new(Mutex::new(Gate::default())),
         })
+    }
+
+    /// Never reserves a slot, waits for the gate, or contacts a provider.
+    pub fn live_gate_state(&self) -> LiveGateState {
+        match self.gate.try_lock() {
+            Ok(gate) => gate.snapshot(Instant::now()),
+            Err(_) => LiveGateState::Busy,
+        }
     }
 
     pub async fn search(
@@ -356,6 +389,43 @@ pub(crate) mod tests {
     use std::io::{BufRead, BufReader, Read, Write};
     use std::net::TcpListener;
     use std::thread;
+
+    #[test]
+    fn gate_snapshot_is_read_only_and_rounds_up_cooldown() {
+        let start = Instant::now();
+        let mut gate = Gate::default();
+        assert_eq!(gate.snapshot(start), LiveGateState::Ready);
+        gate.reserve(start).unwrap();
+        assert_eq!(
+            gate.snapshot(start),
+            LiveGateState::Cooldown {
+                remaining_ms: 10_000
+            }
+        );
+        assert_eq!(
+            gate.snapshot(start + COOLDOWN - Duration::from_nanos(1)),
+            LiveGateState::Cooldown { remaining_ms: 1 }
+        );
+        assert_eq!(gate.snapshot(start + COOLDOWN), LiveGateState::Ready);
+        assert_eq!(gate.reserve(start + COOLDOWN), Ok(()));
+        gate.stopped = true;
+        assert_eq!(gate.snapshot(start + COOLDOWN), LiveGateState::Stopped);
+        assert_eq!(gate.snapshot(start + COOLDOWN * 3), LiveGateState::Stopped);
+    }
+
+    #[tokio::test]
+    async fn live_gate_snapshot_is_shared_without_reserving_or_waiting() {
+        let client = SimthoClient::for_simtho().unwrap();
+        let clone = client.clone();
+        assert_eq!(client.live_gate_state(), LiveGateState::Ready);
+        assert_eq!(clone.live_gate_state(), LiveGateState::Ready);
+        let mut guard = client.gate.lock().await;
+        assert_eq!(clone.live_gate_state(), LiveGateState::Busy);
+        guard.stopped = true;
+        drop(guard);
+        assert_eq!(clone.live_gate_state(), LiveGateState::Stopped);
+        assert_eq!(client.live_gate_state(), LiveGateState::Stopped);
+    }
 
     fn request() -> BasicRequest {
         BasicRequest::new("ܡܠܟܐ".into(), 1, 2).unwrap()
