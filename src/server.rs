@@ -284,7 +284,7 @@ impl Simtho {
                     "api_contract": "SEDRA IV-compatible API; current data, release not pinned",
                     "data_license": "CC BY-NC 4.0",
                     "source_url": url.as_str(),
-                    "scope": "Upstream lookup response, not a disambiguated analysis or a corpus attestation. IDs are SEDRA IDs, not SIMTHO token positions. No inferred cross-resource mapping.",
+                    "scope": "Upstream lookup response, not a disambiguated analysis or a corpus attestation. IDs are SEDRA IDs, not SIMTHO token positions. No inferred cross-resource mapping. An empty array is an upstream response, not evidence of lexicon or corpus absence.",
                     "payload": payload
                 });
                 CallToolResult::success(vec![ContentBlock::text(output.to_string())])
@@ -965,7 +965,9 @@ mod tests {
 
     #[tokio::test]
     async fn sedra_handler_preserves_payload_and_shares_cooldown() {
-        let payload = serde_json::json!([{"id": 42, "syriac": "ܐܰ", "unknown": null}]);
+        let payload = serde_json::json!([
+            {"word": {"id": 42}, "lexeme": {"id": 7}, "syriac": "ܐܰܒܪܐ", "unknown": null}
+        ]);
         let (client, server) = fixed("200 OK", payload.to_string().into_bytes(), "");
         let service = Simtho::new(Some(client.clone()));
         let result = service
@@ -993,6 +995,41 @@ mod tests {
             client.list_corpora().await.unwrap_err(),
             TransportError::Cooldown
         );
+    }
+
+    #[tokio::test]
+    async fn sedra_lexeme_handler_preserves_singleton_array() {
+        let payload = serde_json::json!([
+            {"lexeme": {"id": 42}, "syriac": "ܐܒܪܐ", "words": [], "glosses": {}}
+        ]);
+        let (client, server) = fixed("200 OK", payload.to_string().into_bytes(), "");
+        let service = Simtho::new(Some(client));
+        let result = service
+            .sedra_get_lexeme(Parameters(SedraLexemeInput { lexeme_id: 42 }))
+            .await;
+        let result = serde_json::to_value(result).unwrap();
+        assert_ne!(result["isError"], true);
+        let body: serde_json::Value =
+            serde_json::from_str(result["content"][0]["text"].as_str().unwrap()).unwrap();
+        assert_eq!(body["payload"], payload);
+        server.join().unwrap();
+    }
+
+    #[tokio::test]
+    async fn sedra_lexeme_identity_mismatch_is_a_tool_error() {
+        let payload = serde_json::json!([{"lexeme": {"id": 43}, "syriac": "ܐܒܪܐ"}]);
+        let (client, server) = fixed("200 OK", payload.to_string().into_bytes(), "");
+        let service = Simtho::new(Some(client));
+        let result = service
+            .sedra_get_lexeme(Parameters(SedraLexemeInput { lexeme_id: 42 }))
+            .await;
+        let result = serde_json::to_value(result).unwrap();
+        assert_eq!(result["isError"], true);
+        let body: serde_json::Value =
+            serde_json::from_str(result["content"][0]["text"].as_str().unwrap()).unwrap();
+        assert_eq!(body["error"], "invalid_response");
+        assert!(body.get("payload").is_none());
+        server.join().unwrap();
     }
 
     #[tokio::test]
