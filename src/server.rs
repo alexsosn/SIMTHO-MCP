@@ -1010,7 +1010,12 @@ mod tests {
                 .unwrap()
                 .contains("HTTP 404")
         );
-        assert!(server.join().unwrap().starts_with("GET /api/lexeme/42.json "));
+        assert!(
+            server
+                .join()
+                .unwrap()
+                .starts_with("GET /api/lexeme/42.json ")
+        );
     }
 
     #[tokio::test]
