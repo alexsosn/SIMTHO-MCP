@@ -48,6 +48,17 @@ pub enum TransportError {
     Decode(DecodeError),
 }
 
+/// A read-only process-local snapshot, never a provider availability check.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+#[serde(tag = "state", rename_all = "snake_case")]
+pub enum LiveGateState {
+    Offline,
+    Ready,
+    Busy,
+    Cooldown { remaining_ms: u64 },
+    Stopped,
+}
+
 #[derive(Default)]
 struct Gate {
     next_start: Option<Instant>,
@@ -55,6 +66,20 @@ struct Gate {
 }
 
 impl Gate {
+    fn snapshot(&self, now: Instant) -> LiveGateState {
+        if self.stopped {
+            return LiveGateState::Stopped;
+        }
+        if let Some(next) = self.next_start.filter(|next| *next > now) {
+            let remaining = next.duration_since(now);
+            return LiveGateState::Cooldown {
+                remaining_ms: u64::try_from(remaining.as_nanos().div_ceil(1_000_000))
+                    .unwrap_or(u64::MAX),
+            };
+        }
+        LiveGateState::Ready
+    }
+
     fn reserve(&mut self, now: Instant) -> Result<(), TransportError> {
         if self.stopped {
             return Err(TransportError::Stopped);
@@ -126,6 +151,14 @@ impl SimthoClient {
             sedra_base: SEDRA_BASE.to_owned(),
             gate: Arc::new(Mutex::new(Gate::default())),
         })
+    }
+
+    /// Never reserves a slot, waits for the gate, or contacts a provider.
+    pub fn live_gate_state(&self) -> LiveGateState {
+        match self.gate.try_lock() {
+            Ok(gate) => gate.snapshot(Instant::now()),
+            Err(_) => LiveGateState::Busy,
+        }
     }
 
     pub async fn search(
