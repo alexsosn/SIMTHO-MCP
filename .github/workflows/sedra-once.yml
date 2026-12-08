@@ -1,0 +1,36 @@
+name: Bounded SEDRA MCP diagnostic (one shot)
+on:
+  push:
+    branches: [probe/sedra-mcp-20261208]
+    paths: [.github/workflows/sedra-once.yml]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sedra-live-diagnostic
+  cancel-in-progress: false
+
+jobs:
+  probe:
+    if: github.event.head_commit.message == 'diagnostic: run bounded SEDRA MCP probe once'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: cargo build --locked
+      - name: Offline stdio and diagnostic contract
+        run: python3 scripts/smoke.py target/debug/simtho-mcp
+      - name: Three paced SEDRA lookups (stop on failure)
+        env:
+          SIMTHO_ENABLE_LIVE: '1'
+          SIMTHO_ACCESS_POLICY_REVIEWED: '1'
+        run: |
+          set -eu
+          python3 scripts/live_probe.py target/debug/simtho-mcp --mode sedra-word --query 100 --confirm-reviewed-access
+          sleep 10
+          python3 scripts/live_probe.py target/debug/simtho-mcp --mode sedra-lexeme --query 1 --confirm-reviewed-access
+          sleep 10
+          python3 scripts/live_probe.py target/debug/simtho-mcp --mode sedra-word --query 'ܡܠܟܐ' --confirm-reviewed-access
