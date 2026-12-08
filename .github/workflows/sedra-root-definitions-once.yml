@@ -1,0 +1,24 @@
+name: SEDRA root and definitions shape research (one shot)
+on:
+  push:
+    branches: [probe/sedra-root-definitions-20261208]
+    paths: [.github/workflows/sedra-root-definitions-once.yml]
+permissions:
+  contents: read
+concurrency:
+  group: sedra-live-diagnostic
+  cancel-in-progress: false
+jobs:
+  probe:
+    if: "github.event.head_commit.message == 'research: run bounded SEDRA root and definitions once'"
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Two fixed read-only requests via shared native Rust gate
+        env:
+          SIMTHO_ENABLE_LIVE: '1'
+          SIMTHO_ACCESS_POLICY_REVIEWED: '1'
+        run: cargo test --locked --lib sedra_root_definitions_shape_only -- --ignored --nocapture
