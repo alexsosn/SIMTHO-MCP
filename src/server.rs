@@ -280,6 +280,7 @@ impl Simtho {
             Ok(payload) => {
                 let output = serde_json::json!({
                     "provider": "SEDRA, Beth Mardutho: The Syriac Institute",
+                    "citation": "Sedra, edited by George A. Kiraz and James Bennett. Beth Mardutho: The Syriac Institute. Live API; release not pinned.",
                     "api_contract": "SEDRA IV-compatible API; current data, release not pinned",
                     "data_license": "CC BY-NC 4.0",
                     "source_url": url.as_str(),
@@ -288,6 +289,10 @@ impl Simtho {
                 });
                 CallToolResult::success(vec![ContentBlock::text(output.to_string())])
             }
+            Err(TransportError::HttpStatus(503)) => error(
+                "access_stopped",
+                "SEDRA returned HTTP 503; shared live client stopped. Do not retry automatically.",
+            ),
             Err(TransportError::HttpStatus(status)) => error(
                 "upstream_http_status",
                 &format!("SEDRA request returned HTTP {status}. No lookup conclusion."),
@@ -978,7 +983,12 @@ mod tests {
             body["source_url"],
             "https://sedra.bethmardutho.org/api/word/%DC%90%DC%92%DC%AA%DC%90.json"
         );
-        assert!(server.join().unwrap().starts_with("GET /api/word/%DC%90%DC%92%DC%AA%DC%90.json "));
+        assert!(
+            server
+                .join()
+                .unwrap()
+                .starts_with("GET /api/word/%DC%90%DC%92%DC%AA%DC%90.json ")
+        );
         assert_eq!(
             client.list_corpora().await.unwrap_err(),
             TransportError::Cooldown
@@ -994,8 +1004,32 @@ mod tests {
             .await;
         let result = serde_json::to_value(result).unwrap();
         assert_eq!(result["isError"], true);
-        assert!(result["content"][0]["text"].as_str().unwrap().contains("HTTP 404"));
+        assert!(
+            result["content"][0]["text"]
+                .as_str()
+                .unwrap()
+                .contains("HTTP 404")
+        );
         assert!(server.join().unwrap().starts_with("GET /api/lexeme/42.json "));
+    }
+
+    #[tokio::test]
+    async fn sedra_rate_limit_stops_shared_client() {
+        let (client, server) = fixed("429 Too Many Requests", b"{}".to_vec(), "");
+        let service = Simtho::new(Some(client.clone()));
+        let result = service
+            .sedra_get_lexeme(Parameters(SedraLexemeInput { lexeme_id: 42 }))
+            .await;
+        let result = serde_json::to_value(result).unwrap();
+        assert_eq!(result["isError"], true);
+        let body: serde_json::Value =
+            serde_json::from_str(result["content"][0]["text"].as_str().unwrap()).unwrap();
+        assert_eq!(body["error"], "rate_limited");
+        server.join().unwrap();
+        assert_eq!(
+            client.list_corpora().await.unwrap_err(),
+            TransportError::Stopped
+        );
     }
 
     #[test]
