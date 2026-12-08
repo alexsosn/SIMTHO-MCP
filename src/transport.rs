@@ -398,7 +398,9 @@ pub(crate) mod tests {
         gate.reserve(start).unwrap();
         assert_eq!(
             gate.snapshot(start),
-            LiveGateState::Cooldown { remaining_ms: 10_000 }
+            LiveGateState::Cooldown {
+                remaining_ms: 10_000
+            }
         );
         assert_eq!(
             gate.snapshot(start + COOLDOWN - Duration::from_nanos(1)),
