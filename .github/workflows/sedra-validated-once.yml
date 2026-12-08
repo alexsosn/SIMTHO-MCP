@@ -1,0 +1,36 @@
+name: SEDRA validated lexical lookups (one shot)
+on:
+  push:
+    branches: [probe/sedra-validated-20261208]
+    paths: [.github/workflows/sedra-validated-once.yml]
+permissions:
+  contents: read
+concurrency:
+  group: sedra-live-diagnostic
+  cancel-in-progress: false
+jobs:
+  probe:
+    if: "github.event.head_commit.message == 'diagnostic: validate SEDRA array contract once'"
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: cargo test --locked
+      - run: cargo build --locked
+      - name: Offline stdio
+        run: python3 scripts/smoke.py target/debug/simtho-mcp
+      - name: Four selective lookups (stop on failure)
+        env:
+          SIMTHO_ENABLE_LIVE: '1'
+          SIMTHO_ACCESS_POLICY_REVIEWED: '1'
+        run: |
+          set -eu
+          python3 scripts/live_probe.py target/debug/simtho-mcp --mode sedra-lexeme --query 1 --confirm-reviewed-access
+          sleep 10
+          python3 scripts/live_probe.py target/debug/simtho-mcp --mode sedra-word --query 'ܡܠܟܐ' --confirm-reviewed-access
+          sleep 10
+          python3 scripts/live_probe.py target/debug/simtho-mcp --mode sedra-word --query 'ܐܶܒܪܐ' --confirm-reviewed-access
+          sleep 10
+          python3 scripts/live_probe.py target/debug/simtho-mcp --mode sedra-word --query 'ܐܰܒܳܪܳܐ' --confirm-reviewed-access
