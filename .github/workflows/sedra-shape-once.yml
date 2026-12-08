@@ -1,0 +1,28 @@
+name: SEDRA lexeme shape diagnostic (one shot)
+on:
+  push:
+    branches: [probe/sedra-lexeme-shape-20261208]
+    paths: [.github/workflows/sedra-shape-once.yml]
+permissions:
+  contents: read
+concurrency:
+  group: sedra-live-diagnostic
+  cancel-in-progress: false
+jobs:
+  probe:
+    if: "github.event.head_commit.message == 'diagnostic: inspect SEDRA lexeme once'"
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: cargo build --locked
+      - name: Offline stdio
+        run: python3 scripts/smoke.py target/debug/simtho-mcp
+      - name: One shape-only lookup (expected nonzero, no retry)
+        env:
+          SIMTHO_ENABLE_LIVE: '1'
+          SIMTHO_ACCESS_POLICY_REVIEWED: '1'
+          SEDRA_SHAPE_ONLY: '1'
+        run: python3 scripts/live_probe.py target/debug/simtho-mcp --mode sedra-lexeme --query 1 --confirm-reviewed-access
