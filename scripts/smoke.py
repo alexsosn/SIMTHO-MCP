@@ -123,7 +123,7 @@ def main():
             names = {tool["name"] for tool in tools["tools"]}
             assert names == {"simtho_status", "simtho_preview_query",
                              "simtho_search", "simtho_search_cql", "simtho_corpus_info",
-                             "simtho_hit_metadata", "simtho_frequency", "simtho_get_context", "simtho_wordlist", "simtho_list_corpora", "simtho_live_corpus_info", "simtho_metadata_values", "simtho_list_documents", "simtho_collocations", "simtho_keywords", "sedra_lookup_word", "sedra_get_lexeme"}, names
+                             "simtho_hit_metadata", "simtho_frequency", "simtho_get_context", "simtho_wordlist", "simtho_list_corpora", "simtho_live_corpus_info", "simtho_metadata_values", "simtho_list_documents", "simtho_collocations", "simtho_keywords", "sedra_lookup_word", "sedra_get_lexeme", "simtho_live_status"}, names
             result = request(3, "tools/call", {
                 "name": "simtho_preview_query",
                 "arguments": {"kind": "word", "text": "ܐܣܛܠܐ"},
@@ -147,6 +147,14 @@ def main():
             })
             assert "simthoV4" in status["content"][0]["text"], status
             assert "No live retrieval" in status["content"][0]["text"], status
+            gate = request(23, "tools/call", {
+                "name": "simtho_live_status", "arguments": {},
+            })
+            assert not gate.get("isError"), gate
+            gate = json.loads(gate["content"][0]["text"])
+            assert gate["state"] == "offline", gate
+            assert gate["provider_availability_checked"] is False, gate
+            assert "remaining_ms" not in gate, gate
             for index, name, args in [
                 (7, "simtho_search", {"text": "ܡܠܟܐ"}),
                 (8, "simtho_search_cql", {"cql": '[lemma="ܡܠܟܐ"]'}),
