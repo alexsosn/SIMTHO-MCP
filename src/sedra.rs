@@ -74,9 +74,10 @@ fn is_syriac_letter(c: char) -> bool {
     )
 }
 
-/// Preserve upstream candidate order and all JSON fields; do not infer a
-/// disambiguated lemma, or conflate a malformed response with zero candidates.
-pub fn decode_sedra(bytes: &[u8]) -> Result<Value, DecodeError> {
+/// Validate the observed array envelope and core identity before exposing
+/// unchanged JSON. An explicit empty array stays empty; it is not evidence
+/// of absence from the lexicon or corpus. No spelling normalization.
+pub fn decode_sedra(request: &SedraRequest, bytes: &[u8]) -> Result<Value, DecodeError> {
     if bytes.len() > MAX_SEDRA_BYTES {
         return Err(DecodeError::Oversized);
     }
@@ -85,8 +86,40 @@ pub fn decode_sedra(bytes: &[u8]) -> Result<Value, DecodeError> {
     if payload.get("error").is_some_and(|value| !value.is_null()) {
         return Err(DecodeError::UpstreamError);
     }
-    if !payload.is_array() && !payload.is_object() {
-        return Err(DecodeError::InvalidJsonOrShape);
+    let records = payload.as_array().ok_or(DecodeError::InvalidJsonOrShape)?;
+    let requested_id = request.identifier.parse::<u64>().ok();
+    for record in records {
+        if record.get("error").is_some_and(|value| !value.is_null()) {
+            return Err(DecodeError::UpstreamError);
+        }
+        let lexeme_id = reference_id(record, "lexeme")?;
+        if !record
+            .get("syriac")
+            .and_then(Value::as_str)
+            .is_some_and(|text| !text.trim().is_empty())
+        {
+            return Err(DecodeError::InvalidJsonOrShape);
+        }
+        let identity = if request.kind == "word" {
+            reference_id(record, "word")?
+        } else {
+            lexeme_id
+        };
+        if requested_id.is_some_and(|id| id != identity) {
+            return Err(DecodeError::Contradictory);
+        }
+    }
+    if requested_id.is_some() && records.len() > 1 {
+        return Err(DecodeError::Contradictory);
     }
     Ok(payload)
+}
+
+fn reference_id(record: &Value, key: &str) -> Result<u64, DecodeError> {
+    record
+        .get(key)
+        .and_then(|reference| reference.get("id"))
+        .and_then(Value::as_u64)
+        .filter(|id| *id > 0)
+        .ok_or(DecodeError::InvalidJsonOrShape)
 }
