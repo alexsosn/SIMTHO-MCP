@@ -18,7 +18,9 @@ impl SedraRequest {
     pub fn word(query: &str) -> Result<Self, &'static str> {
         let query = query.trim();
         if query.is_empty() || query.chars().count() > 256 {
-            return Err("Supply a nonempty Syriac spelling or positive decimal word ID (max 256 characters).");
+            return Err(
+                "Supply a nonempty Syriac spelling or positive decimal word ID (max 256 characters).",
+            );
         }
         if query.bytes().all(|b| b.is_ascii_digit()) {
             if !query.parse::<u64>().is_ok_and(|id| id > 0) {
@@ -30,7 +32,9 @@ impl SedraRequest {
                     || matches!(c, '\u{0711}' | '\u{0730}'..='\u{074a}' | '\u{0300}'..='\u{036f}')
             })
         {
-            return Err("Supply one Syriac spelling (letters and combining marks) or a positive decimal word ID.");
+            return Err(
+                "Supply one Syriac spelling (letters and combining marks) or a positive decimal word ID.",
+            );
         }
         Ok(Self {
             kind: "word",
