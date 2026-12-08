@@ -59,7 +59,7 @@ def main():
             names = {tool["name"] for tool in tools["tools"]}
             assert names == {"simtho_status", "simtho_preview_query",
                              "simtho_search", "simtho_search_cql", "simtho_corpus_info",
-                             "simtho_hit_metadata", "simtho_frequency", "simtho_get_context", "simtho_wordlist", "simtho_list_corpora", "simtho_live_corpus_info", "simtho_metadata_values", "simtho_list_documents", "simtho_collocations", "simtho_keywords"}, names
+                             "simtho_hit_metadata", "simtho_frequency", "simtho_get_context", "simtho_wordlist", "simtho_list_corpora", "simtho_live_corpus_info", "simtho_metadata_values", "simtho_list_documents", "simtho_collocations", "simtho_keywords", "sedra_lookup_word", "sedra_get_lexeme"}, names
             result = request(3, "tools/call", {
                 "name": "simtho_preview_query",
                 "arguments": {"kind": "word", "text": "ܐܣܛܠܐ"},
@@ -96,6 +96,8 @@ def main():
                 (18, "simtho_list_documents", {"field": "document_id", "value": "Nars:Hom", "limit": 2}),
                 (19, "simtho_collocations", {"cql": '[word="ܕܪܕ"]'}),
                 (20, "simtho_keywords", {"reference_corpus": "simthoV3b", "pattern": "ܕܪܕ"}),
+                (21, "sedra_lookup_word", {"query": "ܐܒܪܐ"}),
+                (22, "sedra_get_lexeme", {"lexeme_id": 42}),
             ]:
                 disabled = request(index, "tools/call", {
                     "name": name, "arguments": args,
