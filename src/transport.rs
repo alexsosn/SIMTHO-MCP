@@ -262,10 +262,7 @@ impl SimthoClient {
     }
 
     /// One SEDRA lookup, sharing the SIMTHO request gate and response bounds.
-    pub async fn sedra(
-        &self,
-        request: &SedraRequest,
-    ) -> Result<serde_json::Value, TransportError> {
+    pub async fn sedra(&self, request: &SedraRequest) -> Result<serde_json::Value, TransportError> {
         let url = request
             .url(&self.sedra_base)
             .map_err(|_| TransportError::ClientConfiguration)?;
