@@ -48,6 +48,38 @@ def summarize_sedra(body, mode, args, elapsed):
     ):
         return failure
     payload = body.get("payload")
+    if os.environ.get("SEDRA_SHAPE_ONLY") == "1":
+        # Strict allowlist: types, presence and equality flags only, no values
+        # or dynamic upstream keys, even for an unexpected/error object.
+        keys = ("id", "lexeme", "word", "syriac", "root", "glosses", "words",
+                "forms", "category", "pos", "etymologies", "error", "message")
+        def shape(record):
+            if not isinstance(record, dict):
+                return {"type": type(record).__name__}
+            fields = {}
+            for key in keys:
+                if key not in record:
+                    continue
+                value = record[key]
+                info = {"type": type(value).__name__}
+                if isinstance(value, dict):
+                    info["id_type"] = type(value.get("id")).__name__
+                    info["id_matches_query"] = type(value.get("id")) is int and str(value["id"]) == identifier
+                    info["syriac_type"] = type(value.get("syriac")).__name__
+                if key == "id":
+                    info["matches_query"] = type(value) is int and str(value) == identifier
+                if key == "syriac":
+                    info["nonempty"] = isinstance(value, str) and bool(value.strip())
+                fields[key] = info
+            return {"type": "dict", "field_count": len(record), "fields": fields}
+        result = {"ok": False, "error": "shape_only_not_validated", "seconds": elapsed,
+                  "payload_type": type(payload).__name__}
+        if isinstance(payload, list):
+            result["record_count"] = len(payload)
+            result["sample_shapes"] = [shape(record) for record in payload[:3]]
+        else:
+            result["shape"] = shape(payload)
+        return result
     if word_mode and isinstance(payload, list):
         records = payload
     elif not word_mode and isinstance(payload, dict):
