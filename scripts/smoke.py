@@ -7,7 +7,63 @@ import sys
 import threading
 
 
+def test_sedra_probe_contract():
+    # Synthetic records only; the probe must never print lexical content.
+    from live_probe import sedra_request, summarize_sedra
+
+    name, args = sedra_request("sedra-word", "100")
+    assert name == "sedra_lookup_word" and args == {"query": "100"}
+    word = {
+        "provider": "SEDRA, Beth Mardutho: The Syriac Institute",
+        "source_url": "https://sedra.bethmardutho.org/api/word/100.json",
+        "data_license": "CC BY-NC 4.0",
+        "payload": [{
+            "word": {"id": 100}, "lexeme": {"id": 1},
+            "syriac": "ܐܒܪܐ", "glosses": {"English": ["SYNTHETIC"]},
+        }],
+    }
+    result = summarize_sedra(word, "sedra-word", args, 0.1)
+    assert result["ok"] and result["records"] == 1 and result["id_verified"], result
+    assert "SYNTHETIC" not in json.dumps(result) and "payload" not in result
+    word["payload"][0]["word"]["id"] = 101
+    assert not summarize_sedra(word, "sedra-word", args, 0.1)["ok"]
+    word["payload"] = []
+    assert not summarize_sedra(word, "sedra-word", args, 0.1)["ok"]
+    word["payload"] = [{"id": 100, "syriac": "ܐܒܪܐ"}]
+    assert not summarize_sedra(word, "sedra-word", args, 0.1)["ok"]
+
+    name, args = sedra_request("sedra-lexeme", "1")
+    assert name == "sedra_get_lexeme" and args == {"lexeme_id": 1}
+    lexeme = {
+        "provider": word["provider"], "data_license": word["data_license"],
+        "source_url": "https://sedra.bethmardutho.org/api/lexeme/1.json",
+        "payload": {"lexeme": {"id": 1}, "syriac": "ܐܒܪܐ"},
+    }
+    assert summarize_sedra(lexeme, "sedra-lexeme", args, 0.1)["id_verified"]
+    lexeme["source_url"] = "https://example.invalid/api/lexeme/1.json"
+    assert not summarize_sedra(lexeme, "sedra-lexeme", args, 0.1)["ok"]
+
+    name, args = sedra_request("sedra-word", "ܡܠܟܐ")
+    word["source_url"] = "https://sedra.bethmardutho.org/api/word/%DC%A1%DC%A0%DC%9F%DC%90.json"
+    word["payload"] = [
+        {"word": {"id": 100}, "lexeme": {"id": 1}, "syriac": "ܡܠܟܐ"},
+        {"word": {"id": 101}, "lexeme": {"id": 2}, "syriac": "ܡܠܟܐ"},
+    ]
+    result = summarize_sedra(word, "sedra-word", args, 0.1)
+    assert result["ok"] and result["records"] == 2 and result["unique_lexemes"] == 2
+    assert result["id_verified"] is None
+
+    for value in ("0", "-1", "abc", "18446744073709551616"):
+        try:
+            sedra_request("sedra-lexeme", value)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("Invalid probe lexeme ID accepted")
+
+
 def main():
+    test_sedra_probe_contract()
     env = dict(os.environ)
     env.pop("SIMTHO_ENABLE_LIVE", None)
     env.pop("SIMTHO_ACCESS_POLICY_REVIEWED", None)
