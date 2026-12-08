@@ -57,37 +57,86 @@ fn rejects_empty_unsafe_and_invalid_ids() {
 
 #[test]
 fn keeps_raw_candidates_and_unknown_fields() {
-    let payload = json!([{"id": 42, "syriac": "ܐܰ", "extra": {"x": null}}, {"id": 43}]);
+    let request = SedraRequest::word("ܐܒܪܐ").unwrap();
+    let payload = json!([
+        {"word": {"id": 42}, "lexeme": {"id": 1}, "syriac": "ܐܰܒܪܐ", "extra": {"x": null}},
+        {"word": {"id": 43}, "lexeme": {"id": 2}, "syriac": "ܐܒܪܐ"}
+    ]);
     assert_eq!(
-        decode_sedra(payload.to_string().as_bytes()).unwrap(),
+        decode_sedra(&request, payload.to_string().as_bytes()).unwrap(),
         payload
     );
-    let lexeme = json!({"id": 42, "unknown": [1, null]});
-    assert_eq!(decode_sedra(lexeme.to_string().as_bytes()).unwrap(), lexeme);
-    assert_eq!(decode_sedra(b"[]").unwrap(), json!([]));
+    let request = SedraRequest::lexeme(42).unwrap();
+    // Observed container and nested ID shape; values are synthetic.
+    let lexeme = json!([{
+        "lexeme": {"id": 42}, "syriac": "ܐܒܪܐ",
+        "root": {"id": 7}, "glosses": {"English": ["SYNTHETIC"]},
+        "words": [], "category": "noun", "etymologies": {}, "unknown": [1, null]
+    }]);
+    assert_eq!(
+        decode_sedra(&request, lexeme.to_string().as_bytes()).unwrap(),
+        lexeme
+    );
+    assert_eq!(decode_sedra(&request, b"[]").unwrap(), json!([]));
+}
+
+#[test]
+fn rejects_mismatched_ids_and_duplicate_id_records() {
+    let word = SedraRequest::word("100").unwrap();
+    let lexeme = SedraRequest::lexeme(42).unwrap();
+    let record = json!({"word": {"id": 101}, "lexeme": {"id": 43}, "syriac": "ܐܒܪܐ"});
+    let payload = json!([record]);
+    for request in [&word, &lexeme] {
+        assert_eq!(
+            decode_sedra(request, payload.to_string().as_bytes()),
+            Err(DecodeError::Contradictory)
+        );
+    }
+    let record = json!({"word": {"id": 100}, "lexeme": {"id": 42}, "syriac": "ܐܒܪܐ"});
+    let payload = json!([record, record]);
+    for request in [&word, &lexeme] {
+        assert_eq!(
+            decode_sedra(request, payload.to_string().as_bytes()),
+            Err(DecodeError::Contradictory)
+        );
+    }
 }
 
 #[test]
 fn malformed_or_error_payload_is_not_an_empty_result() {
+    let request = SedraRequest::word("ܐܒܪܐ").unwrap();
     for invalid in [
         b"not-json".as_slice(),
         b"null",
         b"42",
         b"true",
         b"[] trailing",
+        b"{}",
+        b"[{}]",
+        br#"[{"word":{"id":100},"lexeme":{"id":0},"syriac":"x"}]"#,
+        br#"[{"word":{"id":100},"lexeme":{"id":1},"syriac":null}]"#,
     ] {
-        assert_eq!(decode_sedra(invalid), Err(DecodeError::InvalidJsonOrShape));
+        assert_eq!(
+            decode_sedra(&request, invalid),
+            Err(DecodeError::InvalidJsonOrShape)
+        );
     }
-    assert_eq!(
-        decode_sedra(br#"{"error":"synthetic"}"#),
-        Err(DecodeError::UpstreamError)
-    );
+    for invalid in [
+        br#"{"error":"synthetic"}"#.as_slice(),
+        br#"[{"error":"synthetic"}]"#,
+    ] {
+        assert_eq!(
+            decode_sedra(&request, invalid),
+            Err(DecodeError::UpstreamError)
+        );
+    }
 }
 
 #[test]
 fn oversized_response_is_rejected_not_truncated() {
+    let request = SedraRequest::lexeme(42).unwrap();
     assert_eq!(
-        decode_sedra(&vec![b' '; MAX_SEDRA_BYTES + 1]),
+        decode_sedra(&request, &vec![b' '; MAX_SEDRA_BYTES + 1]),
         Err(DecodeError::Oversized)
     );
 }
