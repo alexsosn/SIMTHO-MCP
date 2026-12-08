@@ -93,6 +93,13 @@ fn rejects_mismatched_ids_and_duplicate_id_records() {
         );
     }
     let record = json!({"word": {"id": 100}, "lexeme": {"id": 42}, "syriac": "ܐܒܪܐ"});
+    let single = json!([record]);
+    for request in [&word, &lexeme] {
+        assert_eq!(
+            decode_sedra(request, single.to_string().as_bytes()).unwrap(),
+            single
+        );
+    }
     let payload = json!([record, record]);
     for request in [&word, &lexeme] {
         assert_eq!(
