@@ -357,6 +357,41 @@ pub(crate) mod tests {
     use std::net::TcpListener;
     use std::thread;
 
+    #[test]
+    fn gate_snapshot_is_read_only_and_rounds_up_cooldown() {
+        let start = Instant::now();
+        let mut gate = Gate::default();
+        assert_eq!(gate.snapshot(start), LiveGateState::Ready);
+        gate.reserve(start).unwrap();
+        assert_eq!(
+            gate.snapshot(start),
+            LiveGateState::Cooldown { remaining_ms: 10_000 }
+        );
+        assert_eq!(
+            gate.snapshot(start + COOLDOWN - Duration::from_nanos(1)),
+            LiveGateState::Cooldown { remaining_ms: 1 }
+        );
+        assert_eq!(gate.snapshot(start + COOLDOWN), LiveGateState::Ready);
+        assert_eq!(gate.reserve(start + COOLDOWN), Ok(()));
+        gate.stopped = true;
+        assert_eq!(gate.snapshot(start + COOLDOWN), LiveGateState::Stopped);
+        assert_eq!(gate.snapshot(start + COOLDOWN * 3), LiveGateState::Stopped);
+    }
+
+    #[tokio::test]
+    async fn live_gate_snapshot_is_shared_without_reserving_or_waiting() {
+        let client = SimthoClient::for_simtho().unwrap();
+        let clone = client.clone();
+        assert_eq!(client.live_gate_state(), LiveGateState::Ready);
+        assert_eq!(clone.live_gate_state(), LiveGateState::Ready);
+        let mut guard = client.gate.lock().await;
+        assert_eq!(clone.live_gate_state(), LiveGateState::Busy);
+        guard.stopped = true;
+        drop(guard);
+        assert_eq!(clone.live_gate_state(), LiveGateState::Stopped);
+        assert_eq!(client.live_gate_state(), LiveGateState::Stopped);
+    }
+
     fn request() -> BasicRequest {
         BasicRequest::new("ܡܠܟܐ".into(), 1, 2).unwrap()
     }
