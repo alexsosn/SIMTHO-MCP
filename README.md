@@ -72,6 +72,18 @@ Both require the same explicit live opt-in and share the existing request gate (
 
 Data: SEDRA, edited by George A. Kiraz and James Bennett, Beth Mardutho: The Syriac Institute, CC BY-NC 4.0. No data is bundled. For full/offline datasets use the provider's [versioned bulk downloads](https://sedra.bethmardutho.org/pages/downloads.html), not per-ID requests. The existing Agora Python plugin remains available until migration is validated.
 
+Developer-only live diagnostics (not invoked by ordinary CI). Run one command at a time with the reviewed-access flags; leave at least 10 seconds between request starts across all clients and stop on failure/refusal:
+
+```sh
+SIMTHO_ENABLE_LIVE=1 SIMTHO_ACCESS_POLICY_REVIEWED=1 \
+  python3 scripts/live_probe.py target/debug/simtho-mcp --mode sedra-word --query 100 --confirm-reviewed-access
+# A separate paced invocation, after the first succeeds:
+SIMTHO_ENABLE_LIVE=1 SIMTHO_ACCESS_POLICY_REVIEWED=1 \
+  python3 scripts/live_probe.py target/debug/simtho-mcp --mode sedra-lexeme --query 1 --confirm-reviewed-access
+```
+
+The diagnostic checks the documented IV response structure (word array with nested word/lexeme IDs; lexeme object with matching nested ID), provenance and nonempty records for known examples, emitting only counts, timing and validation flags. The historical [OpenAPI schema](https://apis.guru/apis/bethmardutho.org) is contract evidence, not proof of current deployment behavior. An unexpected shape fails the diagnostic; the MCP tool still retains raw upstream JSON for inspection. Python is used solely for optional developer diagnostics and offline stdio smoke testing; the installed executable has no Python runtime dependency.
+
 ### Experimental operator-controlled access
 
 For ordinary bounded research on the public interface, explicitly enable live access in the local MCP client with `--live` (the legacy environment flags remain supported):
