@@ -267,7 +267,8 @@ impl SimthoClient {
             .url(&self.sedra_base)
             .map_err(|_| TransportError::ClientConfiguration)?;
         let builder = self.client.get(url);
-        self.fetch(builder, MAX_SEDRA_BYTES, decode_sedra).await
+        self.fetch(builder, MAX_SEDRA_BYTES, |body| decode_sedra(request, body))
+            .await
     }
 
     async fn fetch<T>(
