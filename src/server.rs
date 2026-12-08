@@ -1067,6 +1067,14 @@ mod tests {
         let body: serde_json::Value =
             serde_json::from_str(result["content"][0]["text"].as_str().unwrap()).unwrap();
         assert_eq!(body["error"], "rate_limited");
+        let status = service.simtho_live_status();
+        let status = serde_json::to_value(status).unwrap();
+        assert_ne!(status["isError"], true);
+        let body: serde_json::Value =
+            serde_json::from_str(status["content"][0]["text"].as_str().unwrap()).unwrap();
+        assert_eq!(body["state"], "stopped");
+        assert_eq!(body["provider_availability_checked"], false);
+        assert!(body.get("remaining_ms").is_none());
         server.join().unwrap();
         assert_eq!(
             client.list_corpora().await.unwrap_err(),
