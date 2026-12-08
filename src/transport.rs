@@ -357,6 +357,109 @@ pub(crate) mod tests {
     use std::net::TcpListener;
     use std::thread;
 
+    // Isolated research branch only. Reuses the actual client gate; no
+    // values, arbitrary field names, lexical records or response bodies logged.
+    #[tokio::test]
+    #[ignore = "explicit one-shot SEDRA endpoint research"]
+    async fn sedra_root_definitions_shape_only() {
+        use serde_json::{Value, json};
+
+        fn kind(value: &Value) -> &'static str {
+            match value {
+                Value::Null => "null",
+                Value::Bool(_) => "bool",
+                Value::Number(_) => "number",
+                Value::String(_) => "string",
+                Value::Array(_) => "array",
+                Value::Object(_) => "object",
+            }
+        }
+
+        fn shape(value: &Value) -> Value {
+            let keys = [
+                "id", "root", "lexeme", "word", "syriac", "lexemes", "words",
+                "glosses", "etymologies", "category", "categoryType", "categoryTypes",
+                "category_types", "languages", "kaylos", "stems", "tenses",
+                "numbers", "persons", "genders", "states", "vowels", "sources",
+                "authors", "transliterationSchemes", "transliteration_schemes",
+                "transliterationPatterns", "transliteration_patterns", "conjugations",
+                "conjugationTemplates", "conjugation_templates", "definitions",
+                "name", "description", "error", "message",
+            ];
+            let mut fields = serde_json::Map::new();
+            if let Some(record) = value.as_object() {
+                for key in keys {
+                    if let Some(field) = record.get(key) {
+                        let mut info = json!({"type": kind(field)});
+                        if let Some(items) = field.as_array() {
+                            info["count"] = json!(items.len());
+                            if let Some(first) = items.first() {
+                                info["item_type"] = json!(kind(first));
+                            }
+                        }
+                        if let Some(object) = field.as_object() {
+                            info["field_count"] = json!(object.len());
+                            if key == "root" {
+                                info["id_matches_requested_root"] =
+                                    json!(object.get("id").and_then(Value::as_u64) == Some(5));
+                            }
+                        }
+                        if key == "id" {
+                            info["matches_requested_root"] = json!(field.as_u64() == Some(5));
+                        }
+                        fields.insert(key.to_owned(), info);
+                    }
+                }
+                json!({"type": "object", "field_count": record.len(), "fields": fields})
+            } else {
+                json!({"type": kind(value)})
+            }
+        }
+
+        fn parse(body: &[u8]) -> Result<Value, DecodeError> {
+            let value: Value =
+                serde_json::from_slice(body).map_err(|_| DecodeError::InvalidJsonOrShape)?;
+            if value.get("error").is_some_and(|error| !error.is_null())
+                || value.as_array().is_some_and(|rows| {
+                    rows.iter().any(|row| row.get("error").is_some_and(|error| !error.is_null()))
+                })
+            {
+                return Err(DecodeError::UpstreamError);
+            }
+            if !value.is_object() && !value.is_array() {
+                return Err(DecodeError::InvalidJsonOrShape);
+            }
+            Ok(value)
+        }
+
+        assert_eq!(std::env::var("SIMTHO_ENABLE_LIVE").as_deref(), Ok("1"));
+        assert_eq!(std::env::var("SIMTHO_ACCESS_POLICY_REVIEWED").as_deref(), Ok("1"));
+        let client = SimthoClient::for_simtho().unwrap();
+        for (index, path) in ["root/5.json", "definitions.json"].into_iter().enumerate() {
+            if index != 0 {
+                tokio::time::sleep(COOLDOWN).await;
+            }
+            let start = Instant::now();
+            let value = client
+                .fetch(client.client.get(format!("{SEDRA_BASE}{path}")), MAX_SEDRA_BYTES, parse)
+                .await
+                .expect("bounded lookup failed; stop without retry");
+            let mut summary = json!({"endpoint": path, "type": kind(&value),
+                "elapsed_ms": start.elapsed().as_millis()});
+            if let Some(records) = value.as_array() {
+                summary["record_count"] = json!(records.len());
+                summary["sample_shapes"] = json!(records.iter().take(2).map(shape).collect::<Vec<_>>());
+            } else {
+                summary["shape"] = shape(&value);
+            }
+            println!("{}", summary);
+            // Empty/unexpected root response is a stop, not proof of absence.
+            if index == 0 {
+                assert!(value.as_array().is_some_and(|rows| !rows.is_empty()) || value.as_object().is_some_and(|row| !row.is_empty()));
+            }
+        }
+    }
+
     fn request() -> BasicRequest {
         BasicRequest::new("ܡܠܟܐ".into(), 1, 2).unwrap()
     }
