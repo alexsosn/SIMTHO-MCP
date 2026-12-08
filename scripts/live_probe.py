@@ -33,7 +33,7 @@ def sedra_request(mode, query):
 
 
 def summarize_sedra(body, mode, args, elapsed):
-    """Check the documented IV shape independently; emit no record contents."""
+    """Check the observed IV-compatible array shape; emit no record contents."""
     failure = {"ok": False, "error": "unexpected_sedra_shape", "seconds": elapsed}
     if mode not in SEDRA_MODES or not isinstance(body, dict):
         return failure
@@ -48,12 +48,9 @@ def summarize_sedra(body, mode, args, elapsed):
     ):
         return failure
     payload = body.get("payload")
-    if word_mode and isinstance(payload, list):
-        records = payload
-    elif not word_mode and isinstance(payload, dict):
-        records = [payload]
-    else:
+    if not isinstance(payload, list):
         return failure
+    records = payload
     if not records:
         return {"ok": False, "error": "no_probe_records", "seconds": elapsed}
 
