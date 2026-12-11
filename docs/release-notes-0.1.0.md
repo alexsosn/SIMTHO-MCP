@@ -15,14 +15,14 @@ See the [feature matrix](feature-parity.md) and [live evidence](live-validation.
 
 ## Candidate artifacts
 
-Exact candidate commit: `45f79ba75b0e77654f09dfb6ec8caeb101e586b2`.
+Exact candidate commit: `8ac346b` (main `6b74a91` plus the serde_json security update in [#45](https://github.com/alexsosn/SIMTHO-MCP/pull/45)).
 
 | Platform | Verified archive artifact |
 | --- | --- |
-| Linux x86_64 | [15838427056](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47329459914/artifacts/15838427056) |
-| Windows x86_64 | [15838137707](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47329459914/artifacts/15838137707) |
-| macOS Intel x86_64 | [15838512653](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47329459914/artifacts/15838512653) |
-| macOS Apple Silicon | [15838922044](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47329459914/artifacts/15838922044) |
+| Linux x86_64 | [15838427056](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47896212332/artifacts/16093878827) |
+| Windows x86_64 | [15838137707](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47896212332/artifacts/16094662571) |
+| macOS Intel x86_64 | [15838512653](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47896212332/artifacts/16093693634) |
+| macOS Apple Silicon | [15838922044](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47896212332/artifacts/16094497810) |
 
 Artifacts are temporary GitHub Actions outputs, not permanent release downloads. Verify SHA-256 using the bundled checksum. macOS candidates are unsigned and unnotarized, tested on macOS 15 only. See [installation](installation.md).
 
@@ -32,6 +32,10 @@ Live access is experimental and operator-controlled; use one server process, at 
 
 A zero result concerns the exact corpus and query; a retrieval error is not absence. Corpus-local token positions are not persistent scholarly identifiers across corpus versions. Raw lemma/POS annotations are not proven contextually disambiguated. Statistical results use provider definitions; overlapping corpus versions are not independent samples. Browser links do not replay all operation chains; arbitrary context windows and advanced combinations are not verified. Commercial Word Sketch and administrative operations are excluded. Model performance improvement has not been measured by adapter tests.
 
+## Security
+
+`serde_json` is upgraded from 1.0.154 to 1.0.157 for RUSTSEC-2026-0649 (unvalidated `RawValue` from map) and RUSTSEC-2026-0650 (stack overflow parsing untrusted `Value`), published 2026-12-06. The server parses provider JSON, so the second advisory applied to live responses.
+
 ## Validation
 
-110 tests, locked lint/build and offline MCP smoke passed on the exact candidate. Fresh RustSec audit passed. Four native packages passed archive integrity, contents, permissions and extracted executable smoke checks. [Integration review](release-integration.md) records exact runs. Repeat release checks on the final merged commit before tagging.
+On `8ac346b`: 110 tests, locked lint/build and offline MCP smoke passed ([CI](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47896212309)); fresh RustSec audit passed on 2026-12-07 with 1627 advisories loaded and 173 dependencies ([audit](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47896212188)). Four native packages passed ([run](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47896212332)) archive integrity, contents, permissions and extracted executable smoke checks. [Integration review](release-integration.md) records exact runs. Repeat release checks on the final merged commit before tagging.
