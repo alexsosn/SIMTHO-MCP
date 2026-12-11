@@ -5,7 +5,10 @@ edition = "2024"
 description = "Read-only MCP adapter for SIMTHO: The Syriac Thesaurus"
 repository = "https://github.com/alexsosn/SIMTHO-MCP"
 license = "MIT"
-publish = false
+readme = "README.md"
+keywords = ["mcp", "syriac", "corpus", "concordance", "simtho"]
+categories = ["command-line-utilities", "text-processing"]
+include = ["/src/**/*.rs", "/Cargo.toml", "/Cargo.lock", "/README.md", "/LICENSE", "/pyproject.toml", "/tests/fixtures/*.json"]
 
 [dependencies]
 anyhow = "1"

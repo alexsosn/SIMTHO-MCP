@@ -1,6 +1,6 @@
-# SIMTHO-MCP 0.1.0 — draft release notes
+# SIMTHO-MCP 0.1.0
 
-**Unpublished candidate.** Independent Rust MCP adapter for [SIMTHO: The Syriac Thesaurus](https://simtho.bethmardutho.org/), operated by Beth Mardutho. No affiliation or endorsement implied. No corpus files are bundled. Do not distribute or tag until maintainer review and upstream access-policy clarification.
+First release. Independent Rust MCP adapter for [SIMTHO: The Syriac Thesaurus](https://simtho.bethmardutho.org/), operated by Beth Mardutho. No affiliation or endorsement implied. No corpus files are bundled.
 
 ## Research capabilities
 
@@ -13,18 +13,17 @@
 
 See the [feature matrix](feature-parity.md) and [live evidence](live-validation.md) for mode-specific validation. Examples do not imply that every parameter combination is supported.
 
-## Candidate artifacts
+## Install
 
-Exact candidate commit: `8ac346b` (main `6b74a91` plus the serde_json security update in [#45](https://github.com/alexsosn/SIMTHO-MCP/pull/45)).
+From PyPI, as a prebuilt native executable in a platform wheel (Linux x86_64, macOS Apple Silicon and Intel, Windows x86_64):
 
-| Platform | Verified archive artifact |
-| --- | --- |
-| Linux x86_64 | [15838427056](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47896212332/artifacts/16093878827) |
-| Windows x86_64 | [15838137707](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47896212332/artifacts/16094662571) |
-| macOS Intel x86_64 | [15838512653](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47896212332/artifacts/16093693634) |
-| macOS Apple Silicon | [15838922044](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47896212332/artifacts/16094497810) |
+    uvx simtho-mcp --version
 
-Artifacts are temporary GitHub Actions outputs, not permanent release downloads. Verify SHA-256 using the bundled checksum. macOS candidates are unsigned and unnotarized, tested on macOS 15 only. See [installation](installation.md).
+MCP client configuration:
+
+    {"mcpServers": {"simtho": {"command": "uvx", "args": ["simtho-mcp==0.1.0", "--live"]}}}
+
+Without `--live` the server stays offline. From source: `cargo install --locked simtho-mcp` or `cargo install --locked --path .`. Native zip archives with SHA-256 files are attached to the GitHub release. macOS builds are unsigned and not notarized, tested on macOS 15. See [installation](installation.md).
 
 ## Scope and limitations
 
@@ -38,4 +37,4 @@ A zero result concerns the exact corpus and query; a retrieval error is not abse
 
 ## Validation
 
-On `8ac346b`: 110 tests, locked lint/build and offline MCP smoke passed ([CI](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47896212309)); fresh RustSec audit passed on 2026-12-07 with 1627 advisories loaded and 173 dependencies ([audit](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47896212188)). Four native packages passed ([run](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47896212332)) archive integrity, contents, permissions and extracted executable smoke checks. [Integration review](release-integration.md) records exact runs. Repeat release checks on the final merged commit before tagging.
+On `8ac346b`: 110 tests, locked lint/build and offline MCP smoke passed ([CI](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47896212309)); fresh RustSec audit passed on 2026-12-07 with 1627 advisories loaded and 173 dependencies ([audit](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47896212188)). Four native packages passed ([run](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47896212332)) archive integrity, contents, permissions and extracted executable smoke checks. [Integration review](release-integration.md) records exact runs. On 2026-12-07 all 15 tools passed one live end-to-end MCP pass ([record](live-validation.md#release-end-to-end-mcp-pass-2026-12-07)). The tagged release workflow rebuilds, tests and smoke-tests every wheel, the sdist and the native archives from the tagged commit before publishing.
