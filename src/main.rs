@@ -2,11 +2,11 @@ use rmcp::{ServiceExt, transport::stdio};
 use simtho_mcp::{server::Simtho, transport::SimthoClient};
 
 const HELP: &str = "\
-SIMTHO-MCP — local read-only Syriac corpus server
+SIMTHO-MCP — local read-only Syriac corpus and lexical server
 
 Usage: simtho-mcp [--live | --offline | --help | --version]
 
-  --live      Enable bounded live SIMTHO queries (six starts/minute total).
+  --live      Enable bounded live SIMTHO and SEDRA queries (six starts/minute total).
   --offline   Disable upstream access even if legacy environment flags are set.
   --help      Print this help and exit.
   --version   Print version and exit.
@@ -14,7 +14,7 @@ Usage: simtho-mcp [--live | --offline | --help | --version]
 With no arguments, live access is disabled unless both legacy environment
 flags SIMTHO_ENABLE_LIVE and SIMTHO_ACCESS_POLICY_REVIEWED equal 1.
 Server mode uses MCP stdio; no upstream requests occur at startup.
-Use one live process at a time; do not harvest the corpus.
+Use one live process at a time; do not harvest upstream data.
 ";
 
 #[tokio::main]

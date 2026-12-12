@@ -16,6 +16,7 @@ use crate::keywords::{KeywordRequest, KeywordTable, MAX_KEYWORD_BYTES, decode_ke
 use crate::metadata::{
     FULLREF_URL, HitMetadata, MAX_METADATA_BYTES, MetadataRequest, decode_fullref,
 };
+use crate::sedra::{MAX_SEDRA_BYTES, SEDRA_BASE, SedraRequest, decode_sedra};
 use crate::simtho_request::{BasicRequest, CONCORDANCE_URL, FREQUENCY_URL, FrequencyRequest};
 use crate::simtho_response::{SimthoConcordance, decode_concordance};
 use crate::wordlist::{
@@ -77,6 +78,7 @@ pub struct SimthoClient {
     context_endpoint: String,
     wordlist_endpoint: String,
     discovery_base: String,
+    sedra_base: String,
     gate: Arc<Mutex<Gate>>,
 }
 
@@ -121,6 +123,7 @@ impl SimthoClient {
             context_endpoint,
             wordlist_endpoint,
             discovery_base,
+            sedra_base: SEDRA_BASE.to_owned(),
             gate: Arc::new(Mutex::new(Gate::default())),
         })
     }
@@ -258,6 +261,16 @@ impl SimthoClient {
         .await
     }
 
+    /// One SEDRA lookup, sharing the SIMTHO request gate and response bounds.
+    pub async fn sedra(&self, request: &SedraRequest) -> Result<serde_json::Value, TransportError> {
+        let url = request
+            .url(&self.sedra_base)
+            .map_err(|_| TransportError::ClientConfiguration)?;
+        let builder = self.client.get(url);
+        self.fetch(builder, MAX_SEDRA_BYTES, |body| decode_sedra(request, body))
+            .await
+    }
+
     async fn fetch<T>(
         &self,
         builder: RequestBuilder,
@@ -391,7 +404,7 @@ pub(crate) mod tests {
             head.push_str(&String::from_utf8(form).unwrap());
             head
         });
-        let client = SimthoClient::build(
+        let mut client = SimthoClient::build(
             format!("http://{address}/concordance"),
             format!("http://{address}/fullref"),
             format!("http://{address}/freqml"),
@@ -401,6 +414,7 @@ pub(crate) mod tests {
             DEADLINE,
         )
         .unwrap();
+        client.sedra_base = format!("http://{address}/api/");
         (client, handle)
     }
 

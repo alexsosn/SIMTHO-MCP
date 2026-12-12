@@ -9,6 +9,76 @@ import queue
 import subprocess
 import threading
 import time
+from urllib.parse import quote
+
+
+SEDRA_MODES = ("sedra-word", "sedra-lexeme")
+
+
+def sedra_request(mode, query):
+    """Build one explicit SEDRA lookup; never enumerate or follow links."""
+    query = query.strip() if isinstance(query, str) else ""
+    if not query:
+        raise ValueError("An explicit SEDRA query is required")
+    if mode == "sedra-word":
+        return "sedra_lookup_word", {"query": query}
+    if mode == "sedra-lexeme":
+        if not query.isascii() or not query.isdecimal() or len(query) > 20:
+            raise ValueError("A positive numeric SEDRA lexeme ID is required")
+        identifier = int(query)
+        if not 0 < identifier <= 2**64 - 1:
+            raise ValueError("SEDRA lexeme ID out of range")
+        return "sedra_get_lexeme", {"lexeme_id": identifier}
+    raise ValueError("Unknown SEDRA probe mode")
+
+
+def summarize_sedra(body, mode, args, elapsed):
+    """Check the observed IV-compatible array shape; emit no record contents."""
+    failure = {"ok": False, "error": "unexpected_sedra_shape", "seconds": elapsed}
+    if mode not in SEDRA_MODES or not isinstance(body, dict):
+        return failure
+    word_mode = mode == "sedra-word"
+    identifier = args["query"] if word_mode else str(args["lexeme_id"])
+    path = "word" if word_mode else "lexeme"
+    expected_url = "https://sedra.bethmardutho.org/api/" + path + "/" + quote(identifier, safe="") + ".json"
+    if (
+        body.get("provider") != "SEDRA, Beth Mardutho: The Syriac Institute"
+        or body.get("source_url") != expected_url
+        or body.get("data_license") != "CC BY-NC 4.0"
+    ):
+        return failure
+    payload = body.get("payload")
+    if not isinstance(payload, list):
+        return failure
+    records = payload
+    if not records:
+        return {"ok": False, "error": "no_probe_records", "seconds": elapsed}
+
+    def ref_id(record, key):
+        ref = record.get(key)
+        value = ref.get("id") if isinstance(ref, dict) else None
+        return value if type(value) is int and value > 0 else None
+
+    for record in records:
+        if not isinstance(record, dict):
+            return failure
+        syriac = record.get("syriac")
+        if not isinstance(syriac, str) or not syriac.strip():
+            return failure
+        if ref_id(record, "lexeme") is None or (word_mode and ref_id(record, "word") is None):
+            return failure
+    id_verified = None
+    if identifier.isascii() and identifier.isdecimal():
+        key = "word" if word_mode else "lexeme"
+        id_verified = len(records) == 1 and ref_id(records[0], key) == int(identifier)
+        if not id_verified:
+            return {"ok": False, "error": "sedra_id_mismatch", "seconds": elapsed}
+    return {
+        "ok": True, "seconds": elapsed, "mode": mode,
+        "records": len(records),
+        "unique_lexemes": len({ref_id(record, "lexeme") for record in records}),
+        "id_verified": id_verified,
+    }
 
 
 def probe(binary, query, mode):
@@ -57,7 +127,9 @@ def probe(binary, query, mode):
             })
             if "Live access configured" not in status["content"][0]["text"]:
                 raise RuntimeError("Live access is not configured")
-            if mode == "frequency":
+            if mode in SEDRA_MODES:
+                name, args = sedra_request(mode, query)
+            elif mode == "frequency":
                 name, args = "simtho_frequency", {
                     "cql": query, "attributes": ["document_id", "word"],
                     "page": 1, "limit": 5,
@@ -66,7 +138,7 @@ def probe(binary, query, mode):
                 name, args = "simtho_search_cql", {"cql": query}
             else:
                 name, args = "simtho_search", {"text": query}
-            if mode != "frequency":
+            if mode in ("basic", "cql"):
                 args.update(page=1, page_size=1)
             started = time.monotonic()
             result = request(3, "tools/call", {"name": name, "arguments": args})
@@ -74,6 +146,8 @@ def probe(binary, query, mode):
             body = json.loads(result["content"][0]["text"])
             if result.get("isError"):
                 return {"ok": False, "error": body.get("error"), "seconds": elapsed}
+            if mode in SEDRA_MODES:
+                return summarize_sedra(body, mode, args, elapsed)
             if mode == "frequency":
                 return {
                     "ok": True, "seconds": elapsed, "corpus": body["corpus"],
@@ -116,10 +190,17 @@ def probe(binary, query, mode):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("binary")
-    parser.add_argument("--query", default="ܕܪܕ")
-    parser.add_argument("--mode", choices=["basic", "cql", "frequency"], default="basic")
+    parser.add_argument("--query")
+    parser.add_argument("--mode", choices=["basic", "cql", "frequency", *SEDRA_MODES], default="basic")
     parser.add_argument("--confirm-reviewed-access", action="store_true")
     args = parser.parse_args()
+    if args.mode in SEDRA_MODES:
+        try:
+            sedra_request(args.mode, args.query)
+        except ValueError as exc:
+            parser.error(str(exc))
+    elif args.query is None:
+        args.query = "ܕܪܕ"
     if args.mode == "frequency" and args.query == "ܕܪܕ":
         parser.error("Frequency mode requires an explicit selective CQL query.")
     if not args.confirm_reviewed_access or any(

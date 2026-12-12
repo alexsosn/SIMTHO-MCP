@@ -57,9 +57,32 @@ Other tools (details below):
 - `simtho_collocations`: window counts and association scores.
 - `simtho_keywords`: selective cross-version comparison.
 
-The complete candidate exposes 15 tools; only status, static corpus info and preview work offline. See [feature coverage](docs/feature-parity.md), [live evidence](docs/live-validation.md) and [release integration checklist](docs/release-integration.md) before relying on unverified option combinations.
+The candidate exposes 17 tools (15 SIMTHO and 2 SEDRA); only status, static corpus info and preview work without live access. See [feature coverage](docs/feature-parity.md), [live evidence](docs/live-validation.md) and [release integration checklist](docs/release-integration.md) before relying on unverified option combinations.
 
 Search tools return structured JSON as MCP text content with reported counts, effective queries, unmodified segments, references and IIIF URLs. The machine-readable result coverage distinguishes a returned subset from all reported hits or unknown coverage. Even all reported hits are limited to the exact corpus and query. `page_navigation` gives an explicit next-page hint only for a full returned page with a known finished count and within local bounds. An empty later page is not a zero-attestation result. `reported_zero` denotes an explicit finished zero in both provider counts on page one. The observed empty response omits the size-limit field; `result_coverage` remains `unknown` when that field is missing. This is not a proof of global non-attestation. No automatic navigation. Each returned hit has a source locator with corpus ID, doc.id (if unambiguous), corpus-local token position and recognized SIMTHO IIIF pixel crops. The scan identifier is not the printed page number; full bibliography remains unverified. Possible duplicate groups are hints; all corpus occurrences are retained. Offline calls return an explicit tool error.
+
+### SEDRA lexical lookup (experimental)
+
+The same executable exposes two additional tools, ported from the [Agora Python SEDRA plugin](https://github.com/alexsosn/Agora/tree/main/plugins/sedra):
+
+- `sedra_lookup_word`: `{"query":"ܐܒܪܐ"}` or `{"query":"30862"}`. One Syriac spelling or positive decimal word ID; surrounding whitespace is trimmed, vocalization preserved. The bounded Rust port rejects non-Syriac, punctuation and multiword input that the Python wrapper previously passed through.
+- `sedra_get_lexeme`: `{"lexeme_id":42}`. Positive integer SEDRA lexeme ID, not a SIMTHO position or SEDRA word ID.
+
+Both require the same explicit live opt-in and share the existing request gate (six starts/minute total across SIMTHO and SEDRA). Each performs one GET to the fixed [SEDRA IV-compatible API](https://sedra.bethmardutho.org/pages/api-docs.html), currently backed by SEDRA V. Returns the original JSON array under `payload`, with source URL, provider and data license. Both routes were observed returning arrays; a nonempty numeric-ID response must contain exactly one record and the matching nested ID. Records require a nonempty Syriac spelling and a positive nested lexeme ID, plus a word ID on the word route. Unknown fields are retained. No inferred disambiguation, cross-resource ID mapping, automatic follow-up or pinned data version. The 1 MiB cap rejects oversized responses rather than silently truncating them. Empty arrays are explicit upstream responses, not evidence of lexicon or corpus absence. HTTP, decoding and identity failures are errors. Numeric word lookup was verified in [live MCP run 48109020388](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/48109020388); [shape-only run 48126745979](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/48126745979) established that lexeme lookup also returns a singleton array with matching nested ID. [Strict live MCP replay 48127415999](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/48127415999) passed lexeme ID 1, consonantal ܡܠܟܐ (4 records, 2 lexeme IDs), partially vocalized ܐܶܒܪܐ (3 records, 2 lexeme IDs), and fully vocalized ܐܰܒܳܪܳܐ (1 record, 1 lexeme ID). These are observed candidate counts, not a proof of matching or lexical completeness for all spellings; the server does not normalize or disambiguate them. All four calls were paced at least 10 seconds apart; no lexical record content was logged.
+
+Data: SEDRA, edited by George A. Kiraz and James Bennett, Beth Mardutho: The Syriac Institute, CC BY-NC 4.0. No data is bundled. For full/offline datasets use the provider's [versioned bulk downloads](https://sedra.bethmardutho.org/pages/downloads.html), not per-ID requests. The existing Agora Python plugin remains available until migration is validated.
+
+Developer-only live diagnostics (not invoked by ordinary CI). Run one command at a time with the reviewed-access flags; leave at least 10 seconds between request starts across all clients and stop on failure/refusal:
+
+```sh
+SIMTHO_ENABLE_LIVE=1 SIMTHO_ACCESS_POLICY_REVIEWED=1 \
+  python3 scripts/live_probe.py target/debug/simtho-mcp --mode sedra-word --query 100 --confirm-reviewed-access
+# A separate paced invocation, after the first succeeds:
+SIMTHO_ENABLE_LIVE=1 SIMTHO_ACCESS_POLICY_REVIEWED=1 \
+  python3 scripts/live_probe.py target/debug/simtho-mcp --mode sedra-lexeme --query 1 --confirm-reviewed-access
+```
+
+The diagnostic checks the observed IV-compatible array structure (nested word/lexeme IDs for words, matching nested lexeme ID for a lexeme), provenance and nonempty records for known examples, emitting only counts, timing and validation flags. The historical [OpenAPI schema](https://apis.guru/apis/bethmardutho.org) is contract evidence, not proof of current deployment behavior. An unexpected shape or contradictory numeric ID fails both the Rust decoder and the diagnostic; successful responses retain original fields and candidate order. Python is used solely for optional developer diagnostics and offline stdio smoke testing; the installed executable has no Python runtime dependency.
 
 ### Experimental operator-controlled access
 
