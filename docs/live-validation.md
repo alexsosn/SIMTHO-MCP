@@ -137,3 +137,28 @@ One local `--live` process on macOS 15 Intel, using the verified CI archive of `
 | simtho_search | nonexistent word | reported_zero true, 0 hits, 1.43 s |
 
 The exact-word count 31 matches the 2026-12-03 keyword diagnostic. The earlier basic-search figure of 38 is a different query mode, not a regression.
+
+## Release candidate re-check on `e5f6bb7`, 2026-12-12
+
+Repeat of the 2026-12-07 pass on the current release head, which differs from `8ac346b` only in packaging, docs and lockfile (serde 1.0.229 → 1.0.230). One local `--live` process on macOS 15.7.9 Intel, using the CI archive `simtho-mcp-0.1.0-x86_64-apple-darwin.zip` from [Native release candidates 48965760400](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/48965760400) (SHA-256 `6cc828716f7706c14fe53d904b2ac9fdbc6e718644d76251541f276fb1f7ab0f`, matching its checksum file). Before any live call, locally on stable Rust 1.100.1: rustfmt, Clippy with `-D warnings`, 110 tests, locked build and the stdio smoke test passed; the smoke test also passed on the CI archive. Of 49 edge-case argument sets tried in `--offline` mode, 46 out-of-range or malformed ones were rejected locally with no network request; the other three were valid (two query previews and one basic query, which offline mode refused as live-disabled). Typed literal modes accept only Syriac letters and marks, so quotes or brackets cannot enter generated CQL.
+
+Two serialized batches, 22 live calls in total, at least 12 s apart, one request in flight. No refusal, retry, 401/403/429/503 or overload signal. Raw responses were inspected locally and then deleted; no corpus text kept.
+
+Batch 1 repeated the 2026-12-07 requests. All 15 tools passed; every count matches the earlier record: 3 corpora (API open-5.63.9, Manatee 2.36.7-open-2.223.6); V4 26,748,277 tokens, 1,677 documents; word ܕܪܕ 31 reported occurrences (subset, next page 2); Nars:Hom CQL 5; fullref 54 fields; context 3 segments; frequency 17 rows/31; wordlist 263 rows; metadata value frequency 2; 2 catalogue records; collocation concordance size 31; V4/V3b keywords 31/20; nonexistent word reported_zero true with coverage unknown (the provider omits the size limit on zero, as tested).
+
+Batch 2 covered options not previously replayed through MCP:
+
+| Tool | Request | Result |
+|---|---|---|
+| simtho_search | reduced_word ܕܪܕ, page 2, page_size 2 | 34 reported (matches 2026-12-03 lc count), offset 2, previous 1, next 3, 1.43 s |
+| simtho_wordlist | lemma ܕܪܕ.*, limit 5 | 143 rows, total 892, 5 returned, 1.36 s |
+| simtho_wordlist | reduced_word ܕܪܕ.*, frequency 10–100 | 25 rows, all returned frequencies within range, 1.27 s |
+| simtho_collocations | `[word="ܕܪܕ"]`, lemma, sort mi, min_cooccurrence 2 | 5 rows, non-increasing MI, all cooccurrence ≥ 2, coverage unknown, 1.50 s |
+| simtho_keywords | V3b vs V2, ܕܪܕ.* | 5 rows, non-increasing score, both consistency flags true, 2.40 s |
+| simtho_frequency | V2 `[word="ܕܪܕ"]` by document_id, word | 7 rows, total 12, 1.42 s |
+| simtho_metadata_values | working_title Homilies | 1 row, frequency 2, all returned, 1.28 s |
+| simtho_search_cql | V2 `[word="ܕܪܕ"]`, page_size 3 | 12 reported (matches 2026-12-03 legacy count), locators carry simthoV2, 1.01 s |
+| simtho_get_context | V2 locator, 5/5 tokens | 3 segments, corpus simthoV2, 1.30 s |
+| simtho_hit_metadata | same V2 locator | 46 fields (matches 2026-12-03 legacy count), 2.50 s |
+
+No defects found; no code or test change was needed. Each row verifies one request, not the whole mode. Browser replay, arbitrary context windows, combined filters and statistical semantics remain unverified.
