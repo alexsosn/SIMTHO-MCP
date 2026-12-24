@@ -147,3 +147,19 @@ fn oversized_response_is_rejected_not_truncated() {
         Err(DecodeError::Oversized)
     );
 }
+
+#[test]
+fn rejects_records_without_a_syriac_letter_on_both_routes() {
+    for invalid in ["N/A", "123", "ܰ", "   "] {
+        let payload = json!([{"word":{"id":100},"lexeme":{"id":1},"syriac":invalid}]);
+        for request in [
+            SedraRequest::word("100").unwrap(),
+            SedraRequest::lexeme(1).unwrap(),
+        ] {
+            assert_eq!(
+                decode_sedra(&request, payload.to_string().as_bytes()),
+                Err(DecodeError::InvalidJsonOrShape)
+            );
+        }
+    }
+}

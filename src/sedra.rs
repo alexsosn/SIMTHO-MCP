@@ -96,7 +96,7 @@ pub fn decode_sedra(request: &SedraRequest, bytes: &[u8]) -> Result<Value, Decod
         if !record
             .get("syriac")
             .and_then(Value::as_str)
-            .is_some_and(|text| !text.trim().is_empty())
+            .is_some_and(|text| text.chars().any(is_syriac_letter))
         {
             return Err(DecodeError::InvalidJsonOrShape);
         }

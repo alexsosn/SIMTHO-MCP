@@ -25,6 +25,10 @@ def test_sedra_probe_contract():
     result = summarize_sedra(word, "sedra-word", args, 0.1)
     assert result["ok"] and result["records"] == 1 and result["id_verified"], result
     assert "SYNTHETIC" not in json.dumps(result) and "payload" not in result
+    for invalid in ("N/A", "123", "ܰ", "   "):
+        word["payload"][0]["syriac"] = invalid
+        assert not summarize_sedra(word, "sedra-word", args, 0.1)["ok"]
+    word["payload"][0]["syriac"] = "ܐܒܪܐ"
     word["payload"][0]["word"]["id"] = 101
     assert not summarize_sedra(word, "sedra-word", args, 0.1)["ok"]
     word["payload"] = []
