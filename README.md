@@ -6,7 +6,7 @@ A Rust MCP adapter for [SIMTHO: The Syriac Thesaurus](https://simtho.bethmarduth
 
 ## Installation
 
-The published 0.1.0 package provides 15 SIMTHO tools. For the additional SEDRA tools described below, build this branch from source.
+The published 0.1.0 package provides 15 SIMTHO tools. For SEDRA and `simtho_live_status`, build this branch from source.
 
 From PyPI (prebuilt native executable, no Rust needed):
 

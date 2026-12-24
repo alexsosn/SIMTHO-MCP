@@ -1172,7 +1172,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn mcp_protocol_routes_search_to_http_and_returns_evidence() {
+    async fn mcp_search_returns_evidence_and_shares_cooldown_with_sedra() {
         let (client, http_server) = fixed(
             "200 OK",
             include_bytes!("../tests/fixtures/synthetic_simtho.json").to_vec(),
@@ -1203,17 +1203,29 @@ mod tests {
                 }),
                 serde_json::json!({
                     "jsonrpc": "2.0", "id": 3, "method": "tools/call",
+                    "params": {"name": "simtho_live_status", "arguments": {}}
+                }),
+                serde_json::json!({
+                    "jsonrpc": "2.0", "id": 4, "method": "tools/call",
                     "params": {
                         "name": "simtho_search",
                         "arguments": {"text": "ܡܠܟܐ", "page_size": 2}
                     }
                 }),
                 serde_json::json!({
-                    "jsonrpc": "2.0", "id": 4, "method": "tools/call",
+                    "jsonrpc": "2.0", "id": 5, "method": "tools/call",
                     "params": {
                         "name": "simtho_search",
                         "arguments": {"text": "ܡܠܟܐ", "page_size": 1000}
                     }
+                }),
+                serde_json::json!({
+                    "jsonrpc": "2.0", "id": 6, "method": "tools/call",
+                    "params": {"name": "simtho_live_status", "arguments": {}}
+                }),
+                serde_json::json!({
+                    "jsonrpc": "2.0", "id": 7, "method": "tools/call",
+                    "params": {"name": "sedra_get_lexeme", "arguments": {"lexeme_id": 42}}
                 }),
             ];
             for message in requests {
@@ -1244,7 +1256,7 @@ mod tests {
                             .iter()
                             .any(|tool| tool["name"] == "simtho_search")
                     ),
-                    3 => {
+                    4 => {
                         assert_ne!(result["isError"], true);
                         let body: serde_json::Value =
                             serde_json::from_str(result["content"][0]["text"].as_str().unwrap())
@@ -1257,13 +1269,35 @@ mod tests {
                             serde_json::json!([42, 84])
                         );
                     }
-                    4 => {
+                    5 => {
                         assert_eq!(result["isError"], true);
                         let body: serde_json::Value =
                             serde_json::from_str(result["content"][0]["text"].as_str().unwrap())
                                 .unwrap();
                         assert_eq!(body["error"], "invalid_query");
                         assert!(body.get("returned_hits").is_none());
+                    }
+                    3 | 6 => {
+                        let body: serde_json::Value =
+                            serde_json::from_str(result["content"][0]["text"].as_str().unwrap())
+                                .unwrap();
+
+                        assert_ne!(result["isError"], true);
+                        assert_eq!(body["provider_availability_checked"], false);
+                        if id == 3 {
+                            assert_eq!(body["state"], "ready");
+                            assert!(body.get("remaining_ms").is_none());
+                        } else {
+                            assert_eq!(body["state"], "cooldown");
+                            assert!((1..=10_000).contains(&body["remaining_ms"].as_u64().unwrap()));
+                        }
+                    }
+                    7 => {
+                        assert_eq!(result["isError"], true);
+                        let body: serde_json::Value =
+                            serde_json::from_str(result["content"][0]["text"].as_str().unwrap())
+                                .unwrap();
+                        assert_eq!(body["error"], "local_throttle");
                     }
                     _ => unreachable!(),
                 }

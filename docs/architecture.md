@@ -2,12 +2,14 @@
 
 Decision: use official Rust MCP SDK (rmcp 3.x), Tokio, typed Serde/Schemars contracts, local stdio first. No remote service or auth until the upstream adapter is proven. Avoid premature multi-crate abstractions.
 
-Current development candidate: pure query construction, a common bounded reqwest transport, typed decoders, and 15 MCP tools. Offline status/profile/preview do not call the provider. Live retrieval uses the same fixed-host gate across all routes, preserving request identity, provider counts and corpus-local provenance. The stack is not merged into main. See [feature coverage](feature-parity.md) and [live validation](live-validation.md) for mode-specific evidence; generic wire format is not proof of deployed compatibility.
+The source build exposes 18 MCP tools, including two SEDRA lookups and four local operations. The 0.1.0 release has 15 tools. The shared HTTP client enforces a single request budget across both fixed origins. See [feature coverage](feature-parity.md) and [live validation](live-validation.md) for SIMTHO evidence.
+
+`simtho_status` reports startup configuration. `simtho_live_status` reads the process-local gate without waiting, reserving a request or contacting either service. A missing client reports `offline`, lock contention reports `busy`, and an acquired gate reports `stopped`, `cooldown` or `ready` in that priority order. Only cooldown includes `remaining_ms`, rounded up. A ready snapshot cannot guarantee provider availability or reserve the next call.
 
 Implemented layers:
 
 - query: word/lemma/phrase and bounded expert CQL, schema-aware normalization
-- upstream: Bonito transport behind an injectable interface, fixed allowlisted provider, no redirect to other hosts, bounded request/response, single concurrency, timeouts, respect Retry-After
+- upstream: Bonito and SEDRA transport, fixed allowlisted providers, no redirect to other hosts, bounded request/response, single concurrency, timeouts, respect Retry-After
 - domain: typed concordance records with corpus/version, query, total count (optional), page/truncation, left/match/right, source metadata and exact locators if provided
 - server: rmcp tools, structured tool errors, no raw HTML or upstream instructions interpreted as commands
 - tests: synthetic JSON response fixtures, mock transport and stdio integration, explicit opt-in limited live validation
