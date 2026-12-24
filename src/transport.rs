@@ -335,7 +335,9 @@ impl SimthoClient {
         if status.is_redirection() {
             return Err(TransportError::Redirect);
         }
-        if !status.is_success() {
+        // These JSON routes expect a complete response. A partial body can
+        // itself be valid JSON, including an apparently empty array.
+        if status != StatusCode::OK {
             // Pause the entire client on upstream overload, not just this route.
             if status == StatusCode::SERVICE_UNAVAILABLE {
                 gate.stopped = true;
@@ -498,6 +500,15 @@ pub(crate) mod tests {
             body.len()
         );
         mock(status, &headers, body, Duration::ZERO)
+    }
+
+    #[tokio::test]
+    async fn partial_sedra_response_cannot_establish_an_empty_result() {
+        let (client, server) = fixed("206 Partial Content", b"[]".to_vec(), "");
+        let request = SedraRequest::word("ܡܠܟܐ").unwrap();
+        let result = client.sedra(&request).await;
+        server.join().unwrap();
+        assert_eq!(result, Err(TransportError::HttpStatus(206)));
     }
 
     #[tokio::test]
