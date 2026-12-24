@@ -6,12 +6,14 @@ import argparse
 import json
 import os
 import queue
+import re
 import subprocess
 import threading
 import time
 from urllib.parse import quote
 
 
+SYRIAC_LETTER = re.compile(r"[\u0710\u0712-\u072f\u074d-\u074f\u0860-\u086a]")
 SEDRA_MODES = ("sedra-word", "sedra-lexeme")
 
 
@@ -63,7 +65,7 @@ def summarize_sedra(body, mode, args, elapsed):
         if not isinstance(record, dict):
             return failure
         syriac = record.get("syriac")
-        if not isinstance(syriac, str) or not syriac.strip():
+        if not isinstance(syriac, str) or not SYRIAC_LETTER.search(syriac):
             return failure
         if ref_id(record, "lexeme") is None or (word_mode and ref_id(record, "word") is None):
             return failure
