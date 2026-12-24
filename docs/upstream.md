@@ -25,6 +25,13 @@ No corpus dump, real textual fixtures or caching by default. Keep synthetic fixt
 
 No live traffic from ordinary CI.
 
-The transport draft uses reqwest with no cookies, proxies, redirects or retries; one shared client per MCP process, a non-queuing request gate, a ten-second start-to-start interval and a hard stop on 401/403/429/503. Retry-After is reported, not automatically acted on. Default tests use synthetic responses on loopback only; no provider requests. Live diagnostics verified basic/CQL search, metadata, frequency, extended context and lexical display; individual combinations remain to be tested. Search handlers are wired but disabled by default; only the local operator can opt in via `--live` or both documented legacy environment variables under the bounded development policy. No network request is performed by startup. The opt-in is an acknowledgment, not provider authorization.
+The transport uses reqwest with no cookies, proxies, redirects or retries; one shared client per MCP process, a non-queuing request gate, a ten-second start-to-start interval and a hard stop on 401/403/429/503. Retry-After is reported, not automatically acted on. Default tests use synthetic responses on loopback only; no provider requests. Live diagnostics verified basic/CQL search, metadata, frequency, extended context and lexical display; individual combinations remain to be tested. Search handlers are wired but disabled by default; only the local operator can opt in via `--live` or both documented legacy environment variables under the bounded development policy. No network request is performed by startup. The opt-in is an acknowledgment, not provider authorization.
 
 Public-source review (2026-12-02): https://simtho.bethmardutho.org/ lists all versions as free corpora. The project lead discusses future interoperability and copyright restrictions in https://digitalorientalist.com/2021/04/13/ongoing-projects-in-beth-mardutho-the-syriac-digital-humanities-an-interview-with-george-a-kiraz-part-5/ . No specific automated-access terms were located; do not infer blanket permission or prohibition from these sources. Further bounded diagnostics are documented in live-validation.md. Broader automation and redistribution are outside the development policy.
+
+
+## SEDRA lexical requests
+
+The same process and request limits cover both SIMTHO and SEDRA. Each explicit lookup uses one GET under `https://sedra.bethmardutho.org/api/` for a word or lexeme. Both routes use the same stop state as corpus searches. A refusal from either service stops requests to both for operator review. Never use a second client to bypass this limit.
+
+SEDRA IDs and corpus token positions belong to separate namespaces. Preserve the upstream candidate order and attribution. See the [lookup contract and validation record](../README.md#sedra-lexical-lookup-experimental) for input limits, licensing and evidence.

@@ -1,6 +1,6 @@
-# Release readiness — development stack, 2026-12-04
+# Release readiness — 0.1.0
 
-This is a review snapshot of 4bf8feea377b7c3e6a7aaf055ead63326e863c8b, not a released version or maintainer approval. Current Cargo version is 0.1.0; the development stack exposes 15 tools.
+Release checklist for version 0.1.0 (15 tools). The 2026-12-04 evidence below refers to the pre-release stack at 4bf8fee.
 
 ## Evidence already obtained
 
@@ -26,13 +26,19 @@ The cumulative integration proposal and exact ancestry are described in [release
 
 Do not merge or publish autonomously. Maintainer can choose staged review/merge of the stack or a single cumulative integration review; preserve ancestry and evidence, avoid duplicate application. Do not equate draft PR green status with approval.
 
+## Post-merge security update, 2026-12-07
+
+The scheduled RustSec audit on main `6b74a91` failed ([47854596813](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47854596813)) on serde_json 1.0.154 (RUSTSEC-2026-0649, RUSTSEC-2026-0650). [#45](https://github.com/alexsosn/SIMTHO-MCP/pull/45) upgrades it to 1.0.157 with an unchanged dependency set. On `8ac346b`: locked CI with 110 tests ([47896212309](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47896212309)), fresh RustSec ([47896212188](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47896212188)) and four native archive checks ([47896212332](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47896212332)) passed. A code review of the transport and decoders found no panics on provider data, unbounded reads or unchecked arithmetic on provider values.
+
 ## Remaining release gates
 
-- [ ] Maintainer review and explicit merge approval; integrate current heads and resolve conflicts.
-- [ ] Run locked CI, a fresh RustSec audit and four native builds on the exact integrated release commit, verify archive checksums and smoke results.
-- [ ] Confirm intended version, release notes, packaging and user-facing instructions; artifact signing/notarization and older macOS compatibility are not established.
-- [ ] Confirm upstream access policy for public distribution/use. Bounded development approval and free public search do not establish blanket automated-access or redistribution permission. Explicit operator opt-in, one process, six starts per minute total, one request in flight, no retries or harvesting remain mandatory.
-- [ ] Review remaining candidate options and disclose limits. Optional advanced parity is not required for a narrowly scoped release if explicitly excluded: unverified browser replay, arbitrary context windows and combined filters, broader wildcard/regex and legacy combinations, relative-frequency semantics, and unavailable commercial/parallel/subcorpus features. No claim of contextual lemma/POS disambiguation.
-- [ ] Keep benchmark evaluation separate; the corpus adapter checks do not establish improvement over a model baseline.
+- [x] Maintainer review and merge of the cumulative candidate (#44, merged 2026-12-04).
+- [ ] Maintainer review and merge of the serde_json security update (#45).
+- [ ] Release workflow (`release.yml`) on the `v0.1.0` tag: locked checks, crate dry run, four platform wheels installed and smoke-tested, sdist built from scratch, native archives verified, then PyPI trusted publishing (environment `pypi`) and GitHub release.
+- [x] Live end-to-end MCP pass of all 15 tools, 2026-12-07 ([record](live-validation.md#release-end-to-end-mcp-pass-2026-12-07)).
+- [x] Version 0.1.0, release notes, PyPI/crates.io packaging and installation instructions. Signing/notarization and older macOS compatibility are not established and are disclosed.
+- [x] Maintainer decided on 2026-12-07 to publish with the limits below disclosed. No provider-specific automated-access terms have been located; this is not a claim of provider permission. Bounded development approval and free public search do not establish blanket automated-access or redistribution permission. Explicit operator opt-in, one process, six starts per minute total, one request in flight, no retries or harvesting remain mandatory.
+- [x] Review remaining candidate options and disclose limits. Optional advanced parity is not required for a narrowly scoped release if explicitly excluded: unverified browser replay, arbitrary context windows and combined filters, broader wildcard/regex and legacy combinations, relative-frequency semantics, and unavailable commercial/parallel/subcorpus features. No claim of contextual lemma/POS disambiguation.
+- [x] Keep benchmark evaluation separate; the corpus adapter checks do not establish improvement over a model baseline.
 
 No additional upstream traffic is needed for review of this snapshot. Ordinary CI remains offline.
