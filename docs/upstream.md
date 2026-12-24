@@ -35,3 +35,11 @@ Public-source review (2026-12-02): https://simtho.bethmardutho.org/ lists all ve
 The same process and request limits cover both SIMTHO and SEDRA. Each explicit lookup uses one GET under `https://sedra.bethmardutho.org/api/` for a word or lexeme. Both routes use the same stop state as corpus searches. A refusal from either service stops requests to both for operator review. Never use a second client to bypass this limit.
 
 SEDRA IDs and corpus token positions belong to separate namespaces. Preserve the upstream candidate order and attribution. See the [lookup contract and validation record](../README.md#sedra-lexical-lookup-experimental) for input limits, licensing and evidence.
+
+### MCP research session, 2026-12-24
+
+A local stdio client tested the combined branches at 7b84c0c with seven sequential live requests, at least ten seconds between starts. SEDRA returned four records with two distinct lexeme IDs for ܡܠܟܐ. One selected lexeme and a separate word-ID lookup agreed with the original nested IDs. A vocalized lookup for ܐܰܒܳܪܳܐ returned one candidate. These observations do not establish completeness or contextual disambiguation.
+
+SIMTHO V4 reduced-word search for ܡܠܟܐ reported 37,868 occurrences and returned two requested hits. The first hit's position led to three context segments and its document locator to 54 metadata fields. No passages or lexical records were stored. The spelling connects the searches, without equating corpus positions and dictionary IDs.
+
+The shared client requires HTTP 200 for complete JSON responses. Synthetic tests cover partial HTTP 206 with a valid empty array and upstream errors inside otherwise well-formed records.

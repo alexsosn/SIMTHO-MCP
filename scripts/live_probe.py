@@ -62,7 +62,7 @@ def summarize_sedra(body, mode, args, elapsed):
         return value if type(value) is int and value > 0 else None
 
     for record in records:
-        if not isinstance(record, dict):
+        if not isinstance(record, dict) or record.get("error") is not None:
             return failure
         syriac = record.get("syriac")
         if not isinstance(syriac, str) or not SYRIAC_LETTER.search(syriac):
