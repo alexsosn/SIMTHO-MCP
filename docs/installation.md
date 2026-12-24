@@ -2,6 +2,25 @@
 
 SIMTHO-MCP runs locally and accesses Beth Mardutho's public SIMTHO interface on demand. No API key, account or corpus download is required for the currently verified routes. The corpus is live; offline mode supports only status, corpus information and query previews.
 
+## Install from PyPI (recommended)
+
+Install [uv](https://docs.astral.sh/uv/), then:
+
+    uvx simtho-mcp --version
+
+The PyPI wheels contain the native executable only. No Python code runs and no Rust toolchain is needed. Wheels exist for Linux x86_64 (manylinux), macOS Apple Silicon and Intel, and Windows x86_64. On other platforms pip/uv builds from the sdist, which needs stable Rust.
+
+MCP client configuration with uvx and an explicit live opt-in:
+
+    {
+      "mcpServers": {
+        "simtho": {
+          "command": "uvx",
+          "args": ["simtho-mcp==0.1.0", "--live"]
+        }
+      }
+    }
+
 ## Source installation
 
 Install stable Rust from https://rustup.rs/ and clone this repository. Check out the reviewed release or commit you intend to use, then run:
@@ -9,16 +28,16 @@ Install stable Rust from https://rustup.rs/ and clone this repository. Check out
     cargo install --locked --path .
     simtho-mcp --version
 
-Cargo normally installs under ~/.cargo/bin (Unix) or %USERPROFILE%\.cargo\bin (Windows). Use the actual absolute executable path in your MCP client. The package is not published to crates.io. Before the first release, use a reviewed source checkout; do not assume main already includes all tools.
+Cargo normally installs under ~/.cargo/bin (Unix) or %USERPROFILE%\.cargo\bin (Windows). Use the actual absolute executable path in your MCP client. A released version can also be installed with `cargo install --locked simtho-mcp` once it is on crates.io.
 
-## Candidate binaries
+## Native archives
 
-The release-candidate workflow builds native archives on Linux x86_64, macOS arm64 and Intel x86_64, and Windows x86_64. Download the matching artifact from a successful GitHub Actions run (or an approved release when available), extract the archive and verify SHA-256 against its .sha256 file. On Unix, mark the binary executable if extraction did not preserve permissions:
+Each GitHub release attaches native zip archives with SHA-256 files, built from the same executables as the PyPI wheels. The release-candidate workflow builds the same archives on Linux x86_64, macOS arm64 and Intel x86_64, and Windows x86_64. Download the matching artifact from a successful GitHub Actions run (or an approved release when available), extract the archive and verify SHA-256 against its .sha256 file. On Unix, mark the binary executable if extraction did not preserve permissions:
 
     chmod +x simtho-mcp
     ./simtho-mcp --version
 
-For Intel Macs select x86_64-apple-darwin; for Apple Silicon select aarch64-apple-darwin. Check your architecture with uname -m. The native Intel candidate is tested on macOS 15; older macOS compatibility is not yet verified. The integrated 15-tool candidate at `45f79ba` passed all four native builds and extracted-archive smoke tests in [run 47329459914](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47329459914) (artifacts have limited retention). Select the matching archive in the run's Artifacts section. See release-readiness.md for integration gates. On Windows use simtho-mcp.exe. On macOS, local Gatekeeper policy may require a trusted source build; these candidate archives are not signed or notarized. Do not bypass platform security warnings without verifying provenance. These are native candidate builds, not a guarantee of compatibility with every OS version. The integration workflow additionally verifies the archive checksum and exact contents and runs offline MCP smoke on the extracted executable before upload.
+For Intel Macs select x86_64-apple-darwin; for Apple Silicon select aarch64-apple-darwin. Check your architecture with uname -m. The native Intel candidate is tested on macOS 15; older macOS compatibility is not yet verified. The 15-tool candidate at `8ac346b` passed all four native builds and extracted-archive smoke tests in [run 47896212332](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47896212332) (artifacts have limited retention). Select the matching archive in the run's Artifacts section. See release-readiness.md for integration gates. On Windows use simtho-mcp.exe. On macOS, local Gatekeeper policy may require a trusted source build; these candidate archives are not signed or notarized. Do not bypass platform security warnings without verifying provenance. These are native candidate builds, not a guarantee of compatibility with every OS version. The integration workflow additionally verifies the archive checksum and exact contents and runs offline MCP smoke on the extracted executable before upload.
 
 ## Configure an MCP client
 
