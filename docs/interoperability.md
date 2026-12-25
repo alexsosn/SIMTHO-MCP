@@ -1,6 +1,20 @@
 # Working with CAL-MCP
 
-Status, 2026-12-25: the parts marked **done** are in SIMTHO-MCP 0.2.0. The rest is a proposal and needs agreement in both repositories. Use CAL-MCP 0.5.1 or newer: older converters leave out Syriac vowels.
+[CAL-MCP](https://github.com/alexsosn/CAL-MCP) gives your assistant the Comprehensive Aramaic Lexicon (CAL). Add it next to SIMTHO-MCP, version 0.5.1 or newer, and you can move between the two in one conversation:
+
+- "Find ܐܣܛܠܐ in SIMTHO, then show me what CAL says about this word."
+- "Take CAL's entry for *mlk* 'king' and find examples in Syriac literature."
+- "Which SEDRA entries could match this CAL entry? Show the meanings from both."
+
+The assistant converts the spelling, because CAL writes Aramaic in its own Roman letters. Nothing else needs setting up.
+
+**A matching spelling is a suggestion, not proof.** Different words can be spelled alike: about one in five SEDRA entries shares its consonants with another. Compare the meaning and the part of speech before you treat a CAL entry and a SEDRA entry as the same word. Report counts from CAL and SIMTHO separately, because the two include some of the same works.
+
+The rest of this page is for developers.
+
+## Status
+
+2026-12-25: the parts marked **done** are in SIMTHO-MCP 0.2.0. The rest is a proposal and needs agreement in both repositories.
 
 **Goal.** A researcher can start in CAL, SEDRA or SIMTHO and carry a word, a dictionary entry or a passage into the other two, always seeing which source said what.
 
@@ -84,7 +98,10 @@ Each server keeps its own limits, and neither relaxes them for the other. SIMTHO
 | Namespaced identifiers and `links` in lookup results | both | after agreement; CAL-MCP 0.6.0 already plans `lemma_relations`, which should use this form |
 | A research skill with the three routes above | Agora | after both releases |
 
-## Open questions
+## Not decided yet
 
-- How often does the headword rule hold? Six words are too few to propose automatic candidates.
-- Would CAL and Beth Mardutho welcome a published table of candidate links? That needs both providers' agreement.
+**1. Should the servers suggest matching entries by themselves?** Today the assistant searches SEDRA with a CAL headword and gets possible matches. A server could do this in one step and return "this CAL entry may be that SEDRA entry". This works only if the way of matching is reliable. The rule is: use CAL's headword (`mdyntˀ`), not its key (`mdynh N`). It held for all five noun entries tried, which is far too few to trust. Next step: check a larger sample by hand, a hundred entries for instance, including verbs and words with the same spelling. Until then the servers make no such suggestions.
+
+**2. Should there be a published table of matches between CAL and SEDRA?** It would save everyone the work, but it would be built from both providers' data. CAL does not allow its data to be copied in bulk, and SEDRA's is for non-commercial use. So both would have to agree first. Until then no table is made or shared.
+
+Neither question affects using the two servers together now.
