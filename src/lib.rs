@@ -1,5 +1,6 @@
 pub mod bonito;
 pub mod catalogue;
+pub mod clock;
 pub mod collocations;
 pub mod context;
 pub mod corpus;
@@ -10,6 +11,7 @@ pub mod metadata;
 pub mod provenance;
 pub mod query;
 pub mod sedra;
+pub mod sedra_local;
 pub mod server;
 pub mod simtho_request;
 pub mod simtho_response;

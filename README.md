@@ -6,8 +6,6 @@ A Rust MCP adapter for [SIMTHO: The Syriac Thesaurus](https://simtho.bethmarduth
 
 ## Installation
 
-The published 0.1.0 package provides 15 SIMTHO tools. For SEDRA and `simtho_live_status`, build this branch from source.
-
 From PyPI (prebuilt native executable, no Rust needed):
 
 ```sh
@@ -66,7 +64,7 @@ Other tools (details below):
 - `simtho_collocations`: window counts and association scores.
 - `simtho_keywords`: selective cross-version comparison.
 
-The candidate exposes 18 tools (16 SIMTHO and 2 SEDRA); only status, local live gate status, static corpus info and preview work without live access. See [feature coverage](docs/feature-parity.md), [live evidence](docs/live-validation.md) and [release integration checklist](docs/release-integration.md) before relying on unverified option combinations.
+Version 0.2.0 has 20 tools (16 SIMTHO and 4 SEDRA). See the [release notes](docs/release-notes-0.2.0.md). Status, local live gate status, static corpus info, preview and the two `sedra_local_*` tools work without live access. See [feature coverage](docs/feature-parity.md), [live evidence](docs/live-validation.md) and [release integration checklist](docs/release-integration.md) before relying on unverified option combinations.
 
 Search tools return structured JSON as MCP text content with reported counts, effective queries, unmodified segments, references and IIIF URLs. The machine-readable result coverage distinguishes a returned subset from all reported hits or unknown coverage. Even all reported hits are limited to the exact corpus and query. `page_navigation` gives an explicit next-page hint only for a full returned page with a known finished count and within local bounds. An empty later page is not a zero-attestation result. `reported_zero` denotes an explicit finished zero in both provider counts on page one. The observed empty response omits the size-limit field; `result_coverage` remains `unknown` when that field is missing. This is not a proof of global non-attestation. No automatic navigation. Each returned hit has a source locator with corpus ID, doc.id (if unambiguous), corpus-local token position and recognized SIMTHO IIIF pixel crops. The scan identifier is not the printed page number; full bibliography remains unverified. Possible duplicate groups are hints; all corpus occurrences are retained. Offline calls return an explicit tool error.
 
@@ -80,6 +78,21 @@ The same executable exposes two additional tools, ported from the [Agora Python 
 Both require the same explicit live opt-in and share the existing request gate (six starts/minute total across SIMTHO and SEDRA). Each performs one GET to the fixed [SEDRA IV-compatible API](https://sedra.bethmardutho.org/pages/api-docs.html), currently backed by SEDRA V. Returns the original JSON array under `payload`, with source URL, provider and data license. Both routes were observed returning arrays; a nonempty numeric-ID response must contain exactly one record and the matching nested ID. Records require at least one Syriac letter in `syriac` and a positive nested lexeme ID, plus a word ID on the word route. Unknown fields are retained. No inferred disambiguation, cross-resource ID mapping, automatic follow-up or pinned data version. The 1 MiB cap rejects oversized responses rather than silently truncating them. Empty arrays are explicit upstream responses, not evidence of lexicon or corpus absence. HTTP, decoding and identity failures are errors. Numeric word lookup was verified in [live MCP run 48109020388](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/48109020388); [shape-only run 48126745979](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/48126745979) established that lexeme lookup also returns a singleton array with matching nested ID. [Strict live MCP replay 48127415999](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/48127415999) passed lexeme ID 1, consonantal ܡܠܟܐ (4 records, 2 lexeme IDs), partially vocalized ܐܶܒܪܐ (3 records, 2 lexeme IDs), and fully vocalized ܐܰܒܳܪܳܐ (1 record, 1 lexeme ID). These are observed candidate counts, not a proof of matching or lexical completeness for all spellings; the server does not normalize or disambiguate them. All four calls were paced at least 10 seconds apart; no lexical record content was logged.
 
 Data: SEDRA, edited by George A. Kiraz and James Bennett, Beth Mardutho: The Syriac Institute, CC BY-NC 4.0. No data is bundled. For full/offline datasets use the provider's [versioned bulk downloads](https://sedra.bethmardutho.org/pages/downloads.html), not per-ID requests. The existing Agora Python plugin remains available until migration is validated.
+
+#### Local SEDRA release, no network
+
+SEDRA asks for its [release files](https://sedra.bethmardutho.org/pages/downloads.html) to be used instead of many single requests. Download and unpack a release yourself, then start the server with its folder:
+
+```json
+{"mcpServers":{"simtho":{"command":"/absolute/path/to/simtho-mcp","args":["--live","--sedra-data","/absolute/path/to/sedra-release"]}}}
+```
+
+The folder needs `words.jsonl.gz`, `lexemes.jsonl.gz` and the release's own file list: `release.json`, `latest.json` or `README.md`. At the first lookup the server checks both files against that list (size, SHA-256, number of rows) and refuses a mismatch. The check shows that the files are intact, not who made them.
+
+- `sedra_local_search`: `{"query":"ܡܠܟܐ","mode":"exact","kind":"word"}`. `mode` is `exact`, `provider_key` (SEDRA's letters-only key, words only) or `cal_code` (SEDRA's own CAL-code transliteration, consonants only, for work with [CAL-MCP](docs/interoperability.md)). Spaces at the edges are ignored; nothing else is normalized. Up to 50 rows, with `total` and `offset`.
+- `sedra_local_get`: `{"kind":"lexeme","id":7}`.
+
+Rows are returned as SEDRA published them, with the release to cite. They have no meanings, and the `*_id` fields are SEDRA codes; `sedra_get_lexeme` gives meanings and needs `--live`. Checked on release 5.0 (65,000 words, 35,892 lexemes): the first lookup took about 0.6 s in an optimized build, and the server then used about 200 MB of memory. The README of release 5.0 names the release by its date, `2026-10-24`; so does the citation this server returns.
 
 Developer-only live diagnostics (not invoked by ordinary CI). Run one command at a time with the reviewed-access flags; leave at least 10 seconds between request starts across all clients and stop on failure/refusal:
 
