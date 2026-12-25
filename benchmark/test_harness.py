@@ -1,8 +1,12 @@
 import copy
+import json
+import subprocess
+import sys
+import tempfile
 import unittest
 from pathlib import Path
 
-from harness import ARMS, blind, digest, plan, read_rows, score, validate_responses
+from harness import ARMS, blind, digest, plan, read_rows, score, validate_responses, write_rows
 
 
 CONFIG = {
@@ -97,6 +101,80 @@ class HarnessTests(unittest.TestCase):
                           "interaction": 0})
         with self.assertRaises(ValueError):
             score(self.jobs, self.key, self.responses, mapping, judgments[:-1])
+
+    def judgments(self, mapping):
+        return [
+            {"review_id": link["review_id"], "verdict": "partial", "citations": [],
+             "fabricated_evidence": False, "false_certainty": None,
+             "review_notes": "Synthetic judgment."}
+            for link in mapping
+        ]
+
+    def test_every_block_of_four_jobs_has_all_arms(self):
+        arm = {k["job_id"]: k["arm"] for k in self.key}
+        for start in range(0, len(self.jobs), 4):
+            self.assertEqual({arm[j["job_id"]] for j in self.jobs[start:start + 4]}, set(ARMS))
+
+    def test_responses_to_an_older_prompt_are_refused(self):
+        cases = copy.deepcopy(self.cases)
+        cases[0]["prompt"] += " Revised."
+        jobs, _, _ = plan(cases, "synthetic-model-snapshot", CONFIG)
+        with self.assertRaises(ValueError):
+            validate_responses(jobs, self.responses)
+
+    def test_review_ids_do_not_repeat_without_a_seed(self):
+        first, _ = blind(self.jobs, self.key, self.responses)
+        second, _ = blind(self.jobs, self.key, self.responses)
+        self.assertFalse({r["review_id"] for r in first} & {r["review_id"] for r in second})
+
+    def test_judgments_stay_with_the_answers_that_were_reviewed(self):
+        _, mapping = blind(self.jobs, self.key, self.responses)
+        judgments = self.judgments(mapping)
+        score(self.jobs, self.key, self.responses, mapping, judgments)
+        changed = copy.deepcopy(self.responses)
+        changed[0]["answer"] = "Another answer."
+        with self.assertRaises(ValueError):
+            score(self.jobs, self.key, changed, mapping, judgments)
+        jobs = [link["job_id"] for link in mapping]
+        rotated = [dict(m, job_id=j) for m, j in zip(mapping, jobs[1:] + jobs[:1])]
+        with self.assertRaises(ValueError):
+            score(self.jobs, self.key, self.responses, rotated, judgments)
+        del judgments[0]["false_certainty"]
+        with self.assertRaises(ValueError):
+            score(self.jobs, self.key, self.responses, mapping, judgments)
+
+    def test_command_line_round_trip(self):
+        here = Path(__file__).parent
+
+        def run(*args):
+            return subprocess.run([sys.executable, str(here / "harness.py"), *map(str, args)],
+                                  capture_output=True, text=True)
+
+        with tempfile.TemporaryDirectory() as folder:
+            out = Path(folder)
+            done = run("plan", "--cases", here / "cases/reconstructed.jsonl", "--model",
+                       "synthetic-model-snapshot", "--config", here / "config.example.json",
+                       "--replicates", 1, "--out", out / "plan")
+            self.assertEqual(done.returncode, 0, done.stderr)
+            jobs = read_rows(out / "plan/jobs.jsonl")
+            template = self.responses[0]
+            write_rows(out / "responses.jsonl", [
+                dict(template, job_id=j["job_id"], config_sha256=digest(j["config"])) for j in jobs])
+            common = ["--plan", out / "plan", "--responses", out / "responses.jsonl"]
+            done = run("blind", *common, "--out", out / "review")
+            self.assertEqual(done.returncode, 0, done.stderr)
+            review_key = out / "review/private_review_key.jsonl"
+            write_rows(out / "judgments.jsonl", self.judgments(read_rows(review_key)))
+            score_args = ["score", *common, "--review-key", review_key,
+                          "--judgments", out / "judgments.jsonl"]
+            done = run(*score_args, "--out", out / "score.json")
+            self.assertEqual(done.returncode, 0, done.stderr)
+            result = json.loads((out / "score.json").read_text(encoding="utf-8"))
+            self.assertEqual(result["by_arm"]["cal"]["planned"], 9)
+            with (out / "plan/jobs.jsonl").open("a", encoding="utf-8") as stream:
+                stream.write(json.dumps(jobs[0]) + "\n")
+            done = run(*score_args, "--out", out / "again.json")
+            self.assertIn("Plan files changed", done.stderr)
 
     def test_fabricated_citation_requires_evidence_flag(self):
         _, mapping = blind(self.jobs, self.key, self.responses, "review-test")

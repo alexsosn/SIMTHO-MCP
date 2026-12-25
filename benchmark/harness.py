@@ -4,6 +4,7 @@ from collections import Counter
 import hashlib
 import json
 from pathlib import Path
+import secrets
 
 
 ARMS = {
@@ -91,12 +92,14 @@ def plan(cases, model, config, replicates=5, seed="pilot-v1"):
     for case in eligible:
         for replicate in range(1, replicates + 1):
             for arm, tools in ARMS.items():
-                job_id = digest([seed, case["id"], replicate, arm])[:24]
-                jobs.append({
-                    "job_id": job_id, "model": model, "config": config,
+                job = {
+                    "model": model, "config": config,
                     "system_prompt": SYSTEM_PROMPT, "prompt": case["prompt"],
                     "allowed_tools": tools,
-                })
+                }
+                # The content is part of the ID, so a response to an older prompt is refused.
+                job_id = digest([seed, case["id"], replicate, arm, job])[:24]
+                jobs.append({"job_id": job_id, **job})
                 key.append({
                     "job_id": job_id, "case_id": case["id"], "replicate": replicate,
                     "arm": arm, "family": case["family"], "tone": case["tone"],
@@ -105,7 +108,11 @@ def plan(cases, model, config, replicates=5, seed="pilot-v1"):
                     "answerability": case["answerability"],
                 })
     # Hash ordering is deterministic across Python releases.
-    jobs.sort(key=lambda row: digest([seed, "order", row["job_id"]]))
+    # The four arms of one case and replicate stay together, so a run that stops early is
+    # still balanced.
+    blocks = {row["job_id"]: [row["case_id"], row["replicate"]] for row in key}
+    jobs.sort(key=lambda row: (digest([seed, "block", blocks[row["job_id"]]]),
+                               digest([seed, "order", row["job_id"]])))
     key.sort(key=lambda row: row["job_id"])
     manifest = {
         "schema_version": 1, "model": model, "config": config, "replicates": replicates,
@@ -147,7 +154,13 @@ def validate_responses(jobs, responses):
     return job_map, response_map
 
 
-def blind(jobs, key, responses, seed):
+def answer_digest(review_id, job_id, answer):
+    return digest([review_id, job_id, answer])
+
+
+def blind(jobs, key, responses, seed=None):
+    """Anyone who knows the seed can work out the arms, so it is random unless given."""
+    seed = seed or secrets.token_hex(32)
     job_map, response_map = validate_responses(jobs, responses)
     key_map = unique(key, "job_id")
     require(set(key_map) == set(job_map), "Private plan key does not match jobs")
@@ -160,7 +173,10 @@ def blind(jobs, key, responses, seed):
             "review_id": review_id, "case_id": key_map[job_id]["case_id"],
             "prompt": job_map[job_id]["prompt"], "answer": response["answer"],
         })
-        mapping.append({"review_id": review_id, "job_id": job_id})
+        mapping.append({
+            "review_id": review_id, "job_id": job_id,
+            "answer_sha256": answer_digest(review_id, job_id, response["answer"]),
+        })
     packet.sort(key=lambda row: digest([seed, "review_order", row["review_id"]]))
     mapping.sort(key=lambda row: row["review_id"])
     return packet, mapping
@@ -183,8 +199,13 @@ def score(jobs, key, responses, review_key, judgments):
         require(job_id in response_map and response_map[job_id]["status"] == "ok",
                 "Review key refers to non-successful or unknown run")
         require(job_id not in review_by_job, "Duplicate review for one job")
+        require(link.get("answer_sha256")
+                == answer_digest(review_id, job_id, response_map[job_id]["answer"]),
+                "Answer or review key changed after review")
         review = reviews[review_id]
         require(review.get("verdict") in VERDICTS, "Invalid answer verdict")
+        require({"false_certainty", "fabricated_evidence"} <= set(review),
+                "State false_certainty and fabricated_evidence; use null for not assessed")
         require(type(review.get("false_certainty")) is bool or review.get("false_certainty") is None,
                 "Invalid false-certainty judgment")
         require(type(review.get("fabricated_evidence")) is bool or review.get("fabricated_evidence") is None,
@@ -305,7 +326,7 @@ def main():
     b = commands.add_parser("blind")
     b.add_argument("--plan", required=True, type=Path)
     b.add_argument("--responses", required=True, type=Path)
-    b.add_argument("--seed", required=True)
+    b.add_argument("--seed", help="Secret; random by default. It reveals the arms.")
     b.add_argument("--out", required=True, type=Path)
     s = commands.add_parser("score")
     s.add_argument("--plan", required=True, type=Path)
