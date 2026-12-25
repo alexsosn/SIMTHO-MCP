@@ -320,6 +320,26 @@ mod tests {
     }
 
     #[test]
+    fn keeps_sentence_marks_beside_a_hit() {
+        // Observed for a word near a sentence boundary: a mark in place of text.
+        let mut body = fixture();
+        let mark = json!({"strc": "</s><s>"});
+        body["Lines"][0]["Right"]
+            .as_array_mut()
+            .unwrap()
+            .insert(0, mark);
+        let hit = &decode(&body).unwrap().hits[0];
+        assert_eq!(hit.right[0].structure.as_deref(), Some("</s><s>"));
+        assert_eq!(hit.right[0].text, "");
+        body["Lines"][0]["Right"][0] = json!({"class": "x"});
+        assert_eq!(decode(&body).unwrap_err(), DecodeError::InvalidJsonOrShape);
+        // A mark is not a matched word.
+        let mut body = fixture();
+        body["Lines"][0]["Kwic"] = json!([{"strc": "<s>"}]);
+        assert_eq!(decode(&body).unwrap_err(), DecodeError::Contradictory);
+    }
+
+    #[test]
     fn observed_shape_without_class_and_with_image_links() {
         let response = decode(&fixture()).unwrap();
         assert_eq!(response.reported_occurrences, Some(3));

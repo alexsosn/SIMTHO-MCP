@@ -53,10 +53,41 @@ impl ViewRequest {
     }
 }
 
+#[derive(Deserialize)]
+struct WireSegment {
+    #[serde(rename = "str")]
+    text: Option<String>,
+    strc: Option<String>,
+    class: Option<String>,
+    coll: Option<u64>,
+    attr: Option<String>,
+}
+
+impl TryFrom<WireSegment> for Segment {
+    type Error = &'static str;
+
+    fn try_from(wire: WireSegment) -> Result<Self, Self::Error> {
+        if wire.text.is_none() && wire.strc.is_none() {
+            return Err("a segment has neither text nor a structure mark");
+        }
+        Ok(Self {
+            text: wire.text.unwrap_or_default(),
+            structure: wire.strc,
+            class: wire.class,
+            coll: wire.coll,
+            attr: wire.attr,
+        })
+    }
+}
+
+/// A piece of text, or a structure mark such as `</s><s>` between two sentences.
 #[derive(Debug, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(try_from = "WireSegment")]
 pub struct Segment {
     #[serde(rename = "str")]
     pub text: String,
+    #[serde(rename = "strc", skip_serializing_if = "Option::is_none")]
+    pub structure: Option<String>,
     pub class: Option<String>,
     pub coll: Option<u64>,
     /// Raw provider-rendered lexical attributes, not a parsed morphological analysis.

@@ -1,6 +1,6 @@
 # SIMTHO feature coverage
 
-Status at 2026-12-04, before release 0.1.0; the SIMTHO tools have the same options in 0.2.0. The [tool reference](tools.md) says what each option does. A verified example does not validate every option. Evidence is dated, not a live health check.
+Status at 2026-12-04, before release 0.1.0; further option combinations were [checked on 2026-12-25](live-validation.md#remaining-option-combinations-2026-12-25-54). The [tool reference](tools.md) says what each option does. A verified example does not validate every option. Evidence is dated, not a live health check.
 
 | Web capability | Route | MCP | Evidence / limitation | Issue |
 |---|---|---|---|---|

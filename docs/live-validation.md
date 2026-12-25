@@ -137,3 +137,36 @@ One local `--live` process on macOS 15 Intel, using the verified CI archive of `
 | simtho_search | nonexistent word | reported_zero true, 0 hits, 1.43 s |
 
 The exact-word count 31 matches the 2026-12-03 keyword diagnostic. The earlier basic-search figure of 38 is a different query mode, not a regression.
+
+## Remaining option combinations, 2026-12-25 (#54)
+
+One local process at a time, at least 11 s apart, no refusal and no overload signal. Counts and structure only; no corpus text kept.
+
+| Mode | Request | Result |
+|---|---|---|
+| Expert CQL, sequence | lemma ܐܣܛܠܐ followed by `[word="ܕ.*"]` | 4 |
+| Expert CQL, pattern within a genre | `[lc="ܐܣܛܠ.*"]` in Poetry | 183 |
+| simthoV3b | phrase 415; wordlist, frequency by document and context | pass |
+| simthoV2 | phrase and wordlist | pass |
+| Wordlist | leading wildcard on word; lemma pattern, page 2 | pass |
+| Metadata values | genre prefix, exact genre with a slash (152), editor prefix, period `12th c.` (144) | pass after the fixes below |
+| Catalogue | genre Prose (1,240), title prefix, period `12th c.` (144) | pass |
+| Collocations | reduced_word, T-score, window 0/3 | pass |
+| Keywords | V4 against V2 with a wildcard | pass, scores recomputed |
+| Frequency | period; author, page 2; lemma with document; reduced_word | pass |
+| Typed filters | period 281, equal to the frequency table; period and genre 23 | pass |
+| Views | excluded previous word; context 20 left and 1 right | pass |
+| Context | first token of a document, 5 tokens to the left | text from the preceding document is returned |
+
+What this settles:
+
+- **Metadata counts are documents.** The value count and the catalogue agree for `12th c.` (144).
+- **Context crosses document boundaries.**
+- **Relative frequencies** are explained in [frequency tables](frequency.md#what-the-relative-figures-mean).
+
+Two errors were found and fixed for 0.3.0:
+
+- A sentence boundary near a hit arrives as a segment with `strc` and no `str`. The decoder refused the whole page, for example for ܡܘܣܝܩܪܘܬܐ (14 occurrences).
+- Metadata values with a point, comma, slash or parenthesis were refused, and values beginning with a digit gave a false zero, because SIMTHO counts them as nonwords.
+
+Not verified: replay of `query_url` in a browser, wildcard filters on neighbouring words, and three filters at once.

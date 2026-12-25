@@ -2,11 +2,11 @@
 
 Decision: use official Rust MCP SDK (rmcp 3.x), Tokio, typed Serde/Schemars contracts, local stdio first. No remote service or auth until the upstream adapter is proven. Avoid premature multi-crate abstractions.
 
-Version 0.2.0 has 20 MCP tools, including two live SEDRA lookups and six local operations. JSON results are MCP structured content, repeated as text; retrieved results carry `provenance`. See [working with CAL-MCP](interoperability.md). The shared HTTP client enforces a single request budget across both fixed origins. See [feature coverage](feature-parity.md) and [live validation](live-validation.md) for SIMTHO evidence.
+Version 0.3.0 has 21 MCP tools, including two live SEDRA lookups and seven local operations. JSON results are MCP structured content, repeated as text; retrieved results carry `provenance`. See [working with CAL-MCP](interoperability.md). The shared HTTP client enforces a single request budget across both fixed origins. See [feature coverage](feature-parity.md) and [live validation](live-validation.md) for SIMTHO evidence.
 
 `simtho_status` reports startup configuration. `simtho_live_status` reads the process-local gate without waiting, reserving a request or contacting either service. A missing client reports `offline`, lock contention reports `busy`, and an acquired gate reports `stopped`, `cooldown` or `ready` in that priority order. Only cooldown includes `remaining_ms`, rounded up. A ready snapshot cannot guarantee provider availability or reserve the next call.
 
-`sedra_local_search` and `sedra_local_get` read a SEDRA release the operator downloaded (`--sedra-data`). `src/sedra_local.rs` checks the two tables against the release's file list, decompresses them within fixed limits and indexes them in memory at the first lookup. It never uses the network, and live lookups never fall back to it.
+`sedra_local_search` and `sedra_local_get` read a SEDRA release the operator downloaded (`--sedra-data`). `src/sedra_local.rs` checks the two tables against the release's file list, decompresses them within fixed limits and indexes them in memory at the first lookup. It never uses the network, and live lookups never fall back to it. The tables for meanings, roots, etymologies and code names are optional: `src/sedra_details.rs` joins them only through ID columns SEDRA documents, and a missing table is reported in `missing_tables`. `src/sedra_match.rs` compares one CAL entry with the lexemes and returns candidate links.
 
 Implemented layers:
 

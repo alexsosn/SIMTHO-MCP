@@ -8,7 +8,7 @@
 - [Installation and troubleshooting](installation.md)
 - [Tool reference](tools.md): every tool and option.
 - [Working with CAL-MCP](interoperability.md): moving between SIMTHO, SEDRA and the Comprehensive Aramaic Lexicon.
-- Release notes: [0.2.0](release-notes-0.2.0.md), [0.1.0](release-notes-0.1.0.md)
+- Release notes: [0.3.0](release-notes-0.3.0.md), [0.2.0](release-notes-0.2.0.md), [0.1.0](release-notes-0.1.0.md)
 
 ## For developers
 

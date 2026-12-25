@@ -2,7 +2,7 @@
 use crate::bonito::{DecodeError, MAX_PAGE};
 use crate::corpus::CorpusId;
 use crate::frequency::TableCoverage;
-use crate::query::{is_letter, literal};
+use crate::query::{is_letter, literal, metadata_pattern};
 use crate::simtho_request::encode_component;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -146,20 +146,12 @@ impl WordlistRequest {
         page: u32,
         limit: u32,
     ) -> Result<Self, &'static str> {
-        if value.trim() != value
-            || value.chars().count() > 128
-            || value.chars().filter(|c| c.is_alphanumeric()).count() < if prefix { 3 } else { 1 }
-            || !value
-                .chars()
-                .all(|c| c.is_alphanumeric() || matches!(c, ' ' | ':' | '-' | '_' | '\'' | '’'))
-            || !(1..=MAX_PAGE).contains(&page)
-            || !(1..=MAX_ROWS).contains(&limit)
-        {
+        let in_range = (1..=MAX_PAGE).contains(&page) && (1..=MAX_ROWS).contains(&limit);
+        let Some(pattern) = metadata_pattern(&value, prefix).filter(|_| in_range) else {
             return Err(
-                "Supply a selective metadata literal (letters, digits, spaces, colon, hyphen, underscore or apostrophe); prefix requires three alphanumeric characters.",
+                "Supply a selective metadata literal (letters, digits, spaces and : - _ ' . , / ( )); prefix requires three alphanumeric characters.",
             );
-        }
-        let pattern = if prefix { format!("{value}.*") } else { value };
+        };
         Ok(Self {
             corpus,
             attribute: Field::Metadata(attribute),
@@ -168,7 +160,8 @@ impl WordlistRequest {
             max_frequency: 0,
             page,
             limit,
-            include_nonwords: false,
+            // SIMTHO counts values that begin with a digit, such as `12th c.`, as nonwords.
+            include_nonwords: true,
         })
     }
 
@@ -307,11 +300,16 @@ pub fn decode_wordlist(request: &WordlistRequest, bytes: &[u8]) -> Result<Wordli
         return Err(DecodeError::Contradictory);
     }
     if matches!(request.attribute, Field::Metadata(_)) {
-        let prefix = request.pattern.strip_suffix(".*");
-        if wire.items.iter().any(|row| match prefix {
-            Some(value) => !row.value.starts_with(value),
-            None => row.value != request.pattern,
-        }) {
+        let (literal, prefix) = match request.pattern.strip_suffix(".*") {
+            Some(beginning) => (beginning, true),
+            None => (request.pattern.as_str(), false),
+        };
+        let literal = literal.replace('\\', "");
+        if wire
+            .items
+            .iter()
+            .any(|row| !row.value.starts_with(&literal) || (!prefix && row.value != literal))
+        {
             return Err(DecodeError::Contradictory);
         }
     }
@@ -539,6 +537,41 @@ pub(crate) mod tests {
                 51
             )
             .is_err()
+        );
+    }
+
+    #[test]
+    fn metadata_values_with_digits_and_points_are_found() {
+        // Observed: SIMTHO leaves `12th c.` out unless nonwords are included.
+        let request = WordlistRequest::metadata(
+            CorpusId::V4,
+            MetadataAttribute::Period,
+            "12th c.".into(),
+            false,
+            1,
+            3,
+        )
+        .unwrap();
+        let echo: serde_json::Map<String, Value> = request
+            .query_parameters()
+            .into_iter()
+            .map(|(key, value)| (key.to_string(), value.into()))
+            .collect();
+        assert_eq!(echo["include_nonwords"], "1");
+        assert_eq!(echo["wlpat"], r"12th c\.");
+        let body = |value: &str| {
+            serde_json::to_vec(&serde_json::json!({
+                "wlattr_label": "doc.Period",
+                "Items": [{"str": value, "frq": 144}],
+                "total": 1, "totalfrq": 144, "request": echo,
+            }))
+            .unwrap()
+        };
+        let list = decode_wordlist(&request, &body("12th c.")).unwrap();
+        assert_eq!(list.reported_total_frequency, Some(144));
+        assert_eq!(
+            decode_wordlist(&request, &body("12th cx")).unwrap_err(),
+            DecodeError::Contradictory
         );
     }
 

@@ -25,7 +25,7 @@ Change the version number in your assistant's settings and restart it. The [rele
 
 Ready-made programs exist for Windows (x86_64), macOS (Apple Silicon and Intel) and Linux (x86_64). In each case below, use the program's full path as the `command` in your assistant's settings and `["--live"]` as the `args`.
 
-- **pip:** `python -m pip install simtho-mcp==0.2.0`. The program itself does not use Python.
+- **pip:** `python -m pip install simtho-mcp==0.3.0`. The program itself does not use Python.
 - **Zip archive:** download the file for your system from the [release page](https://github.com/alexsosn/SIMTHO-MCP/releases/latest) and compare its SHA-256 with the `.sha256` file next to it. On macOS and Linux you may need `chmod +x simtho-mcp`. The macOS programs are not signed or notarized, so macOS may block one downloaded by a browser; `uvx` is the simpler way. They were tested on macOS 15.
 - **From source:** install [Rust](https://rustup.rs/), clone this repository and run `cargo install --locked --path .`
 
