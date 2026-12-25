@@ -1,19 +1,41 @@
-//! Local SEDRA V index over already decompressed JSONL streams.
-//! Release authentication and MCP configuration are separate layers.
-use anyhow::{Context, Result, ensure};
-use serde::Deserialize;
+//! Local SEDRA V word and lexeme index over a release the user downloaded.
+//!
+//! `open_release` checks the files against the release's own manifest. That shows they are
+//! complete and unaltered since the manifest was written, not who wrote it. No network.
+use anyhow::{Context, Result, bail, ensure};
+use flate2::read::MultiGzDecoder;
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, HashMap};
-use std::io::{BufRead, Read};
+use std::fs::File;
+use std::io::{BufRead, BufReader, Read};
+use std::path::Path;
 
 const MAX_LINE: usize = 64 * 1024;
 const MAX_TABLE: usize = 128 * 1024 * 1024;
 const MAX_ROWS: usize = 200_000;
+const MAX_FILE: u64 = 32 * 1024 * 1024;
+const MAX_MANIFEST: u64 = 1024 * 1024;
+const MANIFESTS: [&str; 3] = ["release.json", "latest.json", "README.md"];
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
 pub enum MatchMode {
+    /// The exact Syriac spelling, vocalized or not, as SEDRA stores it.
     Exact,
+    /// SEDRA's letters-only key (`syr_key`).
     ProviderKey,
+    /// SEDRA's own CAL-code transliteration (`transliteration_cal`).
+    CalCode,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum RecordKind {
+    Word,
+    Lexeme,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -25,8 +47,9 @@ pub struct SearchPage {
 #[derive(Deserialize)]
 struct Lexeme {
     id: u64,
-    #[serde(rename = "syriac")]
-    _syriac: Option<String>,
+    syriac: Option<String>,
+    syr_key: Option<String>,
+    transliteration_cal: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -37,13 +60,36 @@ struct Word {
     syr_key: Option<String>,
     syriac_vocalized_east: Option<String>,
     syriac_vocalized_west: Option<String>,
+    transliteration_cal: Option<String>,
 }
 
-pub struct LocalIndex {
-    words: BTreeMap<u64, String>,
-    lexemes: BTreeMap<u64, String>,
+#[derive(Default)]
+struct Table {
+    rows: BTreeMap<u64, Box<str>>,
     exact: HashMap<String, Vec<u64>>,
     keys: HashMap<String, Vec<u64>>,
+    cal: HashMap<String, Vec<u64>>,
+}
+
+#[derive(Default)]
+pub struct LocalIndex {
+    words: Table,
+    lexemes: Table,
+}
+
+/// An index with the identity of the release it came from.
+pub struct LocalRelease {
+    pub index: LocalIndex,
+    /// The release folder's name, such as `2026-12-20` or `v5.0`.
+    pub release: String,
+    pub source_url: String,
+}
+
+struct Entry {
+    path: String,
+    bytes: u64,
+    rows: Option<u64>,
+    sha256: String,
 }
 
 fn rows(mut input: impl BufRead, mut visit: impl FnMut(String) -> Result<()>) -> Result<()> {
@@ -75,57 +121,79 @@ fn add(index: &mut HashMap<String, Vec<u64>>, key: Option<String>, id: u64) {
     }
 }
 
-impl LocalIndex {
-    pub fn load(words: impl BufRead, lexemes: impl BufRead) -> Result<Self> {
-        let mut index = Self {
-            words: BTreeMap::new(),
-            lexemes: BTreeMap::new(),
-            exact: HashMap::new(),
-            keys: HashMap::new(),
-        };
-        rows(lexemes, |line| {
-            let row: Lexeme = serde_json::from_str(&line)?;
-            ensure!(row.id > 0, "invalid lexeme ID");
-            ensure!(
-                index.lexemes.insert(row.id, line).is_none(),
-                "duplicate lexeme ID"
-            );
-            Ok(())
-        })?;
-        rows(words, |line| {
-            let row: Word = serde_json::from_str(&line)?;
-            ensure!(row.id > 0, "invalid word ID");
-            ensure!(
-                index.lexemes.contains_key(&row.lexeme_id),
-                "dangling word lexeme ID"
-            );
-            ensure!(
-                index.words.insert(row.id, line).is_none(),
-                "duplicate word ID"
-            );
-            add(&mut index.exact, row.syriac, row.id);
-            add(&mut index.exact, row.syriac_vocalized_east, row.id);
-            add(&mut index.exact, row.syriac_vocalized_west, row.id);
-            add(&mut index.keys, row.syr_key, row.id);
-            Ok(())
-        })?;
-        for ids in index.exact.values_mut().chain(index.keys.values_mut()) {
+impl Table {
+    fn insert(&mut self, id: u64, line: &str) -> Result<()> {
+        ensure!(id > 0, "invalid ID");
+        ensure!(
+            self.rows.insert(id, line.trim_end().into()).is_none(),
+            "duplicate ID"
+        );
+        Ok(())
+    }
+
+    fn finish(&mut self) {
+        let indexes = [&mut self.exact, &mut self.keys, &mut self.cal];
+        for ids in indexes.into_iter().flat_map(HashMap::values_mut) {
             ids.sort_unstable();
             ids.dedup();
         }
+    }
+}
+
+impl LocalIndex {
+    pub fn load(words: impl BufRead, lexemes: impl BufRead) -> Result<Self> {
+        let mut index = Self::default();
+        let table = &mut index.lexemes;
+        rows(lexemes, |line| {
+            let row: Lexeme = serde_json::from_str(&line)?;
+            table.insert(row.id, &line)?;
+            add(&mut table.exact, row.syriac, row.id);
+            add(&mut table.keys, row.syr_key, row.id);
+            add(&mut table.cal, row.transliteration_cal, row.id);
+            Ok(())
+        })?;
+        let (table, lexemes) = (&mut index.words, &index.lexemes);
+        rows(words, |line| {
+            let row: Word = serde_json::from_str(&line)?;
+            ensure!(
+                lexemes.rows.contains_key(&row.lexeme_id),
+                "dangling word lexeme ID"
+            );
+            table.insert(row.id, &line)?;
+            add(&mut table.exact, row.syriac, row.id);
+            add(&mut table.exact, row.syriac_vocalized_east, row.id);
+            add(&mut table.exact, row.syriac_vocalized_west, row.id);
+            add(&mut table.keys, row.syr_key, row.id);
+            add(&mut table.cal, row.transliteration_cal, row.id);
+            Ok(())
+        })?;
+        index.words.finish();
+        index.lexemes.finish();
         Ok(index)
     }
 
-    pub fn word(&self, id: u64) -> Option<Value> {
-        self.words.get(&id).and_then(|row| serde_json::from_str(row).ok())
+    fn table(&self, kind: RecordKind) -> &Table {
+        match kind {
+            RecordKind::Word => &self.words,
+            RecordKind::Lexeme => &self.lexemes,
+        }
     }
 
-    pub fn lexeme(&self, id: u64) -> Option<Value> {
-        self.lexemes.get(&id).and_then(|row| serde_json::from_str(row).ok())
+    /// The row as SEDRA published it.
+    pub fn record(&self, kind: RecordKind, id: u64) -> Option<Value> {
+        self.table(kind)
+            .rows
+            .get(&id)
+            .and_then(|row| serde_json::from_str(row).ok())
+    }
+
+    pub fn count(&self, kind: RecordKind) -> usize {
+        self.table(kind).rows.len()
     }
 
     pub fn search(
         &self,
+        kind: RecordKind,
         query: &str,
         mode: MatchMode,
         offset: usize,
@@ -133,12 +201,14 @@ impl LocalIndex {
     ) -> Result<SearchPage> {
         ensure!(
             !query.trim().is_empty() && query.chars().count() <= 256,
-            "invalid local search query"
+            "Supply a spelling of 1-256 characters."
         );
-        ensure!((1..=50).contains(&limit), "invalid local page limit");
+        ensure!((1..=50).contains(&limit), "limit must be 1-50.");
+        let table = self.table(kind);
         let index = match mode {
-            MatchMode::Exact => &self.exact,
-            MatchMode::ProviderKey => &self.keys,
+            MatchMode::Exact => &table.exact,
+            MatchMode::ProviderKey => &table.keys,
+            MatchMode::CalCode => &table.cal,
         };
         let ids = index.get(query).map_or(&[][..], Vec::as_slice);
         Ok(SearchPage {
@@ -146,4 +216,131 @@ impl LocalIndex {
             ids: ids.iter().skip(offset).take(limit).copied().collect(),
         })
     }
+}
+
+fn read_bounded(path: &Path, limit: u64) -> Result<Vec<u8>> {
+    let mut body = Vec::new();
+    File::open(path)
+        .and_then(|file| file.take(limit + 1).read_to_end(&mut body))
+        .with_context(|| format!("read {}", path.display()))?;
+    ensure!(
+        body.len() as u64 <= limit,
+        "{} is too large",
+        path.display()
+    );
+    Ok(body)
+}
+
+/// SEDRA's `latest.json` and `release.json` list `files`; its README has the same table.
+fn manifest_entries(text: &str) -> Result<Vec<Entry>> {
+    if let Ok(manifest) = serde_json::from_str::<Value>(text) {
+        let files = manifest["files"]
+            .as_array()
+            .context("the manifest lists no files")?;
+        return files
+            .iter()
+            .map(|file| {
+                Ok(Entry {
+                    path: file["path"].as_str().context("file path")?.to_owned(),
+                    bytes: file["bytes"].as_u64().context("file size")?,
+                    rows: file["rows"].as_u64(),
+                    sha256: file["sha256"].as_str().context("file SHA-256")?.to_owned(),
+                })
+            })
+            .collect();
+    }
+    Ok(text
+        .lines()
+        .filter_map(|line| {
+            let cells: Vec<_> = line.split('|').map(|cell| cell.trim()).collect();
+            let ["", path, rows, bytes, sha256, ""] = cells.as_slice() else {
+                return None;
+            };
+            Some(Entry {
+                path: path.strip_prefix('`')?.strip_suffix('`')?.to_owned(),
+                bytes: bytes.parse().ok()?,
+                rows: rows.parse().ok(),
+                sha256: sha256.strip_prefix('`')?.strip_suffix('`')?.to_owned(),
+            })
+        })
+        .collect())
+}
+
+/// Release folder and entry of a Sedra V table; `sedra4/` has files of the same names.
+fn find_entry<'a>(entries: &'a [Entry], name: &str) -> Result<(&'a str, &'a Entry)> {
+    let mut found = entries.iter().filter_map(|entry| {
+        let folder = entry.path.strip_suffix(name)?.strip_suffix('/')?;
+        (!folder.ends_with("/sedra4")).then_some((folder, entry))
+    });
+    let entry = found
+        .next()
+        .with_context(|| format!("the manifest does not list {name}"))?;
+    ensure!(found.next().is_none(), "the manifest lists {name} twice");
+    Ok(entry)
+}
+
+fn verified_table(folder: &Path, name: &str, entry: &Entry) -> Result<impl BufRead + use<>> {
+    let body = read_bounded(&folder.join(name), MAX_FILE)?;
+    ensure!(
+        body.len() as u64 == entry.bytes,
+        "{name} is {} bytes; the manifest says {}",
+        body.len(),
+        entry.bytes
+    );
+    let digest: String = Sha256::digest(&body)
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect();
+    ensure!(
+        digest.eq_ignore_ascii_case(&entry.sha256),
+        "{name} does not match the manifest's SHA-256"
+    );
+    Ok(BufReader::new(MultiGzDecoder::new(std::io::Cursor::new(
+        body,
+    ))))
+}
+
+/// Verify and index `words.jsonl.gz` and `lexemes.jsonl.gz` in an unpacked SEDRA release.
+pub fn open_release(folder: &Path) -> Result<LocalRelease> {
+    let Some(manifest) = MANIFESTS
+        .iter()
+        .map(|name| folder.join(name))
+        .find(|path| path.is_file())
+    else {
+        bail!(
+            "{} has no SEDRA manifest (release.json, latest.json or README.md)",
+            folder.display()
+        );
+    };
+    let text = String::from_utf8(read_bounded(&manifest, MAX_MANIFEST)?)
+        .context("the manifest is not UTF-8")?;
+    let entries = manifest_entries(&text)?;
+    let (release_path, words) = find_entry(&entries, "words.jsonl.gz")?;
+    let (lexemes_path, lexemes) = find_entry(&entries, "lexemes.jsonl.gz")?;
+    ensure!(
+        release_path == lexemes_path,
+        "the manifest mixes two releases"
+    );
+    let release = release_path
+        .rsplit('/')
+        .next()
+        .filter(|name| !name.is_empty())
+        .context("the manifest does not name its release")?;
+    let index = LocalIndex::load(
+        verified_table(folder, "words.jsonl.gz", words)?,
+        verified_table(folder, "lexemes.jsonl.gz", lexemes)?,
+    )?;
+    for (kind, entry) in [(RecordKind::Word, words), (RecordKind::Lexeme, lexemes)] {
+        ensure!(
+            entry
+                .rows
+                .is_none_or(|rows| rows == index.count(kind) as u64),
+            "the number of rows differs from the manifest"
+        );
+    }
+    Ok(LocalRelease {
+        index,
+        release: release.to_owned(),
+        source_url: format!("https://sedra.bethmardutho.org{release_path}/"),
+    })
 }

@@ -1,10 +1,14 @@
 """Offline MCP stdio smoke test; no third-party Python dependencies."""
+import gzip
+import hashlib
 import json
 import os
 import queue
 import subprocess
 import sys
+import tempfile
 import threading
+from pathlib import Path
 
 
 def test_sedra_probe_contract():
@@ -78,7 +82,28 @@ def test_sedra_probe_contract():
             raise AssertionError("Invalid probe lexeme ID accepted")
 
 
+def write_synthetic_release(folder):
+    # The columns and file list SEDRA documents, with invented rows.
+    tables = {
+        "lexemes": [{"id": 7, "syriac": "ܒ", "transliteration_cal": "b"}],
+        "words": [{"id": 20, "lexeme_id": 7, "syriac": "ܒ", "syr_key": "ܒ", "transliteration_cal": "b"}],
+    }
+    files = []
+    for name, rows in tables.items():
+        body = gzip.compress("".join(json.dumps(row, ensure_ascii=False) + "\n" for row in rows).encode())
+        Path(folder, f"{name}.jsonl.gz").write_bytes(body)
+        files.append({"path": f"/releases/v0.0/{name}.jsonl.gz", "rows": len(rows),
+                      "bytes": len(body), "sha256": hashlib.sha256(body).hexdigest()})
+    Path(folder, "release.json").write_text(json.dumps({"files": files}))
+
+
 def main():
+    with tempfile.TemporaryDirectory() as folder:
+        write_synthetic_release(folder)
+        run(folder)
+
+
+def run(sedra_folder):
     test_sedra_probe_contract()
     env = dict(os.environ)
     env.pop("SIMTHO_ENABLE_LIVE", None)
@@ -93,7 +118,7 @@ def main():
     # Explicit offline mode must override legacy environment settings.
     env.update(SIMTHO_ENABLE_LIVE="1", SIMTHO_ACCESS_POLICY_REVIEWED="1")
     with subprocess.Popen(
-        [binary, "--offline"], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+        [binary, "--offline", "--sedra-data", sedra_folder], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
         text=True, encoding="utf-8", bufsize=1, env=env,
     ) as proc:
         lines = queue.Queue()
@@ -131,7 +156,7 @@ def main():
             names = {tool["name"] for tool in tools["tools"]}
             assert names == {"simtho_status", "simtho_preview_query",
                              "simtho_search", "simtho_search_cql", "simtho_corpus_info",
-                             "simtho_hit_metadata", "simtho_frequency", "simtho_get_context", "simtho_wordlist", "simtho_list_corpora", "simtho_live_corpus_info", "simtho_metadata_values", "simtho_list_documents", "simtho_collocations", "simtho_keywords", "sedra_lookup_word", "sedra_get_lexeme", "simtho_live_status"}, names
+                             "simtho_hit_metadata", "simtho_frequency", "simtho_get_context", "simtho_wordlist", "simtho_list_corpora", "simtho_live_corpus_info", "simtho_metadata_values", "simtho_list_documents", "simtho_collocations", "simtho_keywords", "sedra_lookup_word", "sedra_get_lexeme", "sedra_local_search", "sedra_local_get", "simtho_live_status"}, names
             result = request(3, "tools/call", {
                 "name": "simtho_preview_query",
                 "arguments": {"kind": "word", "text": "ܐܣܛܠܐ"},
@@ -139,6 +164,21 @@ def main():
             assert not result.get("isError"), result
             assert "UNEXECUTED" in result["content"][0]["text"], result
             assert '[word="ܐܣܛܠܐ"]' in result["content"][0]["text"], result
+            assert result["structuredContent"] == {"cql": '[word="ܐܣܛܠܐ"]', "executed": False}, result
+            found = request(24, "tools/call", {
+                "name": "sedra_local_search",
+                "arguments": {"query": "b", "mode": "cal_code", "kind": "word"},
+            })["structuredContent"]
+            assert found["total"] == 1 and found["records"][0]["lexeme_id"] == 7, found
+            assert found["provenance"]["release"] == "v0.0", found
+            lexeme = request(25, "tools/call", {
+                "name": "sedra_local_get", "arguments": {"kind": "lexeme", "id": 7},
+            })["structuredContent"]
+            assert lexeme["found"] and lexeme["record"]["syriac"] == "ܒ", lexeme
+            missing = request(26, "tools/call", {
+                "name": "sedra_local_get", "arguments": {"kind": "word", "id": 7},
+            })["structuredContent"]
+            assert missing["found"] is False and missing["record"] is None, missing
             invalid = request(4, "tools/call", {
                 "name": "simtho_preview_query",
                 "arguments": {"kind": "word", "text": ".*"},
@@ -184,6 +224,7 @@ def main():
                 })
                 assert disabled.get("isError"), disabled
                 assert json.loads(disabled["content"][0]["text"])["error"] == "live_disabled"
+                assert disabled["structuredContent"]["error"] == "live_disabled"
             profile = request(10, "tools/call", {
                 "name": "simtho_corpus_info", "arguments": {},
             })

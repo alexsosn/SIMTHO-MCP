@@ -1,5 +1,6 @@
 pub mod bonito;
 pub mod catalogue;
+pub mod clock;
 pub mod collocations;
 pub mod context;
 pub mod corpus;

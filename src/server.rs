@@ -1,6 +1,7 @@
 //! MCP tool layer. Live requests are opt-in at process startup.
 use crate::bonito::{DecodeError, REPORTED_CORPUS};
 use crate::catalogue::{CatalogueRequest, DocumentFilter};
+use crate::clock::utc_timestamp;
 use crate::collocations::{CollocationOptions, CollocationRequest};
 use crate::context::ContextRequest;
 use crate::corpus::CorpusId;
@@ -10,6 +11,7 @@ use crate::metadata::MetadataRequest;
 use crate::provenance::{SourceLocator, source_locators};
 use crate::query::{MetadataFilter, QueryInput, QueryKind, preview};
 use crate::sedra::SedraRequest;
+use crate::sedra_local::{LocalRelease, MatchMode, RecordKind, open_release};
 use crate::simtho_request::{
     BasicRequest, FrequencyAttribute, FrequencyContext, FrequencyRequest, FrequencySort,
     NextWordFilter,
@@ -26,10 +28,22 @@ use rmcp::{
 };
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use std::path::PathBuf;
+use std::sync::Arc;
+use std::time::SystemTime;
+use tokio::sync::OnceCell;
 
 #[derive(Clone)]
 pub struct Simtho {
     client: Option<SimthoClient>,
+    local_sedra: Option<Arc<LocalSedra>>,
+}
+
+/// A SEDRA release folder, verified and indexed at the first local lookup.
+struct LocalSedra {
+    folder: PathBuf,
+    release: OnceCell<LocalRelease>,
 }
 
 fn default_page() -> u32 {
@@ -243,6 +257,33 @@ pub struct SedraLexemeInput {
     pub lexeme_id: u64,
 }
 
+#[derive(Debug, Deserialize, JsonSchema)]
+pub struct SedraLocalSearchInput {
+    /// One spelling, written as `mode` expects. Never normalized.
+    pub query: String,
+    /// `exact` Syriac spelling, `provider_key` for SEDRA's letters-only key, or `cal_code` for SEDRA's CAL-code transliteration.
+    pub mode: MatchMode,
+    /// Search `word` forms or `lexeme` headwords.
+    pub kind: RecordKind,
+    /// Records to skip.
+    #[serde(default)]
+    pub offset: usize,
+    /// 1-50 records; default 5.
+    #[serde(default = "default_local_limit")]
+    pub limit: usize,
+}
+
+fn default_local_limit() -> usize {
+    5
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+pub struct SedraLocalGetInput {
+    pub kind: RecordKind,
+    /// SEDRA word or lexeme ID, matching `kind`.
+    pub id: u64,
+}
+
 #[derive(Serialize)]
 struct SearchOutput {
     query_url: String,
@@ -263,7 +304,42 @@ struct SearchOutput {
 
 impl Simtho {
     pub fn new(client: Option<SimthoClient>) -> Self {
-        Self { client }
+        Self {
+            client,
+            local_sedra: None,
+        }
+    }
+
+    pub fn with_local_sedra(mut self, folder: Option<PathBuf>) -> Self {
+        self.local_sedra = folder.map(|folder| {
+            Arc::new(LocalSedra {
+                folder,
+                release: OnceCell::new(),
+            })
+        });
+        self
+    }
+
+    async fn local_release(&self) -> Result<&LocalRelease, CallToolResult> {
+        let Some(local) = &self.local_sedra else {
+            return Err(error(
+                "local_data_not_configured",
+                "No local SEDRA release. Download one from https://sedra.bethmardutho.org/pages/downloads.html, unpack it and start the server with --sedra-data FOLDER.",
+            ));
+        };
+        local
+            .release
+            .get_or_try_init(|| async {
+                let folder = local.folder.clone();
+                tokio::task::spawn_blocking(move || open_release(&folder)).await?
+            })
+            .await
+            .map_err(|failure| {
+                error(
+                    "invalid_local_data",
+                    &format!("The local SEDRA release cannot be used: {failure:#}"),
+                )
+            })
     }
 
     async fn execute_sedra(&self, request: SedraRequest) -> CallToolResult {
@@ -287,7 +363,7 @@ impl Simtho {
                     "scope": "Upstream lookup response, not a disambiguated analysis or a corpus attestation. IDs are SEDRA IDs, not SIMTHO token positions. No inferred cross-resource mapping. An empty array is an upstream response, not evidence of lexicon or corpus absence.",
                     "payload": payload
                 });
-                CallToolResult::success(vec![ContentBlock::text(output.to_string())])
+                live_success(&output, SEDRA_SOURCE, Some(url.as_str()))
             }
             Err(TransportError::HttpStatus(503)) => error(
                 "access_stopped",
@@ -339,10 +415,7 @@ impl Simtho {
                     source_locators: source_locators(request.corpus(), &concordance.hits),
                     concordance,
                 };
-                match serde_json::to_string(&output) {
-                    Ok(body) => CallToolResult::success(vec![ContentBlock::text(body)]),
-                    Err(_) => error("serialization_error", "Could not serialize concordance."),
-                }
+                live_success(&output, SIMTHO_SOURCE, Some(&output.query_url))
             }
             Err(failure) => {
                 let (code, message) = describe_failure(&failure);
@@ -380,6 +453,70 @@ impl Simtho {
         }
     }
 
+    #[tool(
+        description = "Search a SEDRA release the user downloaded, without any network request. Returns SEDRA's own rows, ordered by ID: candidates, not a disambiguated analysis. mode=cal_code matches SEDRA's CAL-code transliteration, which links to CAL-MCP: a shared spelling is a candidate link, not proof of the same lexeme. No match means no such spelling in this release."
+    )]
+    async fn sedra_local_search(
+        &self,
+        Parameters(input): Parameters<SedraLocalSearchInput>,
+    ) -> CallToolResult {
+        let local = match self.local_release().await {
+            Ok(local) => local,
+            Err(result) => return result,
+        };
+        let SedraLocalSearchInput {
+            query,
+            mode,
+            kind,
+            offset,
+            limit,
+        } = input;
+        match local.index.search(kind, &query, mode, offset, limit) {
+            Ok(page) => {
+                let records: Vec<_> = page
+                    .ids
+                    .iter()
+                    .filter_map(|id| local.index.record(kind, *id))
+                    .collect();
+                local_sedra_success(
+                    local,
+                    serde_json::json!({
+                        "query": query,
+                        "mode": mode,
+                        "kind": kind,
+                        "total": page.total,
+                        "offset": offset,
+                        "records": records,
+                    }),
+                )
+            }
+            Err(message) => error("invalid_query", &message.to_string()),
+        }
+    }
+
+    #[tool(
+        description = "Get one word or lexeme row by SEDRA ID from a SEDRA release the user downloaded, without any network request. A word's lexeme_id is the ID of its lexeme."
+    )]
+    async fn sedra_local_get(
+        &self,
+        Parameters(input): Parameters<SedraLocalGetInput>,
+    ) -> CallToolResult {
+        let local = match self.local_release().await {
+            Ok(local) => local,
+            Err(result) => return result,
+        };
+        let record = local.index.record(input.kind, input.id);
+        local_sedra_success(
+            local,
+            serde_json::json!({
+                "kind": input.kind,
+                "id": input.id,
+                "found": record.is_some(),
+                "record": record,
+            }),
+        )
+    }
+
     #[tool(description = "Report SIMTHO corpus and whether live access is configured.")]
     fn simtho_status(&self) -> String {
         let mode = if self.client.is_some() {
@@ -411,16 +548,13 @@ impl Simtho {
             scope: "Current MCP process only; snapshot does not reserve a slot or guarantee the next call.",
             policy: "One shared SIMTHO/SEDRA request at a time; ten seconds between starts. Do not retry automatically or circumvent a stopped gate.",
         };
-        match serde_json::to_string(&status) {
-            Ok(body) => CallToolResult::success(vec![ContentBlock::text(body)]),
-            Err(_) => error("serialization_error", "Could not serialize local status."),
-        }
+        local_success(&status)
     }
 
     #[tool(
         description = "Return the documented SIMTHO corpus profile and dated validation evidence without contacting the provider. Distinguishes observed schema from published attributes."
     )]
-    fn simtho_corpus_info(&self) -> String {
+    fn simtho_corpus_info(&self) -> CallToolResult {
         let verified_modes: &[&str] = &[
             "basic",
             "document_restricted_cql",
@@ -515,7 +649,7 @@ impl Simtho {
                 "https://github.com/alexsosn/SIMTHO-MCP/actions/runs/{run_id}"
             ));
         }
-        profile.to_string()
+        CallToolResult::structured(profile)
     }
 
     #[tool(
@@ -529,10 +663,7 @@ impl Simtho {
             );
         };
         match client.list_corpora().await {
-            Ok(value) => match serde_json::to_string(&value) {
-                Ok(body) => CallToolResult::success(vec![ContentBlock::text(body)]),
-                Err(_) => error("serialization_error", "Could not serialize corpus list."),
-            },
+            Ok(value) => live_success(&value, SIMTHO_SOURCE, None),
             Err(failure) => {
                 let (code, message) = describe_failure(&failure);
                 error(code, message)
@@ -554,13 +685,7 @@ impl Simtho {
             );
         };
         match client.corpus_info(input.corpus).await {
-            Ok(value) => match serde_json::to_string(&value) {
-                Ok(body) => CallToolResult::success(vec![ContentBlock::text(body)]),
-                Err(_) => error(
-                    "serialization_error",
-                    "Could not serialize corpus information.",
-                ),
-            },
+            Ok(value) => live_success(&value, SIMTHO_SOURCE, None),
             Err(failure) => {
                 let (code, message) = describe_failure(&failure);
                 error(code, message)
@@ -573,9 +698,15 @@ impl Simtho {
     )]
     fn simtho_preview_query(&self, Parameters(input): Parameters<QueryInput>) -> CallToolResult {
         match preview(&input) {
-            Ok(cql) => CallToolResult::success(vec![ContentBlock::text(format!(
-                "UNEXECUTED candidate CQL (not live-verified): {cql}"
-            ))]),
+            Ok(cql) => {
+                let mut result = CallToolResult::structured(serde_json::json!({
+                    "cql": cql, "executed": false
+                }));
+                result.content = vec![ContentBlock::text(format!(
+                    "UNEXECUTED candidate CQL (not live-verified): {cql}"
+                ))];
+                result
+            }
             Err(message) => error("invalid_query", message),
         }
     }
@@ -644,10 +775,7 @@ impl Simtho {
             );
         };
         match client.metadata(&request).await {
-            Ok(metadata) => match serde_json::to_string(&metadata) {
-                Ok(body) => CallToolResult::success(vec![ContentBlock::text(body)]),
-                Err(_) => error("serialization_error", "Could not serialize metadata."),
-            },
+            Ok(metadata) => live_success(&metadata, SIMTHO_SOURCE, None),
             Err(failure) => {
                 let (code, message) = describe_failure(&failure);
                 error(code, message)
@@ -684,13 +812,7 @@ impl Simtho {
             );
         };
         match client.frequency(&request).await {
-            Ok(table) => match serde_json::to_string(&table) {
-                Ok(body) => CallToolResult::success(vec![ContentBlock::text(body)]),
-                Err(_) => error(
-                    "serialization_error",
-                    "Could not serialize frequency table.",
-                ),
-            },
+            Ok(table) => live_success(&table, SIMTHO_SOURCE, None),
             Err(failure) => {
                 let (code, message) = describe_failure(&failure);
                 error(code, message)
@@ -716,13 +838,7 @@ impl Simtho {
             );
         };
         match client.collocations(&request).await {
-            Ok(table) => match serde_json::to_string(&table) {
-                Ok(body) => CallToolResult::success(vec![ContentBlock::text(body)]),
-                Err(_) => error(
-                    "serialization_error",
-                    "Could not serialize collocation table.",
-                ),
-            },
+            Ok(table) => live_success(&table, SIMTHO_SOURCE, None),
             Err(failure) => {
                 let (code, message) = describe_failure(&failure);
                 error(code, message)
@@ -748,13 +864,7 @@ impl Simtho {
             );
         };
         match client.keywords(&request).await {
-            Ok(table) => match serde_json::to_string(&table) {
-                Ok(body) => CallToolResult::success(vec![ContentBlock::text(body)]),
-                Err(_) => error(
-                    "serialization_error",
-                    "Could not serialize keyword comparison.",
-                ),
-            },
+            Ok(table) => live_success(&table, SIMTHO_SOURCE, None),
             Err(failure) => {
                 let (code, message) = describe_failure(&failure);
                 error(code, message)
@@ -790,10 +900,7 @@ impl Simtho {
             );
         };
         match client.wordlist(&request).await {
-            Ok(table) => match serde_json::to_string(&table) {
-                Ok(body) => CallToolResult::success(vec![ContentBlock::text(body)]),
-                Err(_) => error("serialization_error", "Could not serialize wordlist."),
-            },
+            Ok(table) => live_success(&table, SIMTHO_SOURCE, None),
             Err(failure) => {
                 let (code, message) = describe_failure(&failure);
                 error(code, message)
@@ -826,13 +933,7 @@ impl Simtho {
             );
         };
         match client.wordlist(&request).await {
-            Ok(table) => match serde_json::to_string(&table) {
-                Ok(body) => CallToolResult::success(vec![ContentBlock::text(body)]),
-                Err(_) => error(
-                    "serialization_error",
-                    "Could not serialize metadata values.",
-                ),
-            },
+            Ok(table) => live_success(&table, SIMTHO_SOURCE, None),
             Err(failure) => {
                 let (code, message) = describe_failure(&failure);
                 error(code, message)
@@ -865,13 +966,7 @@ impl Simtho {
             );
         };
         match client.catalogue(&request).await {
-            Ok(page) => match serde_json::to_string(&page) {
-                Ok(body) => CallToolResult::success(vec![ContentBlock::text(body)]),
-                Err(_) => error(
-                    "serialization_error",
-                    "Could not serialize document records.",
-                ),
-            },
+            Ok(page) => live_success(&page, SIMTHO_SOURCE, None),
             Err(failure) => {
                 let (code, message) = describe_failure(&failure);
                 error(code, message)
@@ -904,10 +999,7 @@ impl Simtho {
             );
         };
         match client.context(&request).await {
-            Ok(context) => match serde_json::to_string(&context) {
-                Ok(body) => CallToolResult::success(vec![ContentBlock::text(body)]),
-                Err(_) => error("serialization_error", "Could not serialize context."),
-            },
+            Ok(context) => live_success(&context, SIMTHO_SOURCE, None),
             Err(failure) => {
                 let (code, message) = describe_failure(&failure);
                 error(code, message)
@@ -947,9 +1039,58 @@ impl Simtho {
     }
 }
 
+const SIMTHO_SOURCE: &str = "SIMTHO, Beth Mardutho: The Syriac Institute";
+const SEDRA_SOURCE: &str = "SEDRA, Beth Mardutho: The Syriac Institute";
+
+/// The same JSON as MCP structured content and, for older hosts, as text.
+fn local_success(value: &impl Serialize) -> CallToolResult {
+    match serde_json::to_value(value) {
+        Ok(value) if value.is_object() => CallToolResult::structured(value),
+        _ => error("serialization_error", "Could not serialize the result."),
+    }
+}
+
+fn local_sedra_success(local: &LocalRelease, mut body: Value) -> CallToolResult {
+    body["provenance"] = serde_json::json!({
+        "source": SEDRA_SOURCE,
+        "source_url": local.source_url,
+        "retrieved_at": null,
+        "release": local.release,
+        "retrieved_via": "local_sedra_release",
+    });
+    body["data_license"] = "CC BY-NC 4.0".into();
+    body["citation"] = format!(
+        "Sedra, edited by George A. Kiraz and James Bennett. Beth Mardutho: The Syriac Institute. Data release {}. {}",
+        local.release, local.source_url
+    )
+    .into();
+    local_success(&body)
+}
+
+/// A result retrieved just now. `provenance` uses CAL-MCP's field names, so a host can
+/// cite both servers' results the same way. Nothing is cached, so now is the retrieval time.
+fn live_success(value: &impl Serialize, source: &str, source_url: Option<&str>) -> CallToolResult {
+    let mut result = local_success(value);
+    if let Some(Value::Object(body)) = &mut result.structured_content
+        && result.is_error != Some(true)
+    {
+        body.insert(
+            "provenance".into(),
+            serde_json::json!({
+                "source": source,
+                "source_url": source_url,
+                "retrieved_at": utc_timestamp(SystemTime::now()),
+            }),
+        );
+        let text = Value::Object(body.clone()).to_string();
+        result.content = vec![ContentBlock::text(text)];
+    }
+    result
+}
+
 fn error(code: &str, message: &str) -> CallToolResult {
     let body = serde_json::json!({"error": code, "message": message});
-    CallToolResult::error(vec![ContentBlock::text(body.to_string())])
+    CallToolResult::structured_error(body)
 }
 
 fn describe_failure(failure: &TransportError) -> (&'static str, &'static str) {
@@ -1262,6 +1403,10 @@ mod tests {
                             serde_json::from_str(result["content"][0]["text"].as_str().unwrap())
                                 .unwrap();
                         assert!(body.get("page_export").is_none());
+                        assert_eq!(result["structuredContent"], body);
+                        let provenance = &body["provenance"];
+                        assert_eq!(provenance["source_url"], body["query_url"]);
+                        assert!(provenance["retrieved_at"].as_str().unwrap().ends_with('Z'));
                         assert_eq!(body["returned_hits"], 2);
                         assert_eq!(body["concordance"]["reported_occurrences"], 3);
                         assert_eq!(
@@ -1313,6 +1458,30 @@ mod tests {
             .expect("MCP service did not stop")
             .unwrap();
         http_server.join().unwrap();
+    }
+
+    #[tokio::test]
+    async fn local_sedra_needs_a_configured_and_valid_folder() {
+        let input = || {
+            Parameters(SedraLocalGetInput {
+                kind: RecordKind::Word,
+                id: 1,
+            })
+        };
+        let missing = Simtho::new(None).sedra_local_get(input()).await;
+        assert_eq!(missing.is_error, Some(true));
+        assert_eq!(
+            missing.structured_content.unwrap()["error"],
+            "local_data_not_configured"
+        );
+        // This folder exists but holds no release.
+        let folder = PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/src"));
+        let service = Simtho::new(None).with_local_sedra(Some(folder));
+        let invalid = service.sedra_local_get(input()).await;
+        assert_eq!(
+            invalid.structured_content.unwrap()["error"],
+            "invalid_local_data"
+        );
     }
 
     #[tokio::test]

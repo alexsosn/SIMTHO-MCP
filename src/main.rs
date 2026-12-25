@@ -1,13 +1,18 @@
 use rmcp::{ServiceExt, transport::stdio};
 use simtho_mcp::{server::Simtho, transport::SimthoClient};
+use std::path::PathBuf;
 
 const HELP: &str = "\
 SIMTHO-MCP — local read-only Syriac corpus and lexical server
 
-Usage: simtho-mcp [--live | --offline | --help | --version]
+Usage: simtho-mcp [--live | --offline] [--sedra-data FOLDER]
+       simtho-mcp --help | --version
 
   --live      Enable bounded live SIMTHO and SEDRA queries (six starts/minute total).
   --offline   Disable upstream access even if legacy environment flags are set.
+  --sedra-data FOLDER
+              Answer sedra_local_* lookups from an unpacked SEDRA release.
+              Checked against its manifest at the first lookup; no network.
   --help      Print this help and exit.
   --version   Print version and exit.
 
@@ -19,24 +24,31 @@ Use one live process at a time; do not harvest upstream data.
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
-    let args: Vec<_> = std::env::args_os().skip(1).collect();
-    let enabled = match args.as_slice() {
-        [] => {
-            std::env::var("SIMTHO_ENABLE_LIVE").as_deref() == Ok("1")
-                && std::env::var("SIMTHO_ACCESS_POLICY_REVIEWED").as_deref() == Ok("1")
-        }
-        [arg] if arg == "--live" => true,
-        [arg] if arg == "--offline" => false,
-        [arg] if arg == "--help" || arg == "-h" => {
+    let mut enabled = None;
+    let mut sedra_data = None;
+    let mut args = std::env::args_os().skip(1);
+    while let Some(arg) = args.next() {
+        if (arg == "--live" || arg == "--offline") && enabled.is_none() {
+            enabled = Some(arg == "--live");
+        } else if arg == "--sedra-data" && sedra_data.is_none() {
+            let folder = args.next().map(PathBuf::from).filter(|path| path.is_dir());
+            sedra_data = Some(
+                folder.ok_or_else(|| anyhow::anyhow!("--sedra-data needs an existing folder."))?,
+            );
+        } else if arg == "--help" || arg == "-h" {
             print!("{HELP}");
             return Ok(());
-        }
-        [arg] if arg == "--version" || arg == "-V" => {
+        } else if arg == "--version" || arg == "-V" {
             println!("simtho-mcp {}", env!("CARGO_PKG_VERSION"));
             return Ok(());
+        } else {
+            anyhow::bail!("Invalid arguments. Run simtho-mcp --help.");
         }
-        _ => anyhow::bail!("Invalid arguments. Run simtho-mcp --help."),
-    };
+    }
+    let enabled = enabled.unwrap_or_else(|| {
+        std::env::var("SIMTHO_ENABLE_LIVE").as_deref() == Ok("1")
+            && std::env::var("SIMTHO_ACCESS_POLICY_REVIEWED").as_deref() == Ok("1")
+    });
     let client = if enabled {
         Some(
             SimthoClient::for_simtho()
@@ -45,7 +57,10 @@ async fn main() -> anyhow::Result<()> {
     } else {
         None
     };
-    let service = Simtho::new(client).serve(stdio()).await?;
+    let service = Simtho::new(client)
+        .with_local_sedra(sedra_data)
+        .serve(stdio())
+        .await?;
     service.waiting().await?;
     Ok(())
 }
