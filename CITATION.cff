@@ -1,0 +1,17 @@
+cff-version: 1.2.0
+message: "If you use SIMTHO-MCP in your research, please cite this software and separately acknowledge SIMTHO: The Syriac Thesaurus and SEDRA (Beth Mardutho: The Syriac Institute) as the sources of the data."
+title: "SIMTHO-MCP: Model Context Protocol adapter for SIMTHO: The Syriac Thesaurus and SEDRA"
+type: software
+authors:
+  - given-names: Oleksandr
+    family-names: Sosnovshchenko
+doi: 10.5281/zenodo.25633023
+repository-code: "https://github.com/alexsosn/SIMTHO-MCP"
+license: MIT
+abstract: "A read-only Model Context Protocol adapter that gives AI assistants access to the SIMTHO Syriac corpus and the SEDRA lexical database for research."
+keywords:
+  - Syriac
+  - digital humanities
+  - corpus linguistics
+  - lexicography
+  - Model Context Protocol

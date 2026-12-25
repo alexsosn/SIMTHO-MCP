@@ -34,7 +34,9 @@ Public-source review (2026-12-02): https://simtho.bethmardutho.org/ lists all ve
 
 The same process and request limits cover both SIMTHO and SEDRA. Each explicit lookup uses one GET under `https://sedra.bethmardutho.org/api/` for a word or lexeme. Both routes use the same stop state as corpus searches. A refusal from either service stops requests to both for operator review. Never use a second client to bypass this limit.
 
-SEDRA IDs and corpus token positions belong to separate namespaces. Preserve the upstream candidate order and attribution. See the [lookup contract and validation record](../README.md#sedra-lexical-lookup-experimental) for input limits, licensing and evidence.
+SEDRA IDs and corpus token positions belong to separate namespaces. Preserve the upstream candidate order and attribution. See [Using SEDRA](sedra.md) for the license and the [tool reference](tools.md#sedra) for inputs.
+
+Each lookup returns the original JSON array under `payload`. Responses over 1 MiB, records without a Syriac spelling or a positive ID, and a numeric lookup that does not return exactly the requested ID are errors, not empty results. The [word lookup](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/48109020388), the [lexeme shape](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/48126745979) and a [strict replay](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/48127415999) of lexeme ID 1, ܡܠܟܐ (4 records, 2 lexeme IDs), ܐܶܒܪܐ (3 records, 2 lexeme IDs) and ܐܰܒܳܪܳܐ (1 record) were checked live. The historical [OpenAPI schema](https://apis.guru/apis/bethmardutho.org) is not proof of current behavior.
 
 ### MCP research session, 2026-12-24
 

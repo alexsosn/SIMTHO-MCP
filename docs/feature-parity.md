@@ -1,6 +1,6 @@
 # SIMTHO feature coverage
 
-Status at 2026-12-04, feature/frequency-neighbors. This describes the development stack, not the current main branch or a published release. A verified example does not validate every option. Evidence is dated, not a live health check.
+Status at 2026-12-04, before release 0.1.0; the SIMTHO tools have the same options in 0.2.0. The [tool reference](tools.md) says what each option does. A verified example does not validate every option. Evidence is dated, not a live health check.
 
 | Web capability | Route | MCP | Evidence / limitation | Issue |
 |---|---|---|---|---|
