@@ -74,7 +74,7 @@ flowchart LR
 - The rule was fixed before the check, and 56 of its 59 strong pairs were right (95%; 95% interval 86–98%). The released rule also counts CAL's verbal nouns (`v.n.`) as nouns. That made one wrong pair weak: 56 of 58.
 - Equal consonants alone were right for 85 of 150 pairs (57%).
 - 6 pairs were related words, such as a verb and its noun, and 6 could not be decided. Both count as not the same.
-- An independent review before the release found that roots with aleph or ayin, such as `ˀMR`, had been left out by mistake. That added 21 pairs, 20 of them verbs. The 16 with an English meaning were all checked: 4 are the same word, including the only strong one. They are in the table, but not in the figures above, because they were not drawn at random.
+- An independent review before the release found that roots with aleph or ayin, such as `ˀMR`, had been left out by mistake. That added 20 pairs. One more had been missing from the table because of a capital letter in its headword. The 16 of these with an English meaning were all checked: 4 are the same word, including the only strong one. They are in the table, but not in the figures above, because they were not drawn at random.
 - The same review compared the 150 pairs again and agreed with every pair marked as the same word. Three others were changed from different to related or undecided.
 - Only 6 of the 150 pairs had a CAL verb. That is too few to say anything about verbs.
 - Pairs found only through the headword were right more often (56 of 73) than pairs whose lemma key also matched (29 of 77). Short absolute forms are often homographs.

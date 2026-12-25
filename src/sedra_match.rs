@@ -102,6 +102,7 @@ fn cal_class(part_of_speech: &str) -> Option<&'static str> {
         ("adj", "adjective"),
         ("adv", "adverb"),
         ("n.", "noun"),
+        ("nom", "noun"),
         ("v.n", "noun"),
     ]
     .into_iter()
@@ -245,6 +246,7 @@ mod tests {
     fn only_nouns_are_nouns() {
         assert_eq!(cal_class("n.m."), Some("noun"));
         assert_eq!(cal_class("v.n."), Some("noun"));
+        assert_eq!(cal_class("nom.ag.D"), Some("noun"));
         assert_eq!(cal_class("num."), None);
         assert_eq!(cal_class("neg."), None);
     }
