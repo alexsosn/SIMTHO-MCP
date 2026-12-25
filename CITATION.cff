@@ -5,6 +5,7 @@ type: software
 authors:
   - given-names: Oleksandr
     family-names: Sosnovshchenko
+    orcid: "https://orcid.org/0009-0004-3846-8829"
 doi: 10.5281/zenodo.25633023
 repository-code: "https://github.com/alexsosn/SIMTHO-MCP"
 license: MIT
