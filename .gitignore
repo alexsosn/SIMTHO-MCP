@@ -25,3 +25,6 @@ rustc-ice-*.txt
 
 # Python smoke-test imports
 __pycache__/
+
+# Local benchmark outputs may contain restricted source text or model responses.
+/benchmark/out/
