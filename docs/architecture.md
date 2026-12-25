@@ -2,7 +2,7 @@
 
 Decision: use official Rust MCP SDK (rmcp 3.x), Tokio, typed Serde/Schemars contracts, local stdio first. No remote service or auth until the upstream adapter is proven. Avoid premature multi-crate abstractions.
 
-The source build exposes 20 MCP tools, including two live SEDRA lookups and six local operations. JSON results are MCP structured content, repeated as text; retrieved results carry `provenance`. See [working with CAL-MCP](interoperability.md). The 0.1.0 release has 15 tools. The shared HTTP client enforces a single request budget across both fixed origins. See [feature coverage](feature-parity.md) and [live validation](live-validation.md) for SIMTHO evidence.
+Version 0.2.0 has 20 MCP tools, including two live SEDRA lookups and six local operations. JSON results are MCP structured content, repeated as text; retrieved results carry `provenance`. See [working with CAL-MCP](interoperability.md). The shared HTTP client enforces a single request budget across both fixed origins. See [feature coverage](feature-parity.md) and [live validation](live-validation.md) for SIMTHO evidence.
 
 `simtho_status` reports startup configuration. `simtho_live_status` reads the process-local gate without waiting, reserving a request or contacting either service. A missing client reports `offline`, lock contention reports `busy`, and an acquired gate reports `stopped`, `cooldown` or `ready` in that priority order. Only cooldown includes `remaining_ms`, rounded up. A ready snapshot cannot guarantee provider availability or reserve the next call.
 

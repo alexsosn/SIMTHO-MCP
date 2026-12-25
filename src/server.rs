@@ -259,7 +259,7 @@ pub struct SedraLexemeInput {
 
 #[derive(Debug, Deserialize, JsonSchema)]
 pub struct SedraLocalSearchInput {
-    /// One spelling, written as `mode` expects. Never normalized.
+    /// One spelling, written as `mode` expects. Only spaces at the edges are ignored.
     pub query: String,
     /// `exact` Syriac spelling, `provider_key` for SEDRA's letters-only key (words only), or `cal_code` for SEDRA's CAL-code transliteration (consonants only, such as `mlk)`).
     pub mode: MatchMode,
@@ -415,7 +415,9 @@ impl Simtho {
                     source_locators: source_locators(request.corpus(), &concordance.hits),
                     concordance,
                 };
-                live_success(&output, SIMTHO_SOURCE, Some(&output.query_url))
+                // The link would reopen the hits without the filter or the sorting.
+                let link = (!request.uses_view()).then_some(output.query_url.as_str());
+                live_success(&output, SIMTHO_SOURCE, link)
             }
             Err(failure) => {
                 let (code, message) = describe_failure(&failure);
@@ -454,7 +456,7 @@ impl Simtho {
     }
 
     #[tool(
-        description = "Search a SEDRA release the user downloaded, without any network request. Returns SEDRA's own rows, ordered by ID: candidates, not a disambiguated analysis. mode=cal_code matches SEDRA's CAL-code transliteration, which links to CAL-MCP: use a CAL headword without vowels, usually the emphatic one, not the lemma key. A shared spelling is a candidate link, not proof of the same lexeme. No match means no such spelling in this release."
+        description = "Search a SEDRA release the user downloaded, without any network request. Returns SEDRA's own rows, ordered by ID: candidates, not a disambiguated analysis. mode=cal_code matches SEDRA's CAL-code transliteration, which links to CAL-MCP: use a CAL headword without vowels, usually the emphatic one, not the lemma key. A shared spelling is a candidate link, not proof of the same lexeme. No match means no entry with that spelling in this release, not that the word is unattested. Rows have no meanings, and *_id fields are SEDRA codes: do not guess what they stand for; sedra_get_lexeme gives meanings."
     )]
     async fn sedra_local_search(
         &self,
@@ -495,7 +497,7 @@ impl Simtho {
     }
 
     #[tool(
-        description = "Get one word or lexeme row by SEDRA ID from a SEDRA release the user downloaded, without any network request. A word's lexeme_id is the ID of its lexeme."
+        description = "Get one word or lexeme row by SEDRA ID from a SEDRA release the user downloaded, without any network request. A word's lexeme_id is the ID of its lexeme. Rows have no meanings, and *_id fields are SEDRA codes: do not guess what they stand for."
     )]
     async fn sedra_local_get(
         &self,
@@ -1309,6 +1311,26 @@ mod tests {
         assert_eq!(body["source_locators"][0]["token_position"], 42);
         assert!(body["source_locators"][0]["printed_page"].is_null());
         assert_eq!(body["reported_zero"], false);
+        server.join().unwrap();
+    }
+
+    #[tokio::test]
+    async fn sorted_search_does_not_cite_the_unsorted_link() {
+        let (client, server) = fixed(
+            "200 OK",
+            include_bytes!("../tests/fixtures/synthetic_sorted_view.json").to_vec(),
+            "",
+        );
+        let input = serde_json::from_value(serde_json::json!({
+            "cql": "[word=\"ܡܠܟܐ\"]", "page_size": 2, "sort_right_word": true
+        }))
+        .unwrap();
+        let result = Simtho::new(Some(client))
+            .simtho_search_cql(Parameters(input))
+            .await;
+        let body = result.structured_content.unwrap();
+        assert!(body["query_url"].is_string(), "{body}");
+        assert!(body["provenance"]["source_url"].is_null());
         server.join().unwrap();
     }
 

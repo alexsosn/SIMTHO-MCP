@@ -1,6 +1,6 @@
 # Install and use SIMTHO-MCP
 
-SIMTHO-MCP runs locally and accesses Beth Mardutho's public SIMTHO interface on demand. No API key, account or corpus download is required for the currently verified routes. The corpus is live; offline mode supports only status, corpus information and query previews.
+SIMTHO-MCP runs locally and accesses Beth Mardutho's public SIMTHO interface on demand. No API key, account or corpus download is required for the currently verified routes. The corpus is live; offline mode supports status, corpus information, query previews and lookups in a SEDRA release you downloaded.
 
 ## Install from PyPI (recommended)
 
@@ -16,10 +16,12 @@ MCP client configuration with uvx and an explicit live opt-in:
       "mcpServers": {
         "simtho": {
           "command": "uvx",
-          "args": ["simtho-mcp==0.1.0", "--live"]
+          "args": ["simtho-mcp==0.2.0", "--live"]
         }
       }
     }
+
+To look words up in SEDRA without the network, download and unpack a [SEDRA release](https://sedra.bethmardutho.org/pages/downloads.html) and add `"--sedra-data", "/absolute/path/to/sedra-release"` to `args`. The [README](../README.md#local-sedra-release-no-network) describes the files it needs. The live SEDRA tools need `--live` only.
 
 ## Source installation
 

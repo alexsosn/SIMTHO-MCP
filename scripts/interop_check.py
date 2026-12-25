@@ -1,7 +1,7 @@
 """Offline check that SIMTHO-MCP and CAL-MCP can use each other's data over stdio.
 
 Usage: python3 scripts/interop_check.py path/to/simtho-mcp path/to/cal-mcp
-Uses synthetic SEDRA rows and local operations only; no request to any provider.
+Needs CAL-MCP 0.5.1 or newer. Uses synthetic SEDRA rows and local operations only; no request to any provider.
 """
 import json
 import queue
@@ -89,7 +89,8 @@ def main():
             vocalized = "ܡܰܠܟܳܐ"
             refused = simtho.call("simtho_preview_query", kind="reduced_word", text=vocalized)
             assert refused.get("isError"), refused
-            assert convert(cal, vocalized, "cal_code") == "malkA)"
+            code = convert(cal, vocalized, "cal_code")
+            assert code == "malkA)", f"got {code}; vowels need CAL-MCP 0.5.1 or newer"
 
             # Both servers report errors as structured content.
             failed = cal.call("cal_convert_script", value="&hd", target="syriac")

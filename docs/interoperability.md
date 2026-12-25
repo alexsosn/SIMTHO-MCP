@@ -1,6 +1,6 @@
 # Working with CAL-MCP
 
-Status: proposal, 2026-12-25. The parts marked **done** are in this branch. The rest needs agreement in both repositories.
+Status, 2026-12-25: the parts marked **done** are in SIMTHO-MCP 0.2.0. The rest is a proposal and needs agreement in both repositories. Use CAL-MCP 0.5.1 or newer: older converters leave out Syriac vowels.
 
 **Goal.** A researcher can start in CAL, SEDRA or SIMTHO and carry a word, a dictionary entry or a passage into the other two, always seeing which source said what.
 
@@ -42,7 +42,7 @@ Script conversion stays in CAL-MCP. Do not write a second converter in Rust.
 ## Contract, version 1
 
 1. **Structured results.** Every JSON result is MCP structured content, with the same JSON as text for older hosts. **Done** here; CAL-MCP already does this.
-2. **Provenance.** Every retrieved result has `provenance.source`, `source_url` and `retrieved_at` (UTC). `source_url` is null when the provider has no page for the request. A local SEDRA result has `release` instead of a retrieval time. **Done** here; CAL-MCP already does this.
+2. **Provenance.** Every retrieved result has `provenance.source`, `source_url` and `retrieved_at` (UTC). `source_url` is null when there is no page that shows the same result. A local SEDRA result has `release` instead of a retrieval time. **Done** here; CAL-MCP already does this.
 3. **Text.** Syriac Unicode is the exchange form, kept exactly as the source wrote it. A form without marks is a separate value, never a replacement.
 4. **Identifiers carry their namespace.** These are never interchangeable:
 
@@ -65,9 +65,9 @@ Script conversion stays in CAL-MCP. Do not write a second converter in Rust.
    }
    ```
 
-   Neither server marks a link as confirmed. Same spelling does not mean same lexeme: homographs share it. Part of speech and gloss can narrow the candidates, and a person decides. Links are not followed transitively.
+   Neither server marks a link as confirmed. Same spelling does not mean same lexeme: homographs share it. CAL's part of speech and gloss, and the meanings from `sedra_get_lexeme`, can narrow the candidates, and a person decides. Links are not followed transitively.
 6. **Counts are not added together.** CAL and SIMTHO include some of the same works. A CAL count, a SIMTHO count and a SEDRA entry are reported separately, each with its scope.
-7. **Errors.** CAL-MCP returns `{"error": {"kind", "retryable", "upstream_reached", …}}`; this server returns `{"error": "<code>", "message"}`. Adopting CAL-MCP's form breaks existing clients, so do it in 0.2.0 with a changelog entry.
+7. **Errors.** CAL-MCP returns `{"error": {"kind", "retryable", "upstream_reached", …}}`; this server returns `{"error": "<code>", "message"}`. Adopting CAL-MCP's form breaks existing clients, so it waits for a later release and will be named in its notes.
 
 ## Request limits
 
@@ -80,7 +80,7 @@ Each server keeps its own limits, and neither relaxes them for the other. SIMTHO
 | Structured results and provenance | SIMTHO-MCP | done |
 | Local SEDRA release with CAL-code search (#49) | SIMTHO-MCP | done, checked on release 5.0 |
 | Offline check of both servers together (`scripts/interop_check.py`) | SIMTHO-MCP | done |
-| Error form (contract 7) | SIMTHO-MCP | 0.2.0 |
+| Error form (contract 7) | SIMTHO-MCP | later release |
 | Namespaced identifiers and `links` in lookup results | both | after agreement; CAL-MCP 0.6.0 already plans `lemma_relations`, which should use this form |
 | A research skill with the three routes above | Agora | after both releases |
 

@@ -118,8 +118,9 @@ fn rows(mut input: impl BufRead, mut visit: impl FnMut(String) -> Result<()>) ->
 }
 
 fn add(index: &mut HashMap<String, Vec<u64>>, key: Option<String>, id: u64) {
-    if let Some(key) = key.filter(|key| !key.is_empty()) {
-        index.entry(key).or_default().push(id);
+    // Some SEDRA 5.0 spellings have a stray space or no-break space at the edge.
+    if let Some(key) = key.as_deref().map(str::trim).filter(|key| !key.is_empty()) {
+        index.entry(key.to_owned()).or_default().push(id);
     }
 }
 
@@ -201,8 +202,9 @@ impl LocalIndex {
         offset: usize,
         limit: usize,
     ) -> Result<SearchPage> {
+        let query = query.trim();
         ensure!(
-            !query.trim().is_empty() && query.chars().count() <= 256,
+            !query.is_empty() && query.chars().count() <= 256,
             "Supply a spelling of 1-256 characters."
         );
         ensure!((1..=50).contains(&limit), "limit must be 1-50.");
@@ -210,10 +212,13 @@ impl LocalIndex {
             kind == RecordKind::Word || mode != MatchMode::ProviderKey,
             "SEDRA has no letters-only key for lexemes; use exact with the unvocalized headword."
         );
-        ensure!(
-            mode != MatchMode::CalCode || query.chars().all(|c| CAL_LETTERS.contains(c)),
-            "SEDRA's CAL code has consonants only. Leave out vowels, points, homograph numbers and the part of speech of a CAL key."
-        );
+        if mode == MatchMode::CalCode
+            && let Some(other) = query.chars().find(|c| !CAL_LETTERS.contains(*c))
+        {
+            bail!(
+                "SEDRA's CAL code never contains {other:?}. It has the 22 Syriac consonants only: leave out vowels, points, homograph numbers and the part of speech of a CAL key."
+            );
+        }
         let table = self.table(kind);
         let index = match mode {
             MatchMode::Exact => &table.exact,
@@ -242,8 +247,10 @@ fn read_bounded(path: &Path, limit: u64) -> Result<Vec<u8>> {
 }
 
 /// SEDRA's `latest.json` and `release.json` list `files`; its README has the same table.
-fn manifest_entries(text: &str) -> Result<Vec<Entry>> {
-    if let Ok(manifest) = serde_json::from_str::<Value>(text) {
+fn manifest_entries(text: &str, json: bool) -> Result<Vec<Entry>> {
+    if json {
+        let manifest: Value = serde_json::from_str(text.trim_start_matches('\u{feff}'))
+            .context("the manifest is not valid JSON")?;
         let files = manifest["files"]
             .as_array()
             .context("the manifest lists no files")?;
@@ -322,14 +329,26 @@ pub fn open_release(folder: &Path) -> Result<LocalRelease> {
             folder.display()
         );
     };
-    let text = String::from_utf8(read_bounded(&manifest, MAX_MANIFEST)?)
+    open_with(folder, &manifest).with_context(|| format!("check against {}", manifest.display()))
+}
+
+fn open_with(folder: &Path, manifest: &Path) -> Result<LocalRelease> {
+    let text = String::from_utf8(read_bounded(manifest, MAX_MANIFEST)?)
         .context("the manifest is not UTF-8")?;
-    let entries = manifest_entries(&text)?;
+    let entries = manifest_entries(&text, manifest.extension().is_some_and(|e| e == "json"))?;
     let (release_path, words) = find_entry(&entries, "words.jsonl.gz")?;
     let (lexemes_path, lexemes) = find_entry(&entries, "lexemes.jsonl.gz")?;
     ensure!(
         release_path == lexemes_path,
         "the manifest mixes two releases"
+    );
+    ensure!(
+        release_path.starts_with('/')
+            && !release_path.starts_with("//")
+            && release_path
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || "/._-".contains(c)),
+        "the manifest has an unexpected path: {release_path}"
     );
     let release = release_path
         .rsplit('/')

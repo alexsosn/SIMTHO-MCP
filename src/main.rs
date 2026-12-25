@@ -28,10 +28,16 @@ async fn main() -> anyhow::Result<()> {
     let mut sedra_data = None;
     let mut args = std::env::args_os().skip(1);
     while let Some(arg) = args.next() {
+        let joined = arg
+            .to_str()
+            .and_then(|arg| arg.strip_prefix("--sedra-data="));
         if (arg == "--live" || arg == "--offline") && enabled.is_none() {
             enabled = Some(arg == "--live");
-        } else if arg == "--sedra-data" && sedra_data.is_none() {
-            let folder = args.next().map(PathBuf::from).filter(|path| path.is_dir());
+        } else if (arg == "--sedra-data" || joined.is_some()) && sedra_data.is_none() {
+            let folder = joined
+                .map(PathBuf::from)
+                .or_else(|| args.next().map(PathBuf::from));
+            let folder = folder.filter(|path| path.is_dir());
             sedra_data = Some(
                 folder.ok_or_else(|| anyhow::anyhow!("--sedra-data needs an existing folder."))?,
             );

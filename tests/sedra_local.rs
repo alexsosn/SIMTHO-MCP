@@ -8,6 +8,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 
 const LEXEMES: &str = r#"{"id":7,"syriac":"ܒ","syriac_vocalized":"ܒܰ","root_id":null,"transliteration_cal":"b"}
 {"id":8,"syriac":null}
+{"id":9,"syriac":"ܓ ","syriac_vocalized":"\u00a0ܓܵ","transliteration_cal":"g "}
 "#;
 const WORDS: &str = r#"{"id":20,"lexeme_id":7,"syriac":"ܒ","syr_key":"ܒ","syriac_vocalized_east":"ܒܵ","syriac_vocalized_west":"ܒܰ","transliteration_cal":"b"}
 {"id":10,"lexeme_id":8,"syriac":"ܒ","syr_key":"ܒ","syriac_vocalized_east":"ܒܵ"}
@@ -63,7 +64,7 @@ fn sha(body: &[u8]) -> String {
 fn files(prefix: &str, words: &[u8], lexemes: &[u8]) -> serde_json::Value {
     serde_json::json!([
         {"path": format!("{prefix}/words.jsonl.gz"), "rows": 3, "bytes": words.len(), "sha256": sha(words)},
-        {"path": format!("{prefix}/lexemes.jsonl.gz"), "rows": 2, "bytes": lexemes.len(), "sha256": sha(lexemes)},
+        {"path": format!("{prefix}/lexemes.jsonl.gz"), "rows": 3, "bytes": lexemes.len(), "sha256": sha(lexemes)},
         {"path": format!("{prefix}/sedra4/words.jsonl.gz"), "rows": 9, "bytes": 1, "sha256": "00"},
     ])
 }
@@ -100,6 +101,16 @@ fn lookup_preserves_raw_rows_and_orders_ambiguous_ids() {
     assert_eq!(ids(Word, "b", CalCode), [20]);
     assert_eq!(ids(Lexeme, "b", CalCode), [7]);
     assert_eq!(ids(Lexeme, "ܒܰ", Exact), [7]);
+    // SEDRA 5.0 has spellings with stray spaces at the edges; the row keeps them.
+    for (query, mode) in [
+        ("ܓ", Exact),
+        (" ܓ ", Exact),
+        ("g", CalCode),
+        ("g ", CalCode),
+    ] {
+        assert_eq!(ids(Lexeme, query, mode), [9], "{query:?}");
+    }
+    assert_eq!(index.record(Lexeme, 9).unwrap()["syriac"], "ܓ ");
     // A query the column can never hold is an error, not a misleading zero.
     for (kind, query, mode) in [
         (Lexeme, "ܒ", CalCode),
@@ -190,6 +201,31 @@ fn refuses_a_release_that_differs_from_its_manifest() {
         "does not list words",
     );
     check(&|list| list[2] = list[0].clone(), "twice");
+    // The path goes into the citation, so it must stay on SEDRA's site.
+    for folder in [
+        "https://example.org/v1",
+        "v1",
+        "@example.org/v1",
+        "//example.org/v1",
+        "/a b",
+    ] {
+        check(
+            &|list| {
+                list[0]["path"] = format!("{folder}/words.jsonl.gz").into();
+                list[1]["path"] = format!("{folder}/lexemes.jsonl.gz").into();
+            },
+            "unexpected path",
+        );
+    }
+    folder.write("release.json", b"{\"files\": [");
+    let message = failure(&folder.0);
+    assert!(
+        message.contains("release.json") && message.contains("JSON"),
+        "{message}"
+    );
+    let good = format!("\u{feff}{}", serde_json::json!({"files": good}));
+    folder.write("release.json", good.as_bytes());
+    assert_eq!(open_release(&folder.0).unwrap().release, "v5.0");
 
     // A manifest that matches a truncated gzip file still cannot load it.
     let cut = &words[..words.len() - 6];

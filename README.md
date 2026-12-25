@@ -6,8 +6,6 @@ A Rust MCP adapter for [SIMTHO: The Syriac Thesaurus](https://simtho.bethmarduth
 
 ## Installation
 
-The published 0.1.0 package provides 15 SIMTHO tools. For SEDRA and `simtho_live_status`, build this branch from source.
-
 From PyPI (prebuilt native executable, no Rust needed):
 
 ```sh
@@ -66,7 +64,7 @@ Other tools (details below):
 - `simtho_collocations`: window counts and association scores.
 - `simtho_keywords`: selective cross-version comparison.
 
-The candidate exposes 20 tools (16 SIMTHO and 4 SEDRA). Status, local live gate status, static corpus info, preview and the two `sedra_local_*` tools work without live access. See [feature coverage](docs/feature-parity.md), [live evidence](docs/live-validation.md) and [release integration checklist](docs/release-integration.md) before relying on unverified option combinations.
+Version 0.2.0 has 20 tools (16 SIMTHO and 4 SEDRA). See the [release notes](docs/release-notes-0.2.0.md). Status, local live gate status, static corpus info, preview and the two `sedra_local_*` tools work without live access. See [feature coverage](docs/feature-parity.md), [live evidence](docs/live-validation.md) and [release integration checklist](docs/release-integration.md) before relying on unverified option combinations.
 
 Search tools return structured JSON as MCP text content with reported counts, effective queries, unmodified segments, references and IIIF URLs. The machine-readable result coverage distinguishes a returned subset from all reported hits or unknown coverage. Even all reported hits are limited to the exact corpus and query. `page_navigation` gives an explicit next-page hint only for a full returned page with a known finished count and within local bounds. An empty later page is not a zero-attestation result. `reported_zero` denotes an explicit finished zero in both provider counts on page one. The observed empty response omits the size-limit field; `result_coverage` remains `unknown` when that field is missing. This is not a proof of global non-attestation. No automatic navigation. Each returned hit has a source locator with corpus ID, doc.id (if unambiguous), corpus-local token position and recognized SIMTHO IIIF pixel crops. The scan identifier is not the printed page number; full bibliography remains unverified. Possible duplicate groups are hints; all corpus occurrences are retained. Offline calls return an explicit tool error.
 
@@ -91,10 +89,10 @@ SEDRA asks for its [release files](https://sedra.bethmardutho.org/pages/download
 
 The folder needs `words.jsonl.gz`, `lexemes.jsonl.gz` and the release's own file list: `release.json`, `latest.json` or `README.md`. At the first lookup the server checks both files against that list (size, SHA-256, number of rows) and refuses a mismatch. The check shows that the files are intact, not who made them.
 
-- `sedra_local_search`: `{"query":"ܡܠܟܐ","mode":"exact","kind":"word"}`. `mode` is `exact`, `provider_key` (SEDRA's letters-only key, words only) or `cal_code` (SEDRA's own CAL-code transliteration, consonants only, for work with [CAL-MCP](docs/interoperability.md)). Nothing is normalized. Up to 50 rows, with `total` and `offset`.
+- `sedra_local_search`: `{"query":"ܡܠܟܐ","mode":"exact","kind":"word"}`. `mode` is `exact`, `provider_key` (SEDRA's letters-only key, words only) or `cal_code` (SEDRA's own CAL-code transliteration, consonants only, for work with [CAL-MCP](docs/interoperability.md)). Spaces at the edges are ignored; nothing else is normalized. Up to 50 rows, with `total` and `offset`.
 - `sedra_local_get`: `{"kind":"lexeme","id":7}`.
 
-Rows are returned as SEDRA published them, with the release to cite. Checked on release 5.0 (65,000 words, 35,892 lexemes): the first lookup took about 0.6 s in an optimized build, and the server then used about 200 MB of memory. The README of release 5.0 names the release by its date, `2026-10-24`; so does the citation this server returns.
+Rows are returned as SEDRA published them, with the release to cite. They have no meanings, and the `*_id` fields are SEDRA codes; `sedra_get_lexeme` gives meanings and needs `--live`. Checked on release 5.0 (65,000 words, 35,892 lexemes): the first lookup took about 0.6 s in an optimized build, and the server then used about 200 MB of memory. The README of release 5.0 names the release by its date, `2026-10-24`; so does the citation this server returns.
 
 Developer-only live diagnostics (not invoked by ordinary CI). Run one command at a time with the reviewed-access flags; leave at least 10 seconds between request starts across all clients and stop on failure/refusal:
 
