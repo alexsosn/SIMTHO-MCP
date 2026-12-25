@@ -12,6 +12,7 @@ use crate::provenance::{SourceLocator, source_locators};
 use crate::query::{MetadataFilter, QueryInput, QueryKind, preview};
 use crate::sedra::SedraRequest;
 use crate::sedra_local::{LocalRelease, MatchMode, RecordKind, open_release};
+use crate::sedra_match::{CalEntry, links};
 use crate::simtho_request::{
     BasicRequest, FrequencyAttribute, FrequencyContext, FrequencyRequest, FrequencySort,
     NextWordFilter,
@@ -261,9 +262,9 @@ pub struct SedraLexemeInput {
 pub struct SedraLocalSearchInput {
     /// One spelling, written as `mode` expects. Only spaces at the edges are ignored.
     pub query: String,
-    /// `exact` Syriac spelling, `provider_key` for SEDRA's letters-only key (words only), or `cal_code` for SEDRA's CAL-code transliteration (consonants only, such as `mlk)`).
+    /// `exact` Syriac spelling, `provider_key` for SEDRA's letters-only key (words only), `cal_code` for SEDRA's CAL-code transliteration (consonants only, such as `mlk)`), or `meaning` for whole words of a meaning such as `king` (lexemes only).
     pub mode: MatchMode,
-    /// Search `word` forms or `lexeme` headwords.
+    /// Search `word` forms, `lexeme` headwords or `root`s.
     pub kind: RecordKind,
     /// Records to skip.
     #[serde(default)]
@@ -278,9 +279,23 @@ fn default_local_limit() -> usize {
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
+pub struct SedraMatchInput {
+    /// CAL lemma key, copied exactly, such as `mdynh N`. It identifies the entry and is not compared.
+    pub lemma_key: String,
+    /// The entry's `headwords` from CAL-MCP, all of them, such as `["mdynh", "mdyntˀ"]`.
+    pub headwords: Vec<String>,
+    /// The entry's part of speech in CAL, such as `n.f.`.
+    #[serde(default)]
+    pub part_of_speech: Option<String>,
+    /// The entry's English gloss in CAL. Without it no link can be strong.
+    #[serde(default)]
+    pub gloss: Option<String>,
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
 pub struct SedraLocalGetInput {
     pub kind: RecordKind,
-    /// SEDRA word or lexeme ID, matching `kind`.
+    /// SEDRA word, lexeme or root ID, matching `kind`.
     pub id: u64,
 }
 
@@ -456,7 +471,7 @@ impl Simtho {
     }
 
     #[tool(
-        description = "Search a SEDRA release the user downloaded, without any network request. Returns SEDRA's own rows, ordered by ID: candidates, not a disambiguated analysis. mode=cal_code matches SEDRA's CAL-code transliteration, which links to CAL-MCP: use a CAL headword without vowels, usually the emphatic one, not the lemma key. A shared spelling is a candidate link, not proof of the same lexeme. No match means no entry with that spelling in this release, not that the word is unattested. Rows have no meanings, and *_id fields are SEDRA codes: do not guess what they stand for; sedra_get_lexeme gives meanings."
+        description = "Search a SEDRA release the user downloaded, without any network request. Returns SEDRA's own rows, ordered by ID: candidates, not a disambiguated analysis. mode=cal_code matches SEDRA's CAL-code transliteration, which links to CAL-MCP: use a CAL headword without vowels, usually the emphatic one, not the lemma key. A shared spelling is a candidate link, not proof of the same lexeme. mode=meaning finds lexemes by a word of their meaning. No match means no such entry in this release, not that the word is unattested. `records` are SEDRA's rows; `details`, in the same order, names their codes and adds meanings with their source, root and etymologies when the folder has those tables. `missing_tables` lists the tables it lacks: do not guess what an unnamed *_id stands for."
     )]
     async fn sedra_local_search(
         &self,
@@ -480,6 +495,11 @@ impl Simtho {
                     .iter()
                     .filter_map(|id| local.index.record(kind, *id))
                     .collect();
+                let details: Vec<_> = page
+                    .ids
+                    .iter()
+                    .filter_map(|id| local.index.details(kind, *id))
+                    .collect();
                 local_sedra_success(
                     local,
                     serde_json::json!({
@@ -489,6 +509,8 @@ impl Simtho {
                         "total": page.total,
                         "offset": offset,
                         "records": records,
+                        "details": details,
+                        "missing_tables": local.index.missing_tables(),
                     }),
                 )
             }
@@ -497,7 +519,7 @@ impl Simtho {
     }
 
     #[tool(
-        description = "Get one word or lexeme row by SEDRA ID from a SEDRA release the user downloaded, without any network request. A word's lexeme_id is the ID of its lexeme. Rows have no meanings, and *_id fields are SEDRA codes: do not guess what they stand for."
+        description = "Get one word, lexeme or root by SEDRA ID from a SEDRA release the user downloaded, without any network request. `record` is SEDRA's row; `details` names its codes and adds meanings with their source, root and etymologies, or the lexemes of a root, when the folder has those tables. `missing_tables` lists the tables it lacks: do not guess what an unnamed *_id stands for."
     )]
     async fn sedra_local_get(
         &self,
@@ -515,8 +537,41 @@ impl Simtho {
                 "id": input.id,
                 "found": record.is_some(),
                 "record": record,
+                "details": local.index.details(input.kind, input.id),
+                "missing_tables": local.index.missing_tables(),
             }),
         )
+    }
+
+    #[tool(
+        description = "Suggest SEDRA lexemes for one CAL entry, from a SEDRA release the user downloaded and without any network request. Pass the entry's fields as CAL-MCP returned them. Every link is a candidate that names its evidence. strength=strong: same consonants, a shared word in the English meanings and no conflicting part of speech; 56 of 58 such links were right in a sample checked by meaning. strength=weak: about one in three were right where SEDRA has an English meaning, so compare the meanings. If missing_tables lists glosses or languages, every link is weak. Homographs share a spelling: present links as suggestions, never as the same word. No links means no lexeme with that spelling, not that SEDRA lacks the word; ignored_headwords were not looked up."
+    )]
+    async fn sedra_match_cal_entry(
+        &self,
+        Parameters(input): Parameters<SedraMatchInput>,
+    ) -> CallToolResult {
+        let local = match self.local_release().await {
+            Ok(local) => local,
+            Err(result) => return result,
+        };
+        let entry = CalEntry {
+            lemma_key: &input.lemma_key,
+            headwords: &input.headwords,
+            part_of_speech: input.part_of_speech.as_deref(),
+            gloss: input.gloss.as_deref(),
+        };
+        match links(&local.index, &entry) {
+            Ok(found) => local_sedra_success(
+                local,
+                serde_json::json!({
+                    "lemma_key": input.lemma_key,
+                    "links": found.links,
+                    "ignored_headwords": found.ignored_headwords,
+                    "missing_tables": local.index.missing_tables(),
+                }),
+            ),
+            Err(message) => error("invalid_query", &message.to_string()),
+        }
     }
 
     #[tool(description = "Report SIMTHO corpus and whether live access is configured.")]

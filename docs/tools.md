@@ -6,6 +6,8 @@ Your assistant chooses tools and options for you. Use this page to see what is p
 
 Not every combination of options has been tried on the live corpus. The [option table](feature-parity.md) shows which have.
 
+Names of authors, works and periods must be written as SIMTHO writes them, for example `12th c.` or `Draguet, René`.
+
 ## Search
 
 ### `simtho_search`
@@ -67,16 +69,20 @@ Both tools take values from a search result (`source_locators`). A position is v
 
 - **`sedra_lookup_word`** takes one Syriac word, with or without vowels, or a SEDRA word ID, as `query`. It returns every matching word form with meanings and grammar.
 - **`sedra_get_lexeme`** takes a `lexeme_id` from such a result and returns the whole dictionary entry.
-- **`sedra_local_search`** searches your own copy, with `kind` (`word` or `lexeme`) and `mode`:
+- **`sedra_local_search`** searches your own copy, with `kind` (`word`, `lexeme` or `root`) and `mode`:
 
   | `mode` | Matches | Example |
   | --- | --- | --- |
   | `exact` | SEDRA's spelling, with or without vowels | `ܡܠܟܐ` |
   | `provider_key` | SEDRA's letters-only key (`word` only) | `ܡܠܟܐ` |
   | `cal_code` | SEDRA's spelling in CAL code, consonants only; see [working with CAL-MCP](interoperability.md) | `mlk)` |
+  | `meaning` | Whole words of a meaning, in any language (`lexeme` only) | `robe` |
 
   Spaces at the edges are ignored and nothing else is changed. `limit` is 5 by default and at most 50; `offset` skips rows.
 - **`sedra_local_get`** returns one row of your copy by `kind` and `id`.
+- **`sedra_match_cal_entry`** suggests entries of your copy for one CAL entry. Give it `lemma_key`, all `headwords`, `part_of_speech` and `gloss` as CAL-MCP returned them. Headwords it cannot read, such as two forms joined by `/`, are listed in `ignored_headwords`. Each suggestion is `strong` or `weak` and names its `evidence`; see [how good they are](interoperability.md#how-good-are-the-suggestions).
+
+In local results, `records` or `record` is SEDRA's row, unchanged. `details` adds the names of its codes, the meanings with their source, the root and the etymologies. `missing_tables` lists the SEDRA files your folder does not have.
 
 SEDRA's entries are passed on unchanged, in SEDRA's order. An empty answer means that SEDRA returned nothing for that spelling.
 
@@ -94,6 +100,7 @@ Search results also have:
 - `source_locators`: for each example, the corpus, document, position and image links
 - `result_coverage`: whether you have all results, a part, or it is unknown
 - `page_navigation`: the next page, if there is one
+- `strc` in the text of an example: a mark such as `</s><s>` where SIMTHO has a sentence boundary
 - `reported_zero`: true only if SIMTHO itself reported zero
 - `query_url`: a link that opens the query in SIMTHO. It does not repeat sorting or neighbour filters, and has not been tested in a browser
 

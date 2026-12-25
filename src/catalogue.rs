@@ -2,7 +2,7 @@
 //! A document ID is not necessarily a unique corpus record.
 use crate::bonito::{Completion, DecodeError};
 use crate::corpus::CorpusId;
-use crate::query::{QueryInput, QueryKind};
+use crate::query::{QueryInput, QueryKind, metadata_pattern};
 use crate::simtho_request::BasicRequest;
 use crate::simtho_response::{PageNavigation, ResultCoverage, decode_concordance};
 use schemars::JsonSchema;
@@ -53,22 +53,11 @@ impl CatalogueRequest {
         page: u32,
         limit: u32,
     ) -> Result<Self, &'static str> {
-        if value.trim() != value
-            || value.chars().count() > 128
-            || value.chars().filter(|c| c.is_alphanumeric()).count() < if prefix { 3 } else { 1 }
-            || !value
-                .chars()
-                .all(|c| c.is_alphanumeric() || matches!(c, ' ' | ':' | '-' | '_' | '\'' | '’'))
-            || !(1..=MAX_ROWS).contains(&limit)
-        {
+        let in_range = (1..=MAX_ROWS).contains(&limit);
+        let Some(pattern) = metadata_pattern(&value, prefix).filter(|_| in_range) else {
             return Err(
                 "Supply a selective metadata literal or prefix (three alphanumeric characters for prefix); limit 1–5. No arbitrary regex.",
             );
-        }
-        let pattern = if prefix {
-            format!("{value}.*")
-        } else {
-            value.clone()
         };
         let query = format!("<doc {}=\"{pattern}\"/>", field.name());
         let search = BasicRequest::cql(
@@ -353,5 +342,20 @@ pub(crate) mod tests {
         );
         assert_eq!(params["corpname"], "simthoV2");
         assert_eq!(params["kwicleftctx"], "1#");
+        let period = CatalogueRequest::new(
+            CorpusId::V4,
+            DocumentFilter::Period,
+            "12th c.".into(),
+            false,
+            1,
+            2,
+        )
+        .unwrap();
+        assert!(
+            period
+                .query_parameters()
+                .iter()
+                .any(|(_, value)| value.contains(r"12th c\\."))
+        );
     }
 }

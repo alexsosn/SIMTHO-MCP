@@ -15,21 +15,22 @@ SIMTHO-MCP is a [Model Context Protocol (MCP)](https://modelcontextprotocol.io/)
 - "Which spellings in SIMTHO begin with ܐܣܛܠ?"
 - "Which works by Narsai are in SIMTHO?"
 - "What does ܡܠܟܐ mean according to SEDRA?"
+- "Which Syriac words in SEDRA mean 'robe'?" (with [your own copy of SEDRA](https://github.com/alexsosn/SIMTHO-MCP/blob/main/docs/sedra.md#look-up-words-without-the-internet))
 
 ## Get started
 
 You need an internet connection. You don't need an account, an API key or any programming.
 
-**1. Install uv**, a small tool that downloads and starts SIMTHO-MCP for you. Follow [its installation page](https://docs.astral.sh/uv/getting-started/installation/), then open a new terminal window and check that this prints `simtho-mcp 0.2.0`:
+**1. Install uv**, a small tool that downloads and starts SIMTHO-MCP for you. Follow [its installation page](https://docs.astral.sh/uv/getting-started/installation/), then open a new terminal window and check that this prints `simtho-mcp 0.3.0`:
 
 ```bash
-uvx simtho-mcp@0.2.0 --version
+uvx simtho-mcp@0.3.0 --version
 ```
 
 **2. Add SIMTHO-MCP to your assistant.**
 
-- Claude Code: `claude mcp add --scope user simtho -- uvx simtho-mcp@0.2.0 --live`
-- Codex: `codex mcp add simtho -- uvx simtho-mcp@0.2.0 --live`
+- Claude Code: `claude mcp add --scope user simtho -- uvx simtho-mcp@0.3.0 --live`
+- Codex: `codex mcp add simtho -- uvx simtho-mcp@0.3.0 --live`
 - Claude Desktop, Cursor and other apps configured with JSON: add this to the app's MCP settings file.
 
   ```json
@@ -37,7 +38,7 @@ uvx simtho-mcp@0.2.0 --version
     "mcpServers": {
       "simtho": {
         "command": "uvx",
-        "args": ["simtho-mcp@0.2.0", "--live"]
+        "args": ["simtho-mcp@0.3.0", "--live"]
       }
     }
   }
@@ -64,7 +65,8 @@ You don't need to know the tool names: your assistant picks the right ones. They
 | Find works by author, title, genre or period | `simtho_list_documents`, `simtho_metadata_values` |
 | Compare versions of the corpus | `simtho_keywords`, `simtho_list_corpora`, `simtho_live_corpus_info` |
 | Look up a Syriac word and its meanings in SEDRA | `sedra_lookup_word`, `sedra_get_lexeme` |
-| Look up words in your own copy of SEDRA, without the internet | `sedra_local_search`, `sedra_local_get` |
+| Look up words, meanings and roots in your own copy of SEDRA, without the internet | `sedra_local_search`, `sedra_local_get` |
+| Find the SEDRA entry for an entry of the Comprehensive Aramaic Lexicon | `sedra_match_cal_entry` |
 | Check a query or the program's state, without a search | `simtho_preview_query`, `simtho_corpus_info`, `simtho_status`, `simtho_live_status` |
 
 Working with other Aramaic dialects too? [CAL-MCP](https://github.com/alexsosn/CAL-MCP) does the same for the Comprehensive Aramaic Lexicon, and the two [work together](https://github.com/alexsosn/SIMTHO-MCP/blob/main/docs/interoperability.md).
@@ -95,4 +97,4 @@ If SIMTHO-MCP helped your research, cite the software with the DOI above or GitH
 
 Questions and bug reports are welcome in [GitHub issues](https://github.com/alexsosn/SIMTHO-MCP/issues). To work on the code, start with [Development](https://github.com/alexsosn/SIMTHO-MCP/blob/main/docs/development.md).
 
-The code and documentation are under the MIT License. The license does not cover SIMTHO's texts, their editions or SEDRA's data (CC BY-NC 4.0). None of them is included here.
+The code and documentation are under the MIT License. The license does not cover SIMTHO's texts, their editions or SEDRA's data (CC BY-NC 4.0). The program contains none of them. The repository also has a small [table of CAL and SEDRA entries](https://github.com/alexsosn/SIMTHO-MCP/blob/main/data/README.md) with its own terms.

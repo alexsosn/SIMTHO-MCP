@@ -8,6 +8,21 @@ The Rust decoder requires a matching request echo, exactly one block, matching g
 
 MCP example: simtho_frequency with cql = selective CQL, attributes = ["document_id", "word"], limit = 5, page = 1. Grouping attribute enum also accepts word, lemma, reduced_word, author, period, translation, genre and meter. Verified grouping combinations include doc.id/word, genre, and genre/meter/word; see live-validation.md for exact evidence. Maximum 50 rows, 64 KiB response, one explicit page, shared request gate. No corpus-wide queries, automated enumeration or retry. Ordinary CI is synthetic and never accesses the corpus. Both direct HTTP and the Rust MCP handler have now been independently verified for the same selective doc.id/word query. [MCP validation 47078975849](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47078975849) returned totalfrq=5, concsize=5, one row, row sum=5, all_reported_rows_returned in 0.395 s. All 49 tests and stdio smoke passed on dc3e090.
 
+## What the relative figures mean
+
+Recomputed from a live table on 2026-12-25 (lemma ܐܣܛܠܐ by genre: 848 occurrences, 365 of them in prose; corpus size 26,748,277):
+
+| Field | Meaning | Prose |
+| --- | --- | --- |
+| `frq` | occurrences in the group | 365 |
+| `poc` | percent of all occurrences: `frq` / 848 | 43.04 |
+| `fpm` | per million tokens of the whole corpus | 13.65 |
+| `norm` | tokens in the group | 16,608,511 |
+| `reltt` | per million tokens of the group: `frq` / `norm` | 21.98 |
+| `rel` | `reltt` as a percent of the frequency in the whole corpus; above 100 is more than average | 69.32 |
+
+`norm`, `reltt` and `rel` are 0 when a table is grouped by a word attribute. There 0 means "not calculated". Compare groups with `reltt` or `rel`, not with `fpm`, which favours large groups.
+
 ## Logical neighboring positions
 
 For V4 with a single word grouping, `context` accepts `previous_word` (`-1<0`), `next_word` (`1>0`), or default `kwic` (`NaN0`). `sort` accepts `frequency` or `first_value`. Use logical reading order rather than visual left/right in RTL. Example:

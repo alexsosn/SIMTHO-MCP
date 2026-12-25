@@ -115,8 +115,34 @@ impl MetadataField {
 #[derive(Debug, Clone, Deserialize, JsonSchema)]
 pub struct MetadataFilter {
     pub field: MetadataField,
-    /// Exact provider value. Letters, digits, spaces, colon, hyphen, underscore and apostrophes.
+    /// Exact provider value, such as `12th c.`. Letters, digits, spaces and : - _ ' . , / ( ).
     pub value: String,
+}
+
+/// A provider value as a pattern that matches only itself, or its beginning with `prefix`.
+/// Real values need more than letters: `12th c.`, `Prose/Poetry`, `Draguet, René`.
+pub(crate) fn metadata_pattern(value: &str, prefix: bool) -> Option<String> {
+    let punctuation = |c| {
+        matches!(
+            c,
+            ' ' | ':' | '-' | '_' | '\'' | '’' | '.' | ',' | '/' | '(' | ')'
+        )
+    };
+    let safe = value.trim() == value
+        && value.chars().count() <= 128
+        && value.chars().filter(|c| c.is_alphanumeric()).count() >= if prefix { 3 } else { 1 }
+        && value.chars().all(|c| c.is_alphanumeric() || punctuation(c));
+    safe.then(|| {
+        let escaped = value
+            .replace('.', "\\.")
+            .replace('(', "\\(")
+            .replace(')', "\\)");
+        if prefix {
+            format!("{escaped}.*")
+        } else {
+            escaped
+        }
+    })
 }
 
 pub fn filtered_literal(
@@ -134,20 +160,12 @@ pub fn filtered_literal(
     let base = preview(input)?;
     let mut clauses = Vec::new();
     for (index, filter) in filters.iter().enumerate() {
-        let v = &filter.value;
-        if v.trim() != v
-            || v.chars().count() > 128
-            || !v.chars().any(char::is_alphanumeric)
-            || !v
-                .chars()
-                .all(|c| c.is_alphanumeric() || matches!(c, ' ' | ':' | '-' | '_' | '\'' | '’'))
-            || filters[..index].iter().any(|f| f.field == filter.field)
-        {
-            return Err(
+        let pattern = metadata_pattern(&filter.value, false)
+            .filter(|_| filters[..index].iter().all(|f| f.field != filter.field))
+            .ok_or(
                 "Metadata filters require distinct fields and safe exact values; use expert CQL for other punctuation or regex.",
-            );
-        }
-        clauses.push(format!("{}=\"{}\"", filter.field.name(), v));
+            )?;
+        clauses.push(format!("{}=\"{pattern}\"", filter.field.name()));
     }
     let cql = format!("{base} within <doc {}/>", clauses.join(" & "));
     if cql.chars().count() > MAX_QUERY_CHARS {
@@ -256,7 +274,25 @@ mod tests {
             .is_err()
         );
         assert!(filtered_literal(&input, &[filters[0].clone(), filters[0].clone()]).is_err());
-        for v in ["", ".*", "a.b", "a\"b", "a\\b", " a", "a\nb"] {
+        let period = MetadataFilter {
+            field: MetadataField::Period,
+            value: "12th c.".into(),
+        };
+        assert_eq!(
+            filtered_literal(&input, &[period]).unwrap(),
+            r#"[word="ܕܪܕ"] within <doc Period="12th c\."/>"#
+        );
+        assert_eq!(
+            metadata_pattern("Prose/Poetry", false).unwrap(),
+            "Prose/Poetry"
+        );
+        assert_eq!(
+            metadata_pattern("Draguet, R", true).unwrap(),
+            "Draguet, R.*"
+        );
+        assert_eq!(metadata_pattern("A (B)", false).unwrap(), r"A \(B\)");
+        assert!(metadata_pattern("a.b", true).is_none());
+        for v in ["", ".*", "a\"b", "a\\b", " a", "a\nb"] {
             assert!(
                 filtered_literal(
                     &input,

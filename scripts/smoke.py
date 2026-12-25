@@ -87,6 +87,8 @@ def write_synthetic_release(folder):
     tables = {
         "lexemes": [{"id": 7, "syriac": "ܒ", "transliteration_cal": "b"}],
         "words": [{"id": 20, "lexeme_id": 7, "syriac": "ܒ", "syr_key": "ܒ", "transliteration_cal": "b"}],
+        "glosses": [{"id": 1, "lexeme_id": 7, "language_id": 10, "meaning": "invented"}],
+        "languages": [{"id": 10, "name": "English"}],
     }
     files = []
     for name, rows in tables.items():
@@ -156,7 +158,7 @@ def run(sedra_folder):
             names = {tool["name"] for tool in tools["tools"]}
             assert names == {"simtho_status", "simtho_preview_query",
                              "simtho_search", "simtho_search_cql", "simtho_corpus_info",
-                             "simtho_hit_metadata", "simtho_frequency", "simtho_get_context", "simtho_wordlist", "simtho_list_corpora", "simtho_live_corpus_info", "simtho_metadata_values", "simtho_list_documents", "simtho_collocations", "simtho_keywords", "sedra_lookup_word", "sedra_get_lexeme", "sedra_local_search", "sedra_local_get", "simtho_live_status"}, names
+                             "simtho_hit_metadata", "simtho_frequency", "simtho_get_context", "simtho_wordlist", "simtho_list_corpora", "simtho_live_corpus_info", "simtho_metadata_values", "simtho_list_documents", "simtho_collocations", "simtho_keywords", "sedra_lookup_word", "sedra_get_lexeme", "sedra_local_search", "sedra_local_get", "sedra_match_cal_entry", "simtho_live_status"}, names
             result = request(3, "tools/call", {
                 "name": "simtho_preview_query",
                 "arguments": {"kind": "word", "text": "ܐܣܛܠܐ"},
@@ -175,6 +177,18 @@ def run(sedra_folder):
                 "name": "sedra_local_get", "arguments": {"kind": "lexeme", "id": 7},
             })["structuredContent"]
             assert lexeme["found"] and lexeme["record"]["syriac"] == "ܒ", lexeme
+            assert lexeme["details"]["meanings"] == [{"language": "English", "meaning": "invented", "source_id": None}], lexeme
+            assert "roots" in lexeme["missing_tables"] and "glosses" not in lexeme["missing_tables"], lexeme
+            meaning = request(27, "tools/call", {
+                "name": "sedra_local_search",
+                "arguments": {"query": "Invented", "mode": "meaning", "kind": "lexeme"},
+            })["structuredContent"]
+            assert [d["id"] for d in meaning["details"]] == [7], meaning
+            links = request(28, "tools/call", {
+                "name": "sedra_match_cal_entry",
+                "arguments": {"lemma_key": "b N", "headwords": ["b"], "gloss": "an invented thing"},
+            })["structuredContent"]["links"]
+            assert [(x["to"]["id"], x["strength"]) for x in links] == [("7", "strong")], links
             missing = request(26, "tools/call", {
                 "name": "sedra_local_get", "arguments": {"kind": "word", "id": 7},
             })["structuredContent"]

@@ -2,11 +2,12 @@
 //!
 //! `open_release` checks the files against the release's own manifest. That shows they are
 //! complete and unaltered since the manifest was written, not who wrote it. No network.
+use crate::sedra_details::{Details, ETYMOLOGIES, GLOSSES, label_tables};
 use anyhow::{Context, Result, bail, ensure};
 use flate2::read::MultiGzDecoder;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
+use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, HashMap};
 use std::fs::File;
@@ -20,6 +21,7 @@ const MAX_FILE: u64 = 32 * 1024 * 1024;
 const MAX_MANIFEST: u64 = 1024 * 1024;
 /// The only characters in `transliteration_cal` in release 5.0.
 const CAL_LETTERS: &str = ")bgdhwzxTyklmns(pcqr$t ";
+const ROOTS: &str = "roots";
 const MANIFESTS: [&str; 3] = ["release.json", "latest.json", "README.md"];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize, JsonSchema)]
@@ -31,6 +33,8 @@ pub enum MatchMode {
     ProviderKey,
     /// SEDRA's own CAL-code transliteration (`transliteration_cal`): consonants only.
     CalCode,
+    /// Whole words of a meaning, in any language and case; lexemes only.
+    Meaning,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize, JsonSchema)]
@@ -38,6 +42,7 @@ pub enum MatchMode {
 pub enum RecordKind {
     Word,
     Lexeme,
+    Root,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -47,8 +52,17 @@ pub struct SearchPage {
 }
 
 #[derive(Deserialize)]
+struct Root {
+    id: u64,
+    syriac: Option<String>,
+    syriac_vocalized: Option<String>,
+    transliteration_cal: Option<String>,
+}
+
+#[derive(Deserialize)]
 struct Lexeme {
     id: u64,
+    root_id: Option<u64>,
     syriac: Option<String>,
     syriac_vocalized: Option<String>,
     transliteration_cal: Option<String>,
@@ -77,6 +91,12 @@ struct Table {
 pub struct LocalIndex {
     words: Table,
     lexemes: Table,
+    roots: Table,
+    /// Lexeme IDs by root ID.
+    derived: BTreeMap<u64, Vec<u64>>,
+    details: Details,
+    /// Optional tables that were loaded.
+    loaded: Vec<&'static str>,
 }
 
 /// An index with the identity of the release it came from.
@@ -94,7 +114,7 @@ struct Entry {
     sha256: String,
 }
 
-fn rows(mut input: impl BufRead, mut visit: impl FnMut(String) -> Result<()>) -> Result<()> {
+fn rows(mut input: impl BufRead, mut visit: impl FnMut(String) -> Result<()>) -> Result<usize> {
     let mut total = 0;
     let mut count = 0;
     loop {
@@ -114,7 +134,7 @@ fn rows(mut input: impl BufRead, mut visit: impl FnMut(String) -> Result<()>) ->
         visit(line).with_context(|| format!("invalid local row {count}"))?;
     }
     ensure!(count > 0, "empty local table");
-    Ok(())
+    Ok(count)
 }
 
 fn add(index: &mut HashMap<String, Vec<u64>>, key: Option<String>, id: u64) {
@@ -146,10 +166,13 @@ impl Table {
 impl LocalIndex {
     pub fn load(words: impl BufRead, lexemes: impl BufRead) -> Result<Self> {
         let mut index = Self::default();
-        let table = &mut index.lexemes;
+        let (table, derived) = (&mut index.lexemes, &mut index.derived);
         rows(lexemes, |line| {
             let row: Lexeme = serde_json::from_str(&line)?;
             table.insert(row.id, &line)?;
+            if let Some(root) = row.root_id {
+                derived.entry(root).or_default().push(row.id);
+            }
             add(&mut table.exact, row.syriac, row.id);
             add(&mut table.exact, row.syriac_vocalized, row.id);
             add(&mut table.cal, row.transliteration_cal, row.id);
@@ -175,10 +198,85 @@ impl LocalIndex {
         Ok(index)
     }
 
+    /// Add one of the tables a user may leave out. Returns its number of rows.
+    pub fn load_optional(&mut self, table: &'static str, input: impl BufRead) -> Result<usize> {
+        let (lexemes, details) = (&self.lexemes, &mut self.details);
+        let known = |id| lexemes.rows.contains_key(&id);
+        let count = match table {
+            GLOSSES => rows(input, |line| details.add_gloss(&line, known))?,
+            ETYMOLOGIES => rows(input, |line| details.add_etymology(&line, known))?,
+            ROOTS => {
+                let roots = &mut self.roots;
+                let count = rows(input, |line| {
+                    let row: Root = serde_json::from_str(&line)?;
+                    roots.insert(row.id, &line)?;
+                    add(&mut roots.exact, row.syriac, row.id);
+                    add(&mut roots.exact, row.syriac_vocalized, row.id);
+                    add(&mut roots.cal, row.transliteration_cal, row.id);
+                    Ok(())
+                })?;
+                roots.finish();
+                ensure!(
+                    self.derived
+                        .keys()
+                        .all(|id| self.roots.rows.contains_key(id)),
+                    "dangling lexeme root ID"
+                );
+                count
+            }
+            _ => rows(input, |line| details.add_label(table, &line))?,
+        };
+        self.loaded.push(table);
+        Ok(count)
+    }
+
+    /// Optional tables this release folder does not have.
+    pub fn missing_tables(&self) -> Vec<&'static str> {
+        optional_tables()
+            .filter(|table| !self.loaded.contains(table))
+            .collect()
+    }
+
+    /// What the optional tables add to a row: labels, and meanings, root and etymologies.
+    pub fn details(&self, kind: RecordKind, id: u64) -> Option<Value> {
+        let row = self.record(kind, id)?;
+        let mut details = json!({ "id": id, "labels": self.details.labels(&row) });
+        match kind {
+            RecordKind::Word => {
+                details["lexeme"] = self.details(RecordKind::Lexeme, row["lexeme_id"].as_u64()?)?;
+            }
+            RecordKind::Lexeme => {
+                details["syriac"] = row["syriac"].clone();
+                if self.loaded.contains(&GLOSSES) {
+                    details["meanings"] = self.details.meanings(id).into();
+                }
+                if self.loaded.contains(&ETYMOLOGIES) {
+                    details["etymologies"] = self.details.etymologies(id).into();
+                }
+                if let Some(root) = row["root_id"]
+                    .as_u64()
+                    .and_then(|id| self.record(RecordKind::Root, id))
+                {
+                    details["root"] = json!({ "id": root["id"], "syriac": root["syriac"] });
+                }
+            }
+            RecordKind::Root => {
+                let lexemes = self.derived.get(&id).map_or(&[][..], Vec::as_slice);
+                details["lexemes"] = lexemes
+                    .iter()
+                    .filter_map(|id| self.record(RecordKind::Lexeme, *id))
+                    .map(|row| json!({ "id": row["id"], "syriac": row["syriac"] }))
+                    .collect();
+            }
+        }
+        Some(details)
+    }
+
     fn table(&self, kind: RecordKind) -> &Table {
         match kind {
             RecordKind::Word => &self.words,
             RecordKind::Lexeme => &self.lexemes,
+            RecordKind::Root => &self.roots,
         }
     }
 
@@ -210,8 +308,20 @@ impl LocalIndex {
         ensure!((1..=50).contains(&limit), "limit must be 1-50.");
         ensure!(
             kind == RecordKind::Word || mode != MatchMode::ProviderKey,
-            "SEDRA has no letters-only key for lexemes; use exact with the unvocalized headword."
+            "SEDRA has a letters-only key for words only; use exact with the unvocalized spelling."
         );
+        ensure!(
+            kind == RecordKind::Lexeme || mode != MatchMode::Meaning,
+            "SEDRA gives meanings to lexemes only; use kind lexeme."
+        );
+        let needs = match (kind, mode) {
+            (RecordKind::Root, _) => Some(ROOTS),
+            (_, MatchMode::Meaning) => Some(GLOSSES),
+            _ => None,
+        };
+        if let Some(table) = needs.filter(|table| !self.loaded.contains(table)) {
+            bail!("The SEDRA folder has no {table}.jsonl.gz. Add it from the same release.");
+        }
         if mode == MatchMode::CalCode
             && let Some(other) = query.chars().find(|c| !CAL_LETTERS.contains(*c))
         {
@@ -220,17 +330,28 @@ impl LocalIndex {
             );
         }
         let table = self.table(kind);
-        let index = match mode {
-            MatchMode::Exact => &table.exact,
-            MatchMode::ProviderKey => &table.keys,
-            MatchMode::CalCode => &table.cal,
+        let by_meaning;
+        let found = match mode {
+            MatchMode::Exact => table.exact.get(query),
+            MatchMode::ProviderKey => table.keys.get(query),
+            MatchMode::CalCode => table.cal.get(query),
+            MatchMode::Meaning => {
+                by_meaning = self.details.with_meaning(query)?;
+                Some(&by_meaning)
+            }
         };
-        let ids = index.get(query).map_or(&[][..], Vec::as_slice);
+        let ids = found.map_or(&[][..], Vec::as_slice);
         Ok(SearchPage {
             total: ids.len(),
             ids: ids.iter().skip(offset).take(limit).copied().collect(),
         })
     }
+}
+
+fn optional_tables() -> impl Iterator<Item = &'static str> {
+    [GLOSSES, ROOTS, ETYMOLOGIES]
+        .into_iter()
+        .chain(label_tables())
 }
 
 fn read_bounded(path: &Path, limit: u64) -> Result<Vec<u8>> {
@@ -317,7 +438,7 @@ fn verified_table(folder: &Path, name: &str, entry: &Entry) -> Result<impl BufRe
     ))))
 }
 
-/// Verify and index `words.jsonl.gz` and `lexemes.jsonl.gz` in an unpacked SEDRA release.
+/// Verify and index an unpacked SEDRA release: words, lexemes, and the optional tables it has.
 pub fn open_release(folder: &Path) -> Result<LocalRelease> {
     let Some(manifest) = MANIFESTS
         .iter()
@@ -355,7 +476,7 @@ fn open_with(folder: &Path, manifest: &Path) -> Result<LocalRelease> {
         .next()
         .filter(|name| !name.is_empty())
         .context("the manifest does not name its release")?;
-    let index = LocalIndex::load(
+    let mut index = LocalIndex::load(
         verified_table(folder, "words.jsonl.gz", words)?,
         verified_table(folder, "lexemes.jsonl.gz", lexemes)?,
     )?;
@@ -365,6 +486,21 @@ fn open_with(folder: &Path, manifest: &Path) -> Result<LocalRelease> {
                 .rows
                 .is_none_or(|rows| rows == index.count(kind) as u64),
             "the number of rows differs from the manifest"
+        );
+    }
+    for table in optional_tables() {
+        let name = format!("{table}.jsonl.gz");
+        if !folder.join(&name).is_file() {
+            continue;
+        }
+        let (path, entry) = find_entry(&entries, &name)?;
+        ensure!(path == release_path, "the manifest mixes two releases");
+        let count = index
+            .load_optional(table, verified_table(folder, &name, entry)?)
+            .with_context(|| format!("read {name}"))?;
+        ensure!(
+            entry.rows.is_none_or(|rows| rows == count as u64),
+            "the number of rows in {name} differs from the manifest"
         );
     }
     Ok(LocalRelease {
