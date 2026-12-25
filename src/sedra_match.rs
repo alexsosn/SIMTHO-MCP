@@ -34,7 +34,12 @@ fn cal_code(headword: &str) -> Option<String> {
         headword.trim_matches(|c: char| c.is_whitespace() || matches!(c, '*' | '[' | ']'));
     let lower;
     let headword =
-        if headword.chars().any(char::is_uppercase) && !headword.chars().any(char::is_lowercase) {
+        // Unicode counts the signs for aleph and ayin as lowercase letters; `ˀMR` is a root.
+        if headword.chars().any(char::is_uppercase)
+            && !headword
+                .chars()
+                .any(|c| c.is_lowercase() && !matches!(c, 'ˀ' | 'ˁ'))
+        {
             lower = headword.to_lowercase();
             &lower
         } else {
@@ -96,7 +101,7 @@ fn cal_class(part_of_speech: &str) -> Option<&'static str> {
         ("gn", "name"),
         ("adj", "adjective"),
         ("adv", "adverb"),
-        ("n", "noun"),
+        ("n.", "noun"),
         ("v.n", "noun"),
     ]
     .into_iter()
@@ -115,13 +120,31 @@ fn sedra_class(category: &str) -> Option<&'static str> {
     })
 }
 
-/// Links in the form docs/interoperability.md describes, strong ones first.
-pub fn links(index: &LocalIndex, entry: &CalEntry) -> Result<Vec<Value>> {
+pub struct Match {
+    /// Links in the form docs/interoperability.md describes, strong ones first.
+    pub links: Vec<Value>,
+    /// Headwords that could not be read as one word in consonants, and were not looked up.
+    pub ignored_headwords: Vec<String>,
+}
+
+pub fn links(index: &LocalIndex, entry: &CalEntry) -> Result<Match> {
     ensure!(
-        !entry.lemma_key.trim().is_empty() && entry.headwords.len() <= 20,
-        "Supply a CAL lemma key and 1-20 headwords."
+        !entry.lemma_key.trim().is_empty()
+            && entry.lemma_key.len() <= 256
+            && entry.headwords.len() <= 20
+            && entry.headwords.iter().all(|h| h.len() <= 256),
+        "Supply a CAL lemma key and 1-20 headwords, each at most 256 bytes."
     );
-    let codes: BTreeSet<_> = entry.headwords.iter().filter_map(|h| cal_code(h)).collect();
+    let mut codes = BTreeSet::new();
+    let mut ignored_headwords = Vec::new();
+    for headword in entry.headwords {
+        match cal_code(headword) {
+            Some(code) => {
+                codes.insert(code);
+            }
+            None => ignored_headwords.push(headword.clone()),
+        }
+    }
     if codes.is_empty() {
         bail!(
             "No usable headword. Copy `headwords` from CAL-MCP, such as mdyntˀ: consonants only, one word each, not the lemma key."
@@ -193,5 +216,36 @@ pub fn links(index: &LocalIndex, entry: &CalEntry) -> Result<Vec<Value>> {
         ));
     }
     links.sort_by_key(|(weak, _)| *weak);
-    Ok(links.into_iter().map(|(_, link)| link).collect())
+    Ok(Match {
+        links: links.into_iter().map(|(_, link)| link).collect(),
+        ignored_headwords,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn roots_in_capitals_keep_aleph_and_ayin() {
+        for (headword, code) in [
+            ("ˀMR", ")mr"),
+            ("ŠMˁ", "$m("),
+            ("ˁBD", "(bd"),
+            ("[[ˀWR]]", ")wr"),
+            ("ˀwtryTys", ")wtryTys"),
+            ("mdyntˀ", "mdynt)"),
+        ] {
+            assert_eq!(cal_code(headword).as_deref(), Some(code), "{headword}");
+        }
+        assert_eq!(cal_code("ˀrwzˀ/ˀwryzˀ"), None);
+    }
+
+    #[test]
+    fn only_nouns_are_nouns() {
+        assert_eq!(cal_class("n.m."), Some("noun"));
+        assert_eq!(cal_class("v.n."), Some("noun"));
+        assert_eq!(cal_class("num."), None);
+        assert_eq!(cal_class("neg."), None);
+    }
 }

@@ -11,7 +11,7 @@ Meanings and roots from your own copy of SEDRA, suggestions that connect CAL and
 
 - **Meanings, roots and etymologies from a local SEDRA release.** `sedra_local_search` finds entries by meaning (`mode: "meaning"`) and searches roots (`kind: "root"`). Results gain `details` with meanings, their sources and the names of grammatical codes, and `missing_tables`. If you downloaded only some files for 0.2.0, add the others from the same release.
 - **`sedra_match_cal_entry`** suggests SEDRA entries for a CAL entry and says why. In a check of 150 pairs, 56 of 58 strong suggestions were right. See [how good are the suggestions](https://github.com/alexsosn/SIMTHO-MCP/blob/v0.3.0/docs/interoperability.md#how-good-are-the-suggestions).
-- **A table of 472 candidate pairs** of CAL and SEDRA entries, with the result of the check: [data](https://github.com/alexsosn/SIMTHO-MCP/blob/v0.3.0/data/README.md).
+- **A table of 493 candidate pairs** of CAL and SEDRA entries, with the result of the check: [data](https://github.com/alexsosn/SIMTHO-MCP/blob/v0.3.0/data/README.md).
 - **New documentation** for first-time users.
 
 ## Install

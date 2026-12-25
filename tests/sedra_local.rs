@@ -424,7 +424,7 @@ fn links_name_their_evidence_and_stay_candidates() {
             part_of_speech,
             gloss,
         };
-        links(&index, &entry)
+        links(&index, &entry).map(|found| found.links)
     };
     let brief = |found: &[serde_json::Value]| -> Vec<(String, String)> {
         let text = |v: &serde_json::Value| v.as_str().unwrap().to_owned();
@@ -464,6 +464,16 @@ fn links_name_their_evidence_and_stay_candidates() {
     let verb = find("ktb V", &["KTB"], Some("vb. a/u"), None).unwrap();
     assert_eq!(brief(&verb), expect(&[("4", "weak")]));
     assert!(find("gmr V", &["GMR"], None, None).unwrap().is_empty());
+    // One readable headword is enough; the others are reported.
+    let headwords = ["mdynh".to_owned(), "mdynh/mdyntˀ".to_owned()];
+    let entry = CalEntry {
+        lemma_key: "mdynh N",
+        headwords: &headwords,
+        part_of_speech: None,
+        gloss: None,
+    };
+    let found = links(&index, &entry).unwrap();
+    assert_eq!(found.ignored_headwords, headwords[1..]);
     // A vocalized form or a lemma key is an error, not an empty result.
     for bad in ["malkā", "mdynh N", ""] {
         assert!(find("x N", &[bad], None, None).is_err(), "{bad}");

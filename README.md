@@ -97,4 +97,4 @@ If SIMTHO-MCP helped your research, cite the software with the DOI above or GitH
 
 Questions and bug reports are welcome in [GitHub issues](https://github.com/alexsosn/SIMTHO-MCP/issues). To work on the code, start with [Development](https://github.com/alexsosn/SIMTHO-MCP/blob/main/docs/development.md).
 
-The code and documentation are under the MIT License. The license does not cover SIMTHO's texts, their editions or SEDRA's data (CC BY-NC 4.0). The program contains none of them. The repository also has a small [table of CAL and SEDRA entries](https://github.com/alexsosn/SIMTHO-MCP/blob/main/data/README.md) under CC BY-NC 4.0.
+The code and documentation are under the MIT License. The license does not cover SIMTHO's texts, their editions or SEDRA's data (CC BY-NC 4.0). The program contains none of them. The repository also has a small [table of CAL and SEDRA entries](https://github.com/alexsosn/SIMTHO-MCP/blob/main/data/README.md) with its own terms.

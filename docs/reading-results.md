@@ -49,6 +49,6 @@ Keep these for every result you use:
 - the search: type, spelling and any filters
 - the author, work and printed edition, checked against the edition itself
 - the date of the search. SIMTHO-MCP gives it as `retrieved_at`
-- for SEDRA: the word or lexeme ID, and the release if you use a local copy
+- for SEDRA: the word, lexeme or root ID, and the release if you use a local copy
 
 Cite the software separately, with its [DOI](https://doi.org/10.5281/zenodo.25633023) and the version you used.

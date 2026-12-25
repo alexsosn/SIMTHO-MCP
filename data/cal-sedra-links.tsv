@@ -1,8 +1,11 @@
 cal_lemma	cal_headwords	sedra_lexeme	sedra_syriac	strength	evidence	conflicts	checked	cal_source	cal_retrieved
 $w( N	šwˁ, šwˁˀ	3149	ܫܘܥܐ	strong	same_consonants shared_meaning_word same_part_of_speech		same	https://cal.huc.edu/browseSKEYheaders.php?first3=%22%24w%28%22	2026-12-25
 $w( N	šwˁ, šwˁˀ	15130	ܫܘܥ	weak	same_consonants	part_of_speech		https://cal.huc.edu/browseSKEYheaders.php?first3=%22%24w%28%22	2026-12-25
+$w( V	ŠWˁ	15130	ܫܘܥ	weak	same_consonants same_part_of_speech		different	https://cal.huc.edu/browseSKEYheaders.php?first3=%22%24w%28%22	2026-12-25
 $w(#2 N	[šwˁ, šwˁˀ]	3149	ܫܘܥܐ	weak	same_consonants same_part_of_speech		different	https://cal.huc.edu/browseSKEYheaders.php?first3=%22%24w%28%22	2026-12-25
 $w(#2 N	[šwˁ, šwˁˀ]	15130	ܫܘܥ	weak	same_consonants	part_of_speech	different	https://cal.huc.edu/browseSKEYheaders.php?first3=%22%24w%28%22	2026-12-25
+$w(#2 V	ŠWˁ	15130	ܫܘܥ	weak	same_consonants same_part_of_speech		same	https://cal.huc.edu/browseSKEYheaders.php?first3=%22%24w%28%22	2026-12-25
+$w(#3 V	ŠWˁ	15130	ܫܘܥ	weak	same_consonants same_part_of_speech		different	https://cal.huc.edu/browseSKEYheaders.php?first3=%22%24w%28%22	2026-12-25
 $w(( N	šwˁˁ, šwˁˁˀ	12244	ܫܘܥܥܐ	strong	same_consonants shared_meaning_word			https://cal.huc.edu/browseSKEYheaders.php?first3=%22%24w%28%22	2026-12-25
 $w(bd N	šwˁbd, šwˁbdˀ	2226	ܫܘܥܒܕܐ	weak	same_consonants same_part_of_speech		same	https://cal.huc.edu/browseSKEYheaders.php?first3=%22%24w%28%22	2026-12-25
 $w(l) N	[šwˁlˀ]	11365	ܫܘܥܠܐ	weak	same_consonants		different	https://cal.huc.edu/browseSKEYheaders.php?first3=%22%24w%28%22	2026-12-25
@@ -27,12 +30,13 @@ $ym N	šym	3185	ܫܝܡ	weak	same_consonants	part_of_speech	different	https://cal
 )styr N	ˀstyr, ˀstyrˀ	11513	ܐܣܬܝܪܐ	strong	same_consonants shared_meaning_word			https://cal.huc.edu/browseSKEYheaders.php?first3=%22%29st%22	2026-12-25
 )tkl N	ˀtkl, ˀtklˀ	38439	ܐܬܟܠ	weak	same_consonants	part_of_speech	different	https://cal.huc.edu/browseSKEYheaders.php?first3=%22%29tk%22	2026-12-25
 )wp I	ˀwp	4989	ܐܘܦ	weak	same_consonants		different	https://cal.huc.edu/browseSKEYheaders.php?first3=%22%29wp%22	2026-12-25
+)wp V	ˀWP	4989	ܐܘܦ	weak	same_consonants		different	https://cal.huc.edu/browseSKEYheaders.php?first3=%22%29wp%22	2026-12-25
 )wp() N	ˀwpˁˀ	16161	ܐܘܦܥܐ	weak	same_consonants			https://cal.huc.edu/browseSKEYheaders.php?first3=%22%29wp%22	2026-12-25
 )wp+yn A	[ˀwpṭyn]	36270	ܐܘܦܛܝܢ	weak	same_consonants			https://cal.huc.edu/browseSKEYheaders.php?first3=%22%29wp%22	2026-12-25
 )wpr) N	ˀwprˀ	28475	ܐܘܦܪܐ	weak	same_consonants same_part_of_speech			https://cal.huc.edu/browseSKEYheaders.php?first3=%22%29wp%22	2026-12-25
 )wprdwkswn N	[ˀwprdwkswn]	35070	ܐܘܦܪܕܘܟܣܘܢ	weak	same_consonants			https://cal.huc.edu/browseSKEYheaders.php?first3=%22%29wp%22	2026-12-25
 )wprk) N	ˀwprkˀ	16011	ܐܘܦܪܟܐ	weak	same_consonants			https://cal.huc.edu/browseSKEYheaders.php?first3=%22%29wp%22	2026-12-25
-)wprky) N	ˀwprkyˀ	28484	ܐܘܦܪܟܝܐ	weak	same_consonants same_part_of_speech		different	https://cal.huc.edu/browseSKEYheaders.php?first3=%22%29wp%22	2026-12-25
+)wprky) N	ˀwprkyˀ	28484	ܐܘܦܪܟܝܐ	weak	same_consonants same_part_of_speech		unsure	https://cal.huc.edu/browseSKEYheaders.php?first3=%22%29wp%22	2026-12-25
 )wps) N	[ˀwpsˀ]	29212	ܐܘܦܣܐ	strong	same_consonants shared_meaning_word same_part_of_speech			https://cal.huc.edu/browseSKEYheaders.php?first3=%22%29wp%22	2026-12-25
 )wpt) N	ˀwptˀ	33794	ܐܘܦܬܐ	weak	same_consonants same_part_of_speech			https://cal.huc.edu/browseSKEYheaders.php?first3=%22%29wp%22	2026-12-25
 )wpthsys N	[ˀwpthsys]	28491	ܐܘܦܬܗܣܝܣ	weak	same_consonants same_part_of_speech			https://cal.huc.edu/browseSKEYheaders.php?first3=%22%29wp%22	2026-12-25
@@ -40,6 +44,8 @@ $ym N	šym	3185	ܫܝܡ	weak	same_consonants	part_of_speech	different	https://cal
 )wpyqyn N	[ˀwpyqyn]	28453	ܐܘܦܝܩܝܢ	strong	same_consonants shared_meaning_word same_part_of_speech		same	https://cal.huc.edu/browseSKEYheaders.php?first3=%22%29wp%22	2026-12-25
 )wr N	ˀwr	16435	ܐܘܪ	weak	same_consonants	part_of_speech		https://cal.huc.edu/browseSKEYheaders.php?first3=%22%29wr%22	2026-12-25
 )wr N	ˀwr	32973	ܐܘܪ	weak	same_consonants	part_of_speech	unsure	https://cal.huc.edu/browseSKEYheaders.php?first3=%22%29wr%22	2026-12-25
+)wr V	[[ˀWR]]	16435	ܐܘܪ	weak	same_consonants	part_of_speech	different	https://cal.huc.edu/browseSKEYheaders.php?first3=%22%29wr%22	2026-12-25
+)wr V	[[ˀWR]]	32973	ܐܘܪ	weak	same_consonants	part_of_speech	different	https://cal.huc.edu/browseSKEYheaders.php?first3=%22%29wr%22	2026-12-25
 )wr d	ˀwr	16435	ܐܘܪ	weak	same_consonants			https://cal.huc.edu/browseSKEYheaders.php?first3=%22%29wr%22	2026-12-25
 )wr d	ˀwr	32973	ܐܘܪ	weak	same_consonants			https://cal.huc.edu/browseSKEYheaders.php?first3=%22%29wr%22	2026-12-25
 )wr#2 N	ˀwr, ˀwrˀ	15955	ܐܘܪܐ	weak	same_consonants			https://cal.huc.edu/browseSKEYheaders.php?first3=%22%29wr%22	2026-12-25
@@ -92,8 +98,9 @@ $ym N	šym	3185	ܫܝܡ	weak	same_consonants	part_of_speech	different	https://cal
 )ws N	[ˀwsyˀ]	7513	ܐܘܣܝܐ	weak	same_consonants			https://cal.huc.edu/browseSKEYheaders.php?first3=%22%29ws%22	2026-12-25
 )ws N	[ˀwsyˀ]	27134	ܐܘܣܝܐ	weak	same_consonants	part_of_speech		https://cal.huc.edu/browseSKEYheaders.php?first3=%22%29ws%22	2026-12-25
 )ws N	[ˀwsyˀ]	33133	ܐܘܣܝܐ	weak	same_consonants	part_of_speech	different	https://cal.huc.edu/browseSKEYheaders.php?first3=%22%29ws%22	2026-12-25
+)ws V	ˀWS	27097	ܐܘܣ	weak	same_consonants	part_of_speech		https://cal.huc.edu/browseSKEYheaders.php?first3=%22%29ws%22	2026-12-25
 )ws+wr)wn N	[ˀwsṭwrˀwn, ˀwsṭwrˀys]	32865	ܐܘܣܛܘܪܐܘܢ	strong	same_consonants shared_meaning_word same_part_of_speech		same	https://cal.huc.edu/browseSKEYheaders.php?first3=%22%29ws%22	2026-12-25
-)ws+wr)wn N	[ˀwsṭwrˀwn, ˀwsṭwrˀys]	32966	ܐܘܣܛܘܪܐܘܢ	weak	same_consonants same_part_of_speech		different	https://cal.huc.edu/browseSKEYheaders.php?first3=%22%29ws%22	2026-12-25
+)ws+wr)wn N	[ˀwsṭwrˀwn, ˀwsṭwrˀys]	32966	ܐܘܣܛܘܪܐܘܢ	weak	same_consonants same_part_of_speech		unsure	https://cal.huc.edu/browseSKEYheaders.php?first3=%22%29ws%22	2026-12-25
 )wsl N	ˀwsl, ˀwslˀ	16092	ܐܘܣܠܐ	weak	same_consonants			https://cal.huc.edu/browseSKEYheaders.php?first3=%22%29ws%22	2026-12-25
 )wstn N	ˀwstn, ˀwstnˀ	32968	ܐܘܣܬܢܐ	weak	same_consonants shared_meaning_word	part_of_speech		https://cal.huc.edu/browseSKEYheaders.php?first3=%22%29ws%22	2026-12-25
 )wstndr) N	ˀwstndrˀ	32970	ܐܘܣܬܢܕܪܐ	strong	same_consonants shared_meaning_word same_part_of_speech		same	https://cal.huc.edu/browseSKEYheaders.php?first3=%22%29ws%22	2026-12-25
@@ -111,12 +118,16 @@ $ym N	šym	3185	ܫܝܡ	weak	same_consonants	part_of_speech	different	https://cal
 )wtn+y) N	ˀwtnṭyˀ, ˀwthnṭyˀ, ˀwtwnṭyˀ	28645	ܐܘܬܗܢܛܝܐ	strong	same_consonants shared_meaning_word same_part_of_speech		same	https://cal.huc.edu/browseSKEYheaders.php?first3=%22%29wt%22	2026-12-25
 )wtn+y) N	ˀwtnṭyˀ, ˀwthnṭyˀ, ˀwtwnṭyˀ	28647	ܐܘܬܘܢܛܝܐ	strong	same_consonants shared_meaning_word same_part_of_speech			https://cal.huc.edu/browseSKEYheaders.php?first3=%22%29wt%22	2026-12-25
 )wtn+yqwn N	ˀwtnṭyqwn	9557	ܐܘܬܢܛܝܩܘܢ	strong	same_consonants shared_meaning_word			https://cal.huc.edu/browseSKEYheaders.php?first3=%22%29wt%22	2026-12-25
+)wtry+ys N	ˀwtryTys	28659	ܐܘܬܪܝܛܝܣ	weak	same_consonants same_part_of_speech		unsure	https://cal.huc.edu/browseSKEYheaders.php?first3=%22%29wt%22	2026-12-25
 )wty N	ˀwty, ˀwtyˀ	22686	ܐܘܬܝܐ	weak	same_consonants			https://cal.huc.edu/browseSKEYheaders.php?first3=%22%29wt%22	2026-12-25
 )xd N	ˀḥd, ˀḥdˀ	71	ܐܚܕ	weak	same_consonants shared_meaning_word	part_of_speech		https://cal.huc.edu/browseSKEYheaders.php?first3=%22%29xd%22	2026-12-25
 )xd N	ˀḥd, ˀḥdˀ	5965	ܐܚܕܐ	weak	same_consonants			https://cal.huc.edu/browseSKEYheaders.php?first3=%22%29xd%22	2026-12-25
 )xd N	ˀḥd, ˀḥdˀ	14681	ܐܚܕ	weak	same_consonants	part_of_speech		https://cal.huc.edu/browseSKEYheaders.php?first3=%22%29xd%22	2026-12-25
 )xd N	ˀḥd, ˀḥdˀ	22748	ܐܚܕܐ	weak	same_consonants			https://cal.huc.edu/browseSKEYheaders.php?first3=%22%29xd%22	2026-12-25
 )xd N	ˀḥd, ˀḥdˀ	37510	ܐܚܕ	weak	same_consonants	part_of_speech		https://cal.huc.edu/browseSKEYheaders.php?first3=%22%29xd%22	2026-12-25
+)xd V	ˀḤD	71	ܐܚܕ	strong	same_consonants shared_meaning_word same_part_of_speech		same	https://cal.huc.edu/browseSKEYheaders.php?first3=%22%29xd%22	2026-12-25
+)xd V	ˀḤD	14681	ܐܚܕ	weak	same_consonants same_part_of_speech		related	https://cal.huc.edu/browseSKEYheaders.php?first3=%22%29xd%22	2026-12-25
+)xd V	ˀḤD	37510	ܐܚܕ	weak	same_consonants same_part_of_speech		related	https://cal.huc.edu/browseSKEYheaders.php?first3=%22%29xd%22	2026-12-25
 )xd#2 N	ˀḥd	71	ܐܚܕ	weak	same_consonants	part_of_speech		https://cal.huc.edu/browseSKEYheaders.php?first3=%22%29xd%22	2026-12-25
 )xd#2 N	ˀḥd	14681	ܐܚܕ	weak	same_consonants	part_of_speech		https://cal.huc.edu/browseSKEYheaders.php?first3=%22%29xd%22	2026-12-25
 )xd#2 N	ˀḥd	37510	ܐܚܕ	weak	same_consonants	part_of_speech	related	https://cal.huc.edu/browseSKEYheaders.php?first3=%22%29xd%22	2026-12-25
@@ -291,7 +302,7 @@ mtyx)yt X	mtyḥˀyt	14439	ܡܬܝܚܐܝܬ	weak	same_consonants		same	https://cal
 mtyxw N	mtyḥw, mtyḥwtˀ	6566	ܡܬܝܚܘܬܐ	weak	same_consonants		same	https://cal.huc.edu/browseSKEYheaders.php?first3=%22mty%22	2026-12-25
 mwlbdn N	mwlbdn, mwlbdnˀ	31314	ܡܘܠܒܕܢܐ	weak	same_consonants same_part_of_speech			https://cal.huc.edu/browseSKEYheaders.php?first3=%22mwl%22	2026-12-25
 mwld N	mwld, mwldˀ	1376	ܡܘܠܕܐ	strong	same_consonants shared_meaning_word same_part_of_speech			https://cal.huc.edu/browseSKEYheaders.php?first3=%22mwl%22	2026-12-25
-mwld) N	mwldˀ	1376	ܡܘܠܕܐ	weak	same_consonants same_part_of_speech		different	https://cal.huc.edu/browseSKEYheaders.php?first3=%22mwl%22	2026-12-25
+mwld) N	mwldˀ	1376	ܡܘܠܕܐ	weak	same_consonants same_part_of_speech		related	https://cal.huc.edu/browseSKEYheaders.php?first3=%22mwl%22	2026-12-25
 mwldnw N	mwldnw, mwldnwtˀ	13512	ܡܘܠܕܢܘܬܐ	strong	same_consonants shared_meaning_word		same	https://cal.huc.edu/browseSKEYheaders.php?first3=%22mwl%22	2026-12-25
 mwldny N	mwldny, mwldnytˀ	37522	ܡܘܠܕܢܝܬܐ	weak	same_consonants			https://cal.huc.edu/browseSKEYheaders.php?first3=%22mwl%22	2026-12-25
 mwlgm N	mwlgm	35758	ܡܘܠܓܡ	weak	same_consonants			https://cal.huc.edu/browseSKEYheaders.php?first3=%22mwl%22	2026-12-25
@@ -310,6 +321,7 @@ mwly) N	[mwlyˀ]	33094	ܡܘܠܝܐ	weak	same_consonants	part_of_speech		https://c
 prp N	prpˀ	12839	ܦܪܦܐ	strong	same_consonants shared_meaning_word		same	https://cal.huc.edu/browseSKEYheaders.php?first3=%22prp%22	2026-12-25
 prp N	prpˀ	18225	ܦܪܦܐ	weak	same_consonants		different	https://cal.huc.edu/browseSKEYheaders.php?first3=%22prp%22	2026-12-25
 prp$g N	prpšg	21637	ܦܪܦܫܓ	weak	same_consonants		same	https://cal.huc.edu/browseSKEYheaders.php?first3=%22prp%22	2026-12-25
+prp( V	PRPˁ	2607	ܦܪܦܥ	weak	same_consonants same_part_of_speech		same	https://cal.huc.edu/browseSKEYheaders.php?first3=%22prp%22	2026-12-25
 prp+n A	[prpṭn, p)ryp)Tws]	4942	ܦܪܦܛܢ	weak	same_consonants			https://cal.huc.edu/browseSKEYheaders.php?first3=%22prp%22	2026-12-25
 prp+n A	[prpṭn, p)ryp)Tws]	36031	ܦܪܦܛܢ	weak	same_consonants			https://cal.huc.edu/browseSKEYheaders.php?first3=%22prp%22	2026-12-25
 prpl V	PRPL	4943	ܦܪܦܠ	weak	same_consonants			https://cal.huc.edu/browseSKEYheaders.php?first3=%22prp%22	2026-12-25
@@ -381,6 +393,12 @@ q+yr)yt X	qṭyrˀyt	6509	ܩܛܝܪܐܝܬ	strong	same_consonants shared_meaning_w
 q+yrnw N	qṭyrnw, qṭyrnwtˀ	9531	ܩܛܝܪܢܘܬܐ	weak	same_consonants			https://cal.huc.edu/browseSKEYheaders.php?first3=%22qTy%22	2026-12-25
 q+yrw N	qṭyrw, qṭyrwtˀ	14013	ܩܛܝܪܘܬܐ	weak	same_consonants		unsure	https://cal.huc.edu/browseSKEYheaders.php?first3=%22qTy%22	2026-12-25
 q+yrw#2 N	qṭyrw, qṭyrwtˀ	14013	ܩܛܝܪܘܬܐ	weak	same_consonants			https://cal.huc.edu/browseSKEYheaders.php?first3=%22qTy%22	2026-12-25
+qn) V	QNˀ	2836	ܩܢܐ	weak	same_consonants	part_of_speech	different	https://cal.huc.edu/browseSKEYheaders.php?first3=%22qn%29%22	2026-12-25
+qn) V	QNˀ	2837	ܩܢܐ	weak	same_consonants same_part_of_speech		different	https://cal.huc.edu/browseSKEYheaders.php?first3=%22qn%29%22	2026-12-25
+qn) V	QNˀ	4264	ܩܢܐ	weak	same_consonants			https://cal.huc.edu/browseSKEYheaders.php?first3=%22qn%29%22	2026-12-25
+qn) V	QNˀ	19891	ܩܢܐ	weak	same_consonants			https://cal.huc.edu/browseSKEYheaders.php?first3=%22qn%29%22	2026-12-25
+qn) V	QNˀ	19893	ܩܢܐ	weak	same_consonants			https://cal.huc.edu/browseSKEYheaders.php?first3=%22qn%29%22	2026-12-25
+qn) V	QNˀ	31823	ܩܢܐ	weak	same_consonants same_part_of_speech		unsure	https://cal.huc.edu/browseSKEYheaders.php?first3=%22qn%29%22	2026-12-25
 qn)#2 N	qnˀ	2836	ܩܢܐ	weak	same_consonants same_part_of_speech			https://cal.huc.edu/browseSKEYheaders.php?first3=%22qn%29%22	2026-12-25
 qn)#2 N	qnˀ	2837	ܩܢܐ	weak	same_consonants	part_of_speech		https://cal.huc.edu/browseSKEYheaders.php?first3=%22qn%29%22	2026-12-25
 qn)#2 N	qnˀ	4264	ܩܢܐ	weak	same_consonants			https://cal.huc.edu/browseSKEYheaders.php?first3=%22qn%29%22	2026-12-25
@@ -450,6 +468,9 @@ x+yw#2 N	ḥṭyw, ḥṭywtˀ	11425	ܚܛܝܘܬܐ	weak	same_consonants			https:/
 xr( A	ḥrˁ	15459	ܚܪܥ	weak	same_consonants	part_of_speech	related	https://cal.huc.edu/browseSKEYheaders.php?first3=%22xr%28%22	2026-12-25
 xr( A	ḥrˁ	37905	ܚܪܥ	weak	same_consonants	part_of_speech		https://cal.huc.edu/browseSKEYheaders.php?first3=%22xr%28%22	2026-12-25
 xr( A	ḥrˁ	38393	ܚܪܥ	weak	same_consonants	part_of_speech		https://cal.huc.edu/browseSKEYheaders.php?first3=%22xr%28%22	2026-12-25
+xr( V	ḤRˁ	15459	ܚܪܥ	weak	same_consonants same_part_of_speech		same	https://cal.huc.edu/browseSKEYheaders.php?first3=%22xr%28%22	2026-12-25
+xr( V	ḤRˁ	37905	ܚܪܥ	weak	same_consonants same_part_of_speech			https://cal.huc.edu/browseSKEYheaders.php?first3=%22xr%28%22	2026-12-25
+xr( V	ḤRˁ	38393	ܚܪܥ	weak	same_consonants same_part_of_speech		related	https://cal.huc.edu/browseSKEYheaders.php?first3=%22xr%28%22	2026-12-25
 xr(#2 A	ḥrˁ	15459	ܚܪܥ	weak	same_consonants shared_meaning_word	part_of_speech		https://cal.huc.edu/browseSKEYheaders.php?first3=%22xr%28%22	2026-12-25
 xr(#2 A	ḥrˁ	37905	ܚܪܥ	weak	same_consonants	part_of_speech		https://cal.huc.edu/browseSKEYheaders.php?first3=%22xr%28%22	2026-12-25
 xr(#2 A	ḥrˁ	38393	ܚܪܥ	weak	same_consonants	part_of_speech	different	https://cal.huc.edu/browseSKEYheaders.php?first3=%22xr%28%22	2026-12-25

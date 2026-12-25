@@ -544,7 +544,7 @@ impl Simtho {
     }
 
     #[tool(
-        description = "Suggest SEDRA lexemes for one CAL entry, from a SEDRA release the user downloaded and without any network request. Pass the entry's fields as CAL-MCP returned them. Every link is a candidate that names its evidence. strength=strong: same consonants, a shared word in the English meanings and no conflicting part of speech; 56 of 58 such links were right in a sample checked by meaning. strength=weak: about one in three were right, so compare the meanings. Homographs share a spelling: present links as suggestions, never as the same word. No links means no lexeme with that spelling, not that SEDRA lacks the word."
+        description = "Suggest SEDRA lexemes for one CAL entry, from a SEDRA release the user downloaded and without any network request. Pass the entry's fields as CAL-MCP returned them. Every link is a candidate that names its evidence. strength=strong: same consonants, a shared word in the English meanings and no conflicting part of speech; 56 of 58 such links were right in a sample checked by meaning. strength=weak: about one in three were right where SEDRA has an English meaning, so compare the meanings. If missing_tables lists glosses or languages, every link is weak. Homographs share a spelling: present links as suggestions, never as the same word. No links means no lexeme with that spelling, not that SEDRA lacks the word; ignored_headwords were not looked up."
     )]
     async fn sedra_match_cal_entry(
         &self,
@@ -561,11 +561,12 @@ impl Simtho {
             gloss: input.gloss.as_deref(),
         };
         match links(&local.index, &entry) {
-            Ok(links) => local_sedra_success(
+            Ok(found) => local_sedra_success(
                 local,
                 serde_json::json!({
                     "lemma_key": input.lemma_key,
-                    "links": links,
+                    "links": found.links,
+                    "ignored_headwords": found.ignored_headwords,
                     "missing_tables": local.index.missing_tables(),
                 }),
             ),

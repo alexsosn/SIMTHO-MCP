@@ -17,16 +17,16 @@ The assistant converts the spelling, because CAL writes Aramaic in its own Roman
 - **Strong:** the consonants of a CAL headword and a SEDRA entry are the same, their English meanings share a word, and the parts of speech do not disagree.
 - **Weak:** the consonants are the same, but the meanings share no word or the parts of speech disagree.
 
-We compared the meanings of 150 suggestions, chosen at random:
+We compared the meanings of 150 suggestions, chosen at random from those with an English meaning in both dictionaries:
 
 | Suggestion | Same word |
 | --- | --- |
 | Strong | 56 of 58 (97%) |
 | Weak | 29 of 92 (32%) |
 
-So a strong suggestion is usually right, and a weak one needs your judgement. A weak one can still be right when the dictionaries use different words, such as "incitation" and "provocation". The rule also misses entries: of the SEDRA entries with an English meaning under the same first letters, fewer than a third had any CAL entry with the same consonants. Names, Greek words and derived verb forms are often missing or filed differently.
+So a strong suggestion is usually right, and a weak one needs your judgement. A weak one can still be right when the dictionaries use different words, such as "incitation" and "provocation", or when one has a plural that the comparison does not recognise ("horses" and "horse"). Without SEDRA's tables of meanings and languages, every suggestion is weak. The rule also misses entries: of the SEDRA entries with an English meaning under the same first letters, fewer than a third had any CAL entry with the same consonants. Names, Greek words and derived verb forms are often missing or filed differently.
 
-The meanings were compared by an AI assistant (Claude), not by a Syriac scholar. All [472 suggestions from the sample](https://github.com/alexsosn/SIMTHO-MCP/blob/main/data/README.md) are published with the result of the check, so that you can correct them.
+The meanings were compared by an AI assistant (Claude), not by a Syriac scholar. All [493 suggestions from the sample](https://github.com/alexsosn/SIMTHO-MCP/blob/main/data/README.md) are published with the result of the check, so that you can correct them.
 
 The rest of this page is for developers.
 
@@ -69,12 +69,14 @@ flowchart LR
 - **Headwords match, keys may not.** Six Syriac words were looked up in CAL. CAL found four of them, with six entries. For all five noun entries the emphatic headword matched SEDRA lexemes. The key failed for one: `mdynh N` matches nothing, its headword `mdyntˀ` matches two lexemes. For the one verb, CAL's headword is the root in capitals (`KTB`), so use the key's consonants.
 - CAL found no entry for the emphatic forms `ܩܕܝܫܐ` and `ܡܠܬܐ`, so a miss from SEDRA to CAL does not show that CAL lacks the word.
 
-**The sample, 2026-12-25.** 40 three-letter beginnings were drawn at random from SEDRA entries with an English meaning (seed 20261225), and one CAL browse page was read for each, ten seconds apart. 38 pages, two of them empty, gave 553 CAL entries, of which 320 share their consonants with 352 SEDRA lexemes, in 472 pairs. Two pages could not be read because of an error in CAL-MCP 0.5.2. Of the 372 pairs with an English meaning in SEDRA, 150 were drawn for the check.
+**The sample, 2026-12-25.** 40 three-letter beginnings were drawn at random from SEDRA entries with an English meaning (seed 20261225), and one CAL browse page was read for each, ten seconds apart. 38 pages, two of them empty, gave 553 CAL entries, of which 331 share their consonants with 355 SEDRA lexemes, in 493 pairs. Two pages could not be read because of an error in CAL-MCP 0.5.2. The check drew 150 pairs from the 372 with an English meaning in SEDRA that were known then.
 
 - The rule was fixed before the check, and 56 of its 59 strong pairs were right (95%; 95% interval 86–98%). The released rule also counts CAL's verbal nouns (`v.n.`) as nouns. That made one wrong pair weak: 56 of 58.
 - Equal consonants alone were right for 85 of 150 pairs (57%).
-- 5 pairs were related words, such as a verb and its noun, and 4 could not be decided. Both count as not the same.
-- Only 6 of the checked CAL entries were verbs. That is too few to say anything about verbs.
+- 6 pairs were related words, such as a verb and its noun, and 6 could not be decided. Both count as not the same.
+- An independent review before the release found that roots with aleph or ayin, such as `ˀMR`, had been left out by mistake. That added 21 pairs, 20 of them verbs. The 16 with an English meaning were all checked: 4 are the same word, including the only strong one. They are in the table, but not in the figures above, because they were not drawn at random.
+- The same review compared the 150 pairs again and agreed with every pair marked as the same word. Three others were changed from different to related or undecided.
+- Only 6 of the 150 pairs had a CAL verb. That is too few to say anything about verbs.
 - Pairs found only through the headword were right more often (56 of 73) than pairs whose lemma key also matched (29 of 77). Short absolute forms are often homographs.
 
 Script conversion stays in CAL-MCP. `sedra_match_cal_entry` only maps the consonants of CAL headwords to CAL code. Do not write a second converter in Rust.
@@ -97,13 +99,15 @@ Script conversion stays in CAL-MCP. `sedra_match_cal_entry` only maps the conson
 
    ```json
    {
-     "from": {"ns": "sedra.lexeme", "id": "7"},
-     "to": {"ns": "cal.lemma", "id": "mlk N"},
+     "from": {"ns": "cal.lemma", "id": "mlk N"},
+     "to": {"ns": "sedra.lexeme", "id": "7"},
      "relation": "same_spelling",
-     "evidence": ["sedra.transliteration_cal", "cal.headword"],
+     "evidence": ["same_consonants", "shared_meaning_word"],
      "status": "candidate"
    }
    ```
+
+   A tool may add fields. `sedra_match_cal_entry` adds `strength`, `conflicts`, `shared_words` and `lexeme`.
 
    Neither server marks a link as confirmed. Same spelling does not mean same lexeme: homographs share it. CAL's part of speech and gloss, and the meanings from `sedra_get_lexeme`, can narrow the candidates, and a person decides. Links are not followed transitively.
 6. **Counts are not added together.** CAL and SIMTHO include some of the same works. A CAL count, a SIMTHO count and a SEDRA entry are reported separately, each with its scope.

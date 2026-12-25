@@ -11,7 +11,8 @@ Usage: simtho-mcp [--live | --offline] [--sedra-data FOLDER]
   --live      Enable bounded live SIMTHO and SEDRA queries (six starts/minute total).
   --offline   Disable upstream access even if legacy environment flags are set.
   --sedra-data FOLDER
-              Answer sedra_local_* lookups from an unpacked SEDRA release.
+              Answer sedra_local_* and sedra_match_cal_entry from an unpacked
+              SEDRA release.
               Checked against its manifest at the first lookup; no network.
   --help      Print this help and exit.
   --version   Print version and exit.
