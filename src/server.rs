@@ -261,7 +261,7 @@ pub struct SedraLexemeInput {
 pub struct SedraLocalSearchInput {
     /// One spelling, written as `mode` expects. Never normalized.
     pub query: String,
-    /// `exact` Syriac spelling, `provider_key` for SEDRA's letters-only key, or `cal_code` for SEDRA's CAL-code transliteration.
+    /// `exact` Syriac spelling, `provider_key` for SEDRA's letters-only key (words only), or `cal_code` for SEDRA's CAL-code transliteration (consonants only, such as `mlk)`).
     pub mode: MatchMode,
     /// Search `word` forms or `lexeme` headwords.
     pub kind: RecordKind,
@@ -454,7 +454,7 @@ impl Simtho {
     }
 
     #[tool(
-        description = "Search a SEDRA release the user downloaded, without any network request. Returns SEDRA's own rows, ordered by ID: candidates, not a disambiguated analysis. mode=cal_code matches SEDRA's CAL-code transliteration, which links to CAL-MCP: a shared spelling is a candidate link, not proof of the same lexeme. No match means no such spelling in this release."
+        description = "Search a SEDRA release the user downloaded, without any network request. Returns SEDRA's own rows, ordered by ID: candidates, not a disambiguated analysis. mode=cal_code matches SEDRA's CAL-code transliteration, which links to CAL-MCP: use a CAL headword without vowels, usually the emphatic one, not the lemma key. A shared spelling is a candidate link, not proof of the same lexeme. No match means no such spelling in this release."
     )]
     async fn sedra_local_search(
         &self,

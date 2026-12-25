@@ -6,7 +6,7 @@ use std::io::{Cursor, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
 
-const LEXEMES: &str = r#"{"id":7,"syriac":"ܒ","root_id":null,"transliteration_cal":"b"}
+const LEXEMES: &str = r#"{"id":7,"syriac":"ܒ","syriac_vocalized":"ܒܰ","root_id":null,"transliteration_cal":"b"}
 {"id":8,"syriac":null}
 "#;
 const WORDS: &str = r#"{"id":20,"lexeme_id":7,"syriac":"ܒ","syr_key":"ܒ","syriac_vocalized_east":"ܒܵ","syriac_vocalized_west":"ܒܰ","transliteration_cal":"b"}
@@ -99,7 +99,17 @@ fn lookup_preserves_raw_rows_and_orders_ambiguous_ids() {
     assert!(ids(Word, "ܒܵ", ProviderKey).is_empty());
     assert_eq!(ids(Word, "b", CalCode), [20]);
     assert_eq!(ids(Lexeme, "b", CalCode), [7]);
-    assert!(ids(Lexeme, "ܒ", CalCode).is_empty());
+    assert_eq!(ids(Lexeme, "ܒܰ", Exact), [7]);
+    // A query the column can never hold is an error, not a misleading zero.
+    for (kind, query, mode) in [
+        (Lexeme, "ܒ", CalCode),
+        (Word, "malkA)", CalCode),
+        (Word, "mlk N", CalCode),
+        (Lexeme, "ܒ", ProviderKey),
+    ] {
+        assert!(index.search(kind, query, mode, 0, 20).is_err(), "{query}");
+    }
+    assert!(ids(Word, "mlk) mlk)", CalCode).is_empty());
     assert!(index.search(Word, "", Exact, 0, 20).is_err());
     assert!(index.search(Word, "ܒ", Exact, 0, 0).is_err());
     assert!(index.search(Word, "ܒ", Exact, 0, 51).is_err());

@@ -27,7 +27,15 @@ flowchart LR
 
 - **From a SIMTHO word to CAL.** `cal_convert_script(value, target="cal_code")`, then `cal_lexicon_lookup`. The converter reports each sign it leaves out, such as East Syriac vowels.
 - **From a CAL key to SIMTHO.** Take the headword, not the key: CAL often files a noun under its absolute form (`mlk N`), while Syriac dictionaries use the emphatic (`ܡܠܟܐ`). Convert it with `target="syriac"` and search SIMTHO with `kind="reduced_word"` or `"lemma"`.
-- **Between CAL and SEDRA.** `sedra_local_search(mode="cal_code")`. It makes no request.
+- **Between CAL and SEDRA.** `sedra_local_search(mode="cal_code")` with the CAL headword's consonants, not the lemma key. It makes no request.
+
+### Measured on SEDRA 5.0, 2026-12-25
+
+- **SEDRA's code is CAL's code, consonants only.** For 35,499 of 35,892 lexemes (98.9%) and 64,557 of 65,000 words (99.3%) it equals what `cal_convert_script` makes of the Syriac spelling.
+- **SEDRA drops some rare letters without notice.** For example `ܡܐܜܠܘܢ` is `m)lwn`, without its ܜ. In 341 lexemes the code has fewer letters than the Syriac, because of ܜ, ܖ or ܧ. Do not link those by CAL code.
+- **One spelling often covers several lexemes.** 21% of lexemes share their code with another.
+- **Headwords match, keys may not.** Six Syriac words were looked up in CAL. CAL found four of them, with six entries. For all five noun entries the emphatic headword matched SEDRA lexemes. The key failed for one: `mdynh N` matches nothing, its headword `mdyntˀ` matches two lexemes. For the one verb, CAL's headword is the root in capitals (`KTB`), so use the key's consonants.
+- CAL found no entry for the emphatic forms `ܩܕܝܫܐ` and `ܡܠܬܐ`, so a miss from SEDRA to CAL does not show that CAL lacks the word.
 
 Script conversion stays in CAL-MCP. Do not write a second converter in Rust.
 
@@ -70,7 +78,7 @@ Each server keeps its own limits, and neither relaxes them for the other. SIMTHO
 | Step | Repository | State |
 | --- | --- | --- |
 | Structured results and provenance | SIMTHO-MCP | done |
-| Local SEDRA release with CAL-code search (#49) | SIMTHO-MCP | done with synthetic data; check against a real release before relying on it |
+| Local SEDRA release with CAL-code search (#49) | SIMTHO-MCP | done, checked on release 5.0 |
 | Offline check of both servers together (`scripts/interop_check.py`) | SIMTHO-MCP | done |
 | Error form (contract 7) | SIMTHO-MCP | 0.2.0 |
 | Namespaced identifiers and `links` in lookup results | both | after agreement; CAL-MCP 0.6.0 already plans `lemma_relations`, which should use this form |
@@ -78,5 +86,5 @@ Each server keeps its own limits, and neither relaxes them for the other. SIMTHO
 
 ## Open questions
 
-- How closely does `transliteration_cal` match CAL's current keys: vowels, homograph numbers, absolute or emphatic headwords? Measure on a real release before proposing automatic candidates.
+- How often does the headword rule hold? Six words are too few to propose automatic candidates.
 - Would CAL and Beth Mardutho welcome a published table of candidate links? That needs both providers' agreement.

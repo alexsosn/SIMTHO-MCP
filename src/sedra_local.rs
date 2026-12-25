@@ -18,6 +18,8 @@ const MAX_TABLE: usize = 128 * 1024 * 1024;
 const MAX_ROWS: usize = 200_000;
 const MAX_FILE: u64 = 32 * 1024 * 1024;
 const MAX_MANIFEST: u64 = 1024 * 1024;
+/// The only characters in `transliteration_cal` in release 5.0.
+const CAL_LETTERS: &str = ")bgdhwzxTyklmns(pcqr$t ";
 const MANIFESTS: [&str; 3] = ["release.json", "latest.json", "README.md"];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize, JsonSchema)]
@@ -25,9 +27,9 @@ const MANIFESTS: [&str; 3] = ["release.json", "latest.json", "README.md"];
 pub enum MatchMode {
     /// The exact Syriac spelling, vocalized or not, as SEDRA stores it.
     Exact,
-    /// SEDRA's letters-only key (`syr_key`).
+    /// SEDRA's letters-only key (`syr_key`); words only.
     ProviderKey,
-    /// SEDRA's own CAL-code transliteration (`transliteration_cal`).
+    /// SEDRA's own CAL-code transliteration (`transliteration_cal`): consonants only.
     CalCode,
 }
 
@@ -48,7 +50,7 @@ pub struct SearchPage {
 struct Lexeme {
     id: u64,
     syriac: Option<String>,
-    syr_key: Option<String>,
+    syriac_vocalized: Option<String>,
     transliteration_cal: Option<String>,
 }
 
@@ -148,7 +150,7 @@ impl LocalIndex {
             let row: Lexeme = serde_json::from_str(&line)?;
             table.insert(row.id, &line)?;
             add(&mut table.exact, row.syriac, row.id);
-            add(&mut table.keys, row.syr_key, row.id);
+            add(&mut table.exact, row.syriac_vocalized, row.id);
             add(&mut table.cal, row.transliteration_cal, row.id);
             Ok(())
         })?;
@@ -204,6 +206,14 @@ impl LocalIndex {
             "Supply a spelling of 1-256 characters."
         );
         ensure!((1..=50).contains(&limit), "limit must be 1-50.");
+        ensure!(
+            kind == RecordKind::Word || mode != MatchMode::ProviderKey,
+            "SEDRA has no letters-only key for lexemes; use exact with the unvocalized headword."
+        );
+        ensure!(
+            mode != MatchMode::CalCode || query.chars().all(|c| CAL_LETTERS.contains(c)),
+            "SEDRA's CAL code has consonants only. Leave out vowels, points, homograph numbers and the part of speech of a CAL key."
+        );
         let table = self.table(kind);
         let index = match mode {
             MatchMode::Exact => &table.exact,
