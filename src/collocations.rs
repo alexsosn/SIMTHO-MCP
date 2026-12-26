@@ -53,6 +53,7 @@ impl CollocationSort {
 
 /// A typed query configuration. The CQL itself remains expert input.
 #[derive(Debug, Clone, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct CollocationOptions {
     #[serde(default)]
     pub corpus: CorpusId,
@@ -60,10 +61,10 @@ pub struct CollocationOptions {
     pub cql: String,
     #[serde(default)]
     pub attribute: CollocateAttribute,
-    /// Tokens to the left, 0–5.
+    /// Tokens before the match, 0–5.
     #[serde(default = "default_window")]
     pub left: u32,
-    /// Tokens to the right, 0–5.
+    /// Tokens after the match, 0–5.
     #[serde(default = "default_window")]
     pub right: u32,
     #[serde(default = "one")]

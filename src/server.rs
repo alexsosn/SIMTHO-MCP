@@ -56,6 +56,7 @@ fn default_page_size() -> u32 {
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct SearchInput {
     /// ANDed exact metadata conditions; requires explicit literal kind.
     #[serde(default)]
@@ -89,13 +90,14 @@ pub struct SearchInput {
     /// Include raw POS display along with word/lc/lemma (v1.0 only).
     #[serde(default)]
     pub include_pos: bool,
-    /// Optional left context width, 1–50 in provider # units, not verified token counts.
+    /// Width of the text before the match, 1–50 in provider # units, not verified token counts.
     pub left_context: Option<u32>,
-    /// Optional right context width, 1–50 in provider # units.
+    /// Width of the text after the match, 1–50 in provider # units.
     pub right_context: Option<u32>,
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct CqlInput {
     /// Sort globally by word immediately following KWIC (V4, word display, fixed context).
     #[serde(default)]
@@ -122,13 +124,14 @@ pub struct CqlInput {
     /// Include raw POS display along with word/lc/lemma (v1.0 only).
     #[serde(default)]
     pub include_pos: bool,
-    /// Optional left context width, 1–50 in provider # units, not verified token counts.
+    /// Width of the text before the match, 1–50 in provider # units, not verified token counts.
     pub left_context: Option<u32>,
-    /// Optional right context width, 1–50 in provider # units.
+    /// Width of the text after the match, 1–50 in provider # units.
     pub right_context: Option<u32>,
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct MetadataInput {
     /// Corpus identity; pass the same ID from source locators. Defaults to v1.0.
     #[serde(default)]
@@ -140,6 +143,7 @@ pub struct MetadataInput {
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct FrequencyInput {
     /// Match or immediate logical neighbor; extended options require a single word grouping in V4.
     #[serde(default)]
@@ -166,6 +170,7 @@ fn default_min_frequency() -> u64 {
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct WordlistInput {
     /// Corpus identity; pass the same ID from source locators. Defaults to v1.0.
     #[serde(default)]
@@ -188,6 +193,7 @@ pub struct WordlistInput {
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct MetadataValuesInput {
     #[serde(default)]
     pub corpus: CorpusId,
@@ -203,6 +209,7 @@ pub struct MetadataValuesInput {
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct DocumentListInput {
     #[serde(default)]
     pub corpus: CorpusId,
@@ -219,6 +226,7 @@ pub struct DocumentListInput {
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct CorpusInfoInput {
     /// Explicit discovered corpus identifier. Defaults to v1.0.
     #[serde(default)]
@@ -230,6 +238,7 @@ fn default_context_width() -> u32 {
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct ContextInput {
     /// Corpus identity; pass the same ID from source locators. Defaults to v1.0.
     #[serde(default)]
@@ -238,27 +247,30 @@ pub struct ContextInput {
     pub token_position: u64,
     /// Hit length from that same result, 1–12 tokens.
     pub hit_length: u32,
-    /// Requested left context, 0–50 tokens.
+    /// Tokens before the hit, 0–50.
     #[serde(default = "default_context_width")]
     pub left_tokens: u32,
-    /// Requested right context, 0–50 tokens.
+    /// Tokens after the hit, 0–50.
     #[serde(default = "default_context_width")]
     pub right_tokens: u32,
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct SedraWordInput {
     /// Positive decimal SEDRA word ID or one Syriac spelling, preserving marks.
     pub query: String,
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct SedraLexemeInput {
     /// Positive SEDRA lexeme ID (not a SIMTHO token position or word ID).
     pub lexeme_id: u64,
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct SedraLocalSearchInput {
     /// One spelling, written as `mode` expects. Only spaces at the edges are ignored.
     pub query: String,
@@ -279,6 +291,7 @@ fn default_local_limit() -> usize {
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct SedraMatchInput {
     /// CAL lemma key, copied exactly, such as `mdynh N`. It identifies the entry and is not compared.
     pub lemma_key: String,
@@ -293,6 +306,7 @@ pub struct SedraMatchInput {
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct SedraLocalGetInput {
     pub kind: RecordKind,
     /// SEDRA word, lexeme or root ID, matching `kind`.
@@ -769,7 +783,7 @@ impl Simtho {
     }
 
     #[tool(
-        description = "Search one bounded SIMTHO concordance page using basic search or an explicit literal word, reduced word, lemma or phrase mode. Older corpora support verified exact word search and candidate phrase search; use explicit corpus. Returns source evidence and original token segments. Live access must be enabled."
+        description = "Search one bounded SIMTHO concordance page using basic search or an explicit literal word, reduced word, lemma or phrase mode. Older corpora support verified exact word search and candidate phrase search; use explicit corpus. Quote each hit from before, match and after, which are plain text in reading order; Left and Right are the provider's page sides, reversed for Syriac. Also returns source evidence and original token segments. Live access must be enabled."
     )]
     async fn simtho_search(&self, Parameters(input): Parameters<SearchInput>) -> CallToolResult {
         let request = match input.kind {
@@ -1065,7 +1079,7 @@ impl Simtho {
     }
 
     #[tool(
-        description = "Execute selective expert CQL against the selected SIMTHO corpus. Expert queries are not parsed for attribute compatibility; older corpora advertise only word. One bounded page only; no automatic pagination. Query length and output bounds do not guarantee low backend cost. Live access must be enabled."
+        description = "Execute selective expert CQL against the selected SIMTHO corpus. Expert queries are not parsed for attribute compatibility; older corpora advertise only word. Quote each hit from before, match and after, which are plain text in reading order; Left and Right are the provider's page sides, reversed for Syriac. One bounded page only; no automatic pagination. Query length and output bounds do not guarantee low backend cost. Live access must be enabled."
     )]
     async fn simtho_search_cql(&self, Parameters(input): Parameters<CqlInput>) -> CallToolResult {
         let request = BasicRequest::cql(
@@ -1387,6 +1401,48 @@ mod tests {
         assert!(body["query_url"].is_string(), "{body}");
         assert!(body["provenance"]["source_url"].is_null());
         server.join().unwrap();
+    }
+
+    #[test]
+    fn every_argument_object_refuses_unknown_names() {
+        let mut checked = 0;
+        for tool in Simtho::tool_router().list_all() {
+            let schema = serde_json::to_value(&tool.input_schema).unwrap();
+            let nested = schema["$defs"].as_object().into_iter().flatten();
+            for (name, object) in nested
+                .map(|(name, value)| (name.as_str(), value))
+                .chain([("arguments", &schema)])
+            {
+                if object["properties"]
+                    .as_object()
+                    .is_some_and(|properties| !properties.is_empty())
+                {
+                    assert_eq!(
+                        object["additionalProperties"], false,
+                        "{} {name}",
+                        tool.name
+                    );
+                    checked += 1;
+                }
+            }
+        }
+        assert!(checked >= 17, "{checked}");
+    }
+
+    #[test]
+    fn an_unknown_argument_is_named_with_the_accepted_ones() {
+        let error = serde_json::from_value::<CqlInput>(
+            serde_json::json!({"cql": "[word=\"ܡܠܟܐ\"]", "limit": 20}),
+        )
+        .unwrap_err()
+        .to_string();
+        assert!(error.contains("unknown field `limit`"), "{error}");
+        assert!(error.contains("`page_size`"), "{error}");
+        let nested = serde_json::from_value::<SearchInput>(serde_json::json!({
+            "text": "ܡܠܟܐ",
+            "next_word_filter": {"word": "ܐ", "exclud": true}
+        }));
+        assert!(nested.is_err());
     }
 
     #[tokio::test]
