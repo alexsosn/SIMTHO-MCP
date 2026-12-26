@@ -27,7 +27,7 @@ Finds a word, lemma or phrase. The main options:
 Display and order:
 
 - `include_lexical_attributes` shows SIMTHO's spelling, reduced spelling and lemma for each word, and `include_pos` adds the part of speech. These are the corpus's own annotations, unchecked.
-- `left_context` and `right_context` set the width of the context, 1 to 50.
+- `left_context` sets the width of the text before the match and `right_context` after it, 1 to 50.
 - `sort_right_word` sorts all results by the following word.
 - `next_word_filter` or `previous_word_filter` keeps results beside a given word, for example `{"word":"ܦ","exclude":false}`. With `exclude: true` it drops them. "Next" and "previous" follow the reading order. Use one of the two; only `next_word_filter` can be combined with sorting.
 - `export_tsv` adds the same page as a tab-separated table whose cells are JSON.
@@ -47,12 +47,12 @@ Shows the CQL query for a `kind` and `text` without running it.
 Both tools take values from a search result (`source_locators`). A position is valid only in the corpus version it came from.
 
 - **`simtho_hit_metadata`** gives SIMTHO's description of the source: author, work, editor, edition and more. Needs `corpus`, `token_position` and `document_id`. Each bibliographic field is marked `reported`, `absent`, `placeholder_like` or `conflicting`.
-- **`simtho_get_context`** gives a wider passage: `left_tokens` and `right_tokens`, 25 by default and at most 50. Needs `corpus`, `token_position` and `hit_length`. The passage can cross into another document.
+- **`simtho_get_context`** gives a wider passage: `left_tokens` before the example and `right_tokens` after it, 25 by default and at most 50. Needs `corpus`, `token_position` and `hit_length`. The passage can cross into another document.
 
 ## Counts and neighbours
 
 - **`simtho_frequency`** counts the results of a CQL query by one to three `attributes`: `word`, `lemma`, `reduced_word`, `document_id`, `author`, `period`, `translation`, `genre` or `meter`. At most 50 rows a page. With `attributes: ["word"]`, `context` can be `previous_word` or `next_word` to count the neighbouring word, and `sort` can be `first_value`. [More](frequency.md)
-- **`simtho_collocations`** ranks the words near the results of a CQL query. `left` and `right` set the window (0 to 5 words), `attribute` chooses `word`, `reduced_word` or `lemma`, and `sort` chooses `cooccurrence`, `t_score` or `mi`. `min_cooccurrence` and `min_corpus_frequency` leave out rare ones. At most 50 rows. SIMTHO does not say how many rows there are in all.
+- **`simtho_collocations`** ranks the words near the results of a CQL query. `left` (before the match) and `right` (after it) set the window (0 to 5 words), `attribute` chooses `word`, `reduced_word` or `lemma`, and `sort` chooses `cooccurrence`, `t_score` or `mi`. `min_cooccurrence` and `min_corpus_frequency` leave out rare ones. At most 50 rows. SIMTHO does not say how many rows there are in all.
 - **`simtho_wordlist`** lists spellings or lemmas by frequency. `pattern` is a Syriac word, with `.*` at the beginning or end for any letters, for example `ܐܣܛܠ.*`. `min_frequency` and `max_frequency` narrow the list, and `include_nonwords` adds punctuation and the like. At most 50 rows a page. [More](wordlist.md)
 - **`simtho_keywords`** compares how often words occur in two versions of the corpus (`corpus` and `reference_corpus`) for one `pattern`. The versions overlap, so they are not independent samples.
 
@@ -97,11 +97,14 @@ Every retrieved result has `provenance`: the source, the time of retrieval in UT
 
 Search results also have:
 
+- `before`, `match` and `after` in each example: the text in reading order. Quote these. SIMTHO's own `Left` and `Right` name sides of the page, so in Syriac `Left` holds the words after the match. If SIMTHO reports no direction, the three fields are missing
 - `source_locators`: for each example, the corpus, document, position and image links
 - `result_coverage`: whether you have all results, a part, or it is unknown
 - `page_navigation`: the next page, if there is one
 - `strc` in the text of an example: a mark such as `</s><s>` where SIMTHO has a sentence boundary
 - `reported_zero`: true only if SIMTHO itself reported zero
 - `query_url`: a link that opens the query in SIMTHO. It does not repeat sorting or neighbour filters, and has not been tested in a browser
+
+An argument that a tool does not have is refused, with a list of the accepted names.
 
 A failed call returns `error`, a short code, and `message`. A failure is never evidence that a word does not occur. [Installation and troubleshooting](installation.md#if-something-does-not-work) explains the common codes.

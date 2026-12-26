@@ -13,6 +13,7 @@ pub const MAX_KEYWORD_BYTES: usize = 64 * 1024;
 const MAX_ROWS: u32 = 50;
 
 #[derive(Debug, Clone, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct KeywordOptions {
     /// Focus corpus, defaults to v1.0.
     #[serde(default)]

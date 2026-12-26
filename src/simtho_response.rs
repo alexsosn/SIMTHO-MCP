@@ -272,6 +272,12 @@ pub fn decode_concordance(
     {
         return Err(DecodeError::Contradictory);
     }
+    let mut hits = wire.lines;
+    if let Some(right_to_left) = wire.righttoleft {
+        for hit in &mut hits {
+            hit.set_reading_order(right_to_left);
+        }
+    }
     Ok(SimthoConcordance {
         corpus: request.corpus().name(),
         reported_version: request.corpus().version(),
@@ -282,7 +288,7 @@ pub fn decode_concordance(
         requested_right_context: request.right_context_width(),
         echoed_left_context: wire.request.kwicleftctx,
         echoed_right_context: wire.request.kwicrightctx,
-        lexical_annotation_note: "Operation view uses signed token widths per provider documentation; in the tested RTL view Left contains the following token; ordinary concordance uses # units. Raw attr strings are provider-rendered; lemma/POS accuracy, separator semantics and contextual disambiguation are not established. Context widths use provider # units, not verified token counts. A search match is not a validated morphological analysis.",
+        lexical_annotation_note: "Quote before, match and after, which are in reading order. Left and Right are the provider's sides of a right-to-left page: Left follows the match and Right precedes it. left_context sets the width before the match, right_context after it. Operation view uses signed token widths per provider documentation; ordinary concordance uses # units. Raw attr strings are provider-rendered; lemma/POS accuracy, separator semantics and contextual disambiguation are not established. Context widths use provider # units, not verified token counts. A search match is not a validated morphological analysis.",
         effective_queries: wire.q,
         server_sort: request.is_sorted().then_some("word_after_kwic"),
         next_word_filter: request.next_word_filter().cloned(),
@@ -299,7 +305,7 @@ pub fn decode_concordance(
         api_version: wire.api_version,
         manatee_version: wire.manatee_version,
         structures: wire.sc_strcts,
-        hits: wire.lines,
+        hits,
     })
 }
 
@@ -337,6 +343,40 @@ mod tests {
         let mut body = fixture();
         body["Lines"][0]["Kwic"] = json!([{"strc": "<s>"}]);
         assert_eq!(decode(&body).unwrap_err(), DecodeError::Contradictory);
+    }
+
+    #[test]
+    fn reading_order_follows_the_reported_direction() {
+        let mut body = fixture();
+        body["Lines"][0]["Left"] = json!([{"str": "ܓ"}, {"strc": "</s><s>"}, {"str": "ܕ "}]);
+        body["Lines"][0]["Kwic"] = json!([{"str": "ܒ"}]);
+        body["Lines"][0]["Right"] = json!([{"str": "ܐ"}, {"str": ","}]);
+        let sides = |body: &Value| {
+            let hit = &decode(body).unwrap().hits[0];
+            let sides = (hit.before.clone(), hit.matched.clone(), hit.after.clone());
+            // The provider's own arrays never move.
+            assert_eq!(hit.left[0].text, "ܓ");
+            assert_eq!(hit.right[0].text, "ܐ");
+            sides
+        };
+        let text = |s: &str| Some(s.to_owned());
+        assert_eq!(sides(&body), (text("ܐ ,"), text("ܒ"), text("ܓ ܕ")));
+        body["righttoleft"] = json!(false);
+        assert_eq!(sides(&body), (text("ܓ ܕ"), text("ܒ"), text("ܐ ,")));
+        // No reported direction: no guess.
+        body.as_object_mut().unwrap().remove("righttoleft");
+        assert_eq!(sides(&body), (None, None, None));
+        let serialized = serde_json::to_value(&decode(&body).unwrap().hits[0]).unwrap();
+        assert!(serialized.get("before").is_none());
+    }
+
+    #[test]
+    fn text_at_the_edge_of_a_page_is_empty_not_missing() {
+        let mut body = fixture();
+        body["Lines"][0]["Right"] = json!([]);
+        let hit = serde_json::to_value(&decode(&body).unwrap().hits[0]).unwrap();
+        assert_eq!(hit["before"], json!(""));
+        assert_eq!(hit["match"], json!("ܡܠܟ̈ܐ"));
     }
 
     #[test]

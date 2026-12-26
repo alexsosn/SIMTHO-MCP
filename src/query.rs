@@ -24,6 +24,7 @@ pub enum QueryKind {
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct QueryInput {
     pub kind: QueryKind,
     /// Syriac literal or phrase, or candidate raw CQL.
@@ -113,6 +114,7 @@ impl MetadataField {
 }
 
 #[derive(Debug, Clone, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct MetadataFilter {
     pub field: MetadataField,
     /// Exact provider value, such as `12th c.`. Letters, digits, spaces and : - _ ' . , / ( ).

@@ -20,6 +20,7 @@ enum SearchKind {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct NextWordFilter {
     /// Exact printed Syriac word in the selected logical neighbor.
     pub word: String,

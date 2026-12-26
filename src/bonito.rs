@@ -97,6 +97,21 @@ pub struct Segment {
 
 #[derive(Debug, Deserialize, Serialize, PartialEq)]
 pub struct Hit {
+    /// Text before the match in reading order. Absent when the provider reports no direction.
+    #[serde(skip_deserializing, skip_serializing_if = "Option::is_none")]
+    pub before: Option<String>,
+    /// The matched text.
+    #[serde(
+        rename = "match",
+        skip_deserializing,
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub matched: Option<String>,
+    /// Text after the match in reading order.
+    #[serde(skip_deserializing, skip_serializing_if = "Option::is_none")]
+    pub after: Option<String>,
+    /// The provider's own fields name sides of the page: in right-to-left text `Left` follows
+    /// the match and `Right` precedes it.
     #[serde(rename = "Left")]
     pub left: Vec<Segment>,
     #[serde(rename = "Kwic")]
@@ -115,6 +130,30 @@ pub struct Hit {
     pub links: Option<Vec<MediaLink>>,
     pub linegroup: Option<String>,
     pub linegroup_id: Option<u64>,
+}
+
+/// Words separated by single spaces. Structure marks carry no text and are left out.
+fn plain_text(segments: &[Segment]) -> String {
+    segments
+        .iter()
+        .flat_map(|segment| segment.text.split_whitespace())
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+impl Hit {
+    /// Fill the reading-order text from the sides the provider reported.
+    pub(crate) fn set_reading_order(&mut self, right_to_left: bool) {
+        let (before, after) = if right_to_left {
+            (&self.right, &self.left)
+        } else {
+            (&self.left, &self.right)
+        };
+        let (before, after) = (plain_text(before), plain_text(after));
+        self.matched = Some(plain_text(&self.kwic));
+        self.before = Some(before);
+        self.after = Some(after);
+    }
 }
 
 #[derive(Debug, Deserialize, Serialize, PartialEq, Eq)]

@@ -27,7 +27,7 @@ pub fn export_page(corpus: CorpusId, page: &SimthoConcordance) -> Result<PageExp
     }
     let locators = source_locators(corpus, &page.hits);
     let mut content = String::from(
-        "corpus\tpage\thit_number\trequested_query\teffective_queries\tcoverage\tdocument_id\ttoken_position\thit_length\tleft\tkwic\tright\timage_crops\n",
+        "corpus\tpage\thit_number\trequested_query\teffective_queries\tcoverage\tdocument_id\ttoken_position\thit_length\tleft\tkwic\tright\timage_crops\tbefore\tmatch\tafter\n",
     );
     let requested = json_cell(&page.requested_query)?;
     let effective = json_cell(&page.effective_queries)?;
@@ -47,6 +47,9 @@ pub fn export_page(corpus: CorpusId, page: &SimthoConcordance) -> Result<PageExp
             json_cell(&hit.kwic)?,
             json_cell(&hit.right)?,
             json_cell(&locator.image_crops)?,
+            json_cell(&hit.before)?,
+            json_cell(&hit.matched)?,
+            json_cell(&hit.after)?,
         ];
         let row = cells.join("\t");
         if content.len() + row.len() + 1 > MAX_EXPORT_BYTES {
@@ -57,7 +60,7 @@ pub fn export_page(corpus: CorpusId, page: &SimthoConcordance) -> Result<PageExp
     }
     Ok(PageExport {
         format: "tsv_json_cells",
-        scope: "One returned page in provider order, not a corpus-wide export. Split lines and tabs, then JSON-decode each cell. Raw Left/Kwic/Right arrays are preserved, not visually reordered. Missing locators remain null. No additional HTTP calls.",
+        scope: "One returned page in provider order, not a corpus-wide export. Split lines and tabs, then JSON-decode each cell. before, match and after are plain text in reading order. Raw Left/Kwic/Right arrays are preserved: in right-to-left text left follows the match and right precedes it. Missing locators remain null. No additional HTTP calls.",
         row_count: locators.len(),
         content,
     })
@@ -91,7 +94,7 @@ mod tests {
                 .split('\t')
                 .map(|cell| serde_json::from_str(cell).unwrap())
                 .collect();
-            assert_eq!(cells.len(), 13);
+            assert_eq!(cells.len(), 16);
             assert_eq!(cells[0], json!("simthoV4"));
             assert_eq!(cells[2], json!(index + 1));
             assert_eq!(cells[5], json!("subset"));
@@ -99,6 +102,10 @@ mod tests {
             assert_eq!(cells[9], json!(page.hits[index].left));
             assert_eq!(cells[10], json!(page.hits[index].kwic));
             assert_eq!(cells[11], json!(page.hits[index].right));
+            assert_eq!(cells[13], json!(page.hits[index].before));
+            assert_eq!(cells[14], json!(page.hits[index].matched));
+            assert_eq!(cells[15], json!(page.hits[index].after));
+            assert!(cells[13].is_string());
         }
     }
 
