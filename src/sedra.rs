@@ -52,6 +52,16 @@ impl SedraRequest {
         })
     }
 
+    pub fn root(id: u64) -> Result<Self, &'static str> {
+        if id == 0 {
+            return Err("SEDRA root ID must be a positive integer.");
+        }
+        Ok(Self {
+            kind: "root",
+            identifier: id.to_string(),
+        })
+    }
+
     pub fn source_url(&self) -> Result<Url, &'static str> {
         self.url(SEDRA_BASE)
     }
@@ -92,7 +102,6 @@ pub fn decode_sedra(request: &SedraRequest, bytes: &[u8]) -> Result<Value, Decod
         if record.get("error").is_some_and(|value| !value.is_null()) {
             return Err(DecodeError::UpstreamError);
         }
-        let lexeme_id = reference_id(record, "lexeme")?;
         if !record
             .get("syriac")
             .and_then(Value::as_str)
@@ -100,10 +109,19 @@ pub fn decode_sedra(request: &SedraRequest, bytes: &[u8]) -> Result<Value, Decod
         {
             return Err(DecodeError::InvalidJsonOrShape);
         }
-        let identity = if request.kind == "word" {
-            reference_id(record, "word")?
+        let identity = if request.kind == "root" {
+            // A root has its own `id` and links to its lexemes.
+            if !record.get("lexemes").is_some_and(Value::is_array) {
+                return Err(DecodeError::InvalidJsonOrShape);
+            }
+            positive_id(record)?
         } else {
-            lexeme_id
+            let lexeme_id = reference_id(record, "lexeme")?;
+            if request.kind == "word" {
+                reference_id(record, "word")?
+            } else {
+                lexeme_id
+            }
         };
         if requested_id.is_some_and(|id| id != identity) {
             return Err(DecodeError::Contradictory);
@@ -116,9 +134,12 @@ pub fn decode_sedra(request: &SedraRequest, bytes: &[u8]) -> Result<Value, Decod
 }
 
 fn reference_id(record: &Value, key: &str) -> Result<u64, DecodeError> {
-    record
-        .get(key)
-        .and_then(|reference| reference.get("id"))
+    positive_id(record.get(key).ok_or(DecodeError::InvalidJsonOrShape)?)
+}
+
+fn positive_id(object: &Value) -> Result<u64, DecodeError> {
+    object
+        .get("id")
         .and_then(Value::as_u64)
         .filter(|id| *id > 0)
         .ok_or(DecodeError::InvalidJsonOrShape)

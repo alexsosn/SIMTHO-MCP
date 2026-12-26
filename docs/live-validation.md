@@ -188,3 +188,10 @@ One local process, at least 10.6 s between starts, no refusal. A development bui
 `overlapping_hits` has been tested only on synthetic data.
 
 Two combinations in #54 do not exist in SIMTHO-MCP: a neighbour filter takes one exact word, without wildcards, and `simtho_keywords` compares words, not lemmas.
+
+### SEDRA root and definitions (#50)
+
+One request each on 2026-12-26, answered with 200. On 2026-12-08 SEDRA had refused with 429.
+
+- `GET /api/root/5.json`: an array with one object, which has `id`, `syriac` and `lexemes`, a list of links to lexeme records. The identifier is `id` in the object itself, not nested as in lexemes. The answer to an unknown ID is not known.
+- `GET /api/definitions.json`: 2,704 bytes that describe the types and permitted values of SEDRA's fields, for example `state`: absolute, emphatic, construct. It has no words or meanings. A comma before the last brace makes it invalid JSON. There is no tool for it, because records already contain these values as words.

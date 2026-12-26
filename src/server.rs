@@ -289,6 +289,13 @@ pub struct SedraLexemeInput {
 
 #[derive(Debug, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
+pub struct SedraRootInput {
+    /// Positive SEDRA root ID (not a lexeme, word or SIMTHO ID).
+    pub root_id: u64,
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct SedraLocalSearchInput {
     /// One spelling, written as `mode` expects. Only spaces at the edges are ignored.
     pub query: String,
@@ -506,6 +513,19 @@ impl Simtho {
         Parameters(input): Parameters<SedraLexemeInput>,
     ) -> CallToolResult {
         match SedraRequest::lexeme(input.lexeme_id) {
+            Ok(request) => self.execute_sedra(request).await,
+            Err(message) => error("invalid_query", message),
+        }
+    }
+
+    #[tool(
+        description = "Retrieve a SEDRA root by its numeric ID, such as root.id in a sedra_get_lexeme result: its spelling and links to all its lexemes. The number in each link is a lexeme_id for sedra_get_lexeme; open only those the user needs. Not a SIMTHO identifier. Requires bounded live access."
+    )]
+    async fn sedra_get_root(
+        &self,
+        Parameters(input): Parameters<SedraRootInput>,
+    ) -> CallToolResult {
+        match SedraRequest::root(input.root_id) {
             Ok(request) => self.execute_sedra(request).await,
             Err(message) => error("invalid_query", message),
         }
@@ -1284,6 +1304,21 @@ mod tests {
             serde_json::from_str(result["content"][0]["text"].as_str().unwrap()).unwrap();
         assert_eq!(body["payload"], payload);
         server.join().unwrap();
+    }
+
+    #[tokio::test]
+    async fn sedra_root_handler_preserves_the_payload() {
+        let payload = serde_json::json!([{
+            "id": 42, "syriac": "ܐܒ",
+            "lexemes": ["https://sedra.bethmardutho.org/api/lexeme/7.json"]
+        }]);
+        let (client, server) = fixed("200 OK", payload.to_string().into_bytes(), "");
+        let result = Simtho::new(Some(client))
+            .sedra_get_root(Parameters(SedraRootInput { root_id: 42 }))
+            .await;
+        assert_ne!(result.is_error, Some(true));
+        assert_eq!(result.structured_content.unwrap()["payload"], payload);
+        assert!(server.join().unwrap().starts_with("GET /api/root/42.json "));
     }
 
     #[tokio::test]

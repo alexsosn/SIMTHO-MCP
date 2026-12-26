@@ -158,7 +158,7 @@ def run(sedra_folder):
             names = {tool["name"] for tool in tools["tools"]}
             assert names == {"simtho_status", "simtho_preview_query",
                              "simtho_search", "simtho_search_cql", "simtho_corpus_info",
-                             "simtho_hit_metadata", "simtho_frequency", "simtho_get_context", "simtho_wordlist", "simtho_list_corpora", "simtho_live_corpus_info", "simtho_metadata_values", "simtho_list_documents", "simtho_collocations", "simtho_keywords", "sedra_lookup_word", "sedra_get_lexeme", "sedra_local_search", "sedra_local_get", "sedra_match_cal_entry", "simtho_live_status"}, names
+                             "simtho_hit_metadata", "simtho_frequency", "simtho_get_context", "simtho_wordlist", "simtho_list_corpora", "simtho_live_corpus_info", "simtho_metadata_values", "simtho_list_documents", "simtho_collocations", "simtho_keywords", "sedra_lookup_word", "sedra_get_lexeme", "sedra_get_root", "sedra_local_search", "sedra_local_get", "sedra_match_cal_entry", "simtho_live_status"}, names
             result = request(3, "tools/call", {
                 "name": "simtho_preview_query",
                 "arguments": {"kind": "word", "text": "ܐܣܛܠܐ"},
@@ -232,6 +232,7 @@ def run(sedra_folder):
                 (20, "simtho_keywords", {"reference_corpus": "simthoV3b", "pattern": "ܕܪܕ"}),
                 (21, "sedra_lookup_word", {"query": "ܐܒܪܐ"}),
                 (22, "sedra_get_lexeme", {"lexeme_id": 42}),
+                (50, "sedra_get_root", {"root_id": 42}),
             ]:
                 disabled = request(index, "tools/call", {
                     "name": name, "arguments": args,

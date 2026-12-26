@@ -1,9 +1,10 @@
 # SIMTHO-MCP 0.5.0
 
-Shorter answers, filters for CQL searches, and a clear message when a request comes too early. 21 tools, the same as in 0.4.0. ([#63](https://github.com/alexsosn/SIMTHO-MCP/issues/63))
+Shorter answers, filters for CQL searches, and a clear message when a request comes too early. 22 tools: the 21 of 0.4.0 and `sedra_get_root`. ([#63](https://github.com/alexsosn/SIMTHO-MCP/issues/63))
 
 ## New
 
+- **`sedra_get_root`** opens a SEDRA root by its number and lists all its entries. ([#50](https://github.com/alexsosn/SIMTHO-MCP/issues/50))
 - **`simtho_search_cql` takes `metadata_filters`**, like `simtho_search`: for example, only works of the 4th century. If the query is too complex for this, the message shows how to write the condition in CQL.
 - **A request that comes too early says how long to wait**, in the message and in `retry_after_seconds`. Nothing is sent to SIMTHO in that case.
 - **`overlapping_hits`** lists examples that begin at the same word. A query with a gap, such as `[]{0,2}`, can count one place more than once.

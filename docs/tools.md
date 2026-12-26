@@ -78,6 +78,7 @@ Both tools take values from a search result (`source_locators`). A position is v
 
 - **`sedra_lookup_word`** takes one Syriac word, with or without vowels, or a SEDRA word ID, as `query`. It returns every matching word form with meanings and grammar.
 - **`sedra_get_lexeme`** takes a `lexeme_id` from such a result and returns the whole dictionary entry.
+- **`sedra_get_root`** takes a `root_id`, for example from the `root` of such an entry, and returns the root with links to all its entries. The number in each link is a `lexeme_id`.
 - **`sedra_local_search`** searches your own copy, with `kind` (`word`, `lexeme` or `root`) and `mode`:
 
   | `mode` | Matches | Example |
