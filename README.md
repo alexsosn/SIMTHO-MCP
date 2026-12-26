@@ -21,7 +21,7 @@ SIMTHO-MCP is a [Model Context Protocol (MCP)](https://modelcontextprotocol.io/)
 
 You need an internet connection. You don't need an account, an API key or any programming.
 
-**1. Install uv**, a small tool that downloads and starts SIMTHO-MCP for you. Follow [its installation page](https://docs.astral.sh/uv/getting-started/installation/), then open a new terminal window and check that this prints `simtho-mcp 0.3.0`:
+**1. Install uv**, a small tool that downloads and starts SIMTHO-MCP for you. Follow [its installation page](https://docs.astral.sh/uv/getting-started/installation/), then open a new terminal window and check that this prints `simtho-mcp 0.4.0`:
 
 ```bash
 uvx simtho-mcp@0.4.0 --version

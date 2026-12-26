@@ -4,7 +4,7 @@ Examples now come in reading order, and a misspelled option is no longer ignored
 
 ## Fixed
 
-- **The words around a match were easy to quote in the wrong order.** SIMTHO names the sides of the page, so in Syriac its `Left` holds the words *after* the match. Each example now also has `before`, `match` and `after`: plain text in reading order. Quote these. `Left`, `Kwic` and `Right` are still there, unchanged. If you quoted examples from an earlier version, check the order of the words. ([#61](https://github.com/alexsosn/SIMTHO-MCP/issues/61))
+- **The words around a match were easy to quote in the wrong order.** SIMTHO names the sides of the page, so in Syriac its `Left` holds the words *after* the match. Each example now also has `before`, `match` and `after`: plain text in reading order. Quote these. (They are missing if SIMTHO does not report the direction of the text.) `Left`, `Kwic` and `Right` are still there, unchanged. If you quoted examples from an earlier version, check the order of the words. ([#61](https://github.com/alexsosn/SIMTHO-MCP/issues/61))
 - **An unknown option was silently ignored.** For example, `limit` on `simtho_search_cql` had no effect, because the option is called `page_size`. A tool that takes options now refuses a name it does not know and lists the accepted ones. ([#62](https://github.com/alexsosn/SIMTHO-MCP/issues/62))
 - The descriptions of `left_context` and `right_context` and of the collocation window now say which side comes before the match.
 
