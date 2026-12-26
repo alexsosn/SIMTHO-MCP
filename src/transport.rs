@@ -433,7 +433,7 @@ pub(crate) mod tests {
         BasicRequest::new("ܡܠܟܐ".into(), 1, 2).unwrap()
     }
 
-    fn mock(
+    pub(crate) fn mock(
         status: &str,
         headers: &str,
         body: Vec<u8>,

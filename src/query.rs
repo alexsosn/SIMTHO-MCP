@@ -154,6 +154,7 @@ pub(crate) fn metadata_pattern(value: &str, prefix: bool) -> Option<String> {
 /// because the filter could bind to a part of the query or change its meaning.
 fn accepts_within(cql: &str) -> bool {
     let (mut quoted, mut escaped, mut bracket, mut depth) = (false, false, false, 0_u32);
+    let (mut braces, mut tokens) = (false, 0_u32);
     for c in cql.chars() {
         if quoted {
             match c {
@@ -165,19 +166,27 @@ fn accepts_within(cql: &str) -> bool {
             continue;
         }
         match c {
-            '"' => quoted = true,
-            '[' if !bracket => bracket = true,
+            '"' => {
+                quoted = true;
+                tokens += 1;
+            }
+            '[' if !bracket => {
+                bracket = true;
+                tokens += 1;
+            }
             ']' if bracket => bracket = false,
             '[' | ']' => return false,
             _ if bracket => {}
             '(' => depth += 1,
             ')' if depth > 0 => depth -= 1,
             '|' if depth > 0 => {}
-            '{' | '}' | ',' | '?' | '*' | '+' | ':' | ' ' | '0'..='9' => {}
+            '{' if !braces => braces = true,
+            '}' if braces => braces = false,
+            ',' | '?' | '*' | '+' | ':' | ' ' | '0'..='9' => {}
             _ => return false,
         }
     }
-    !quoted && !bracket && depth == 0
+    tokens > 0 && !quoted && !bracket && !braces && depth == 0
 }
 
 pub fn filtered_literal(
@@ -259,6 +268,9 @@ mod tests {
             r#"[word="ܐ"]]"#,
             r#"([word="ܐ"]"#,
             r#"[word="ܐ"])"#,
+            r#"[word="ܐ"]{2"#,
+            "()",
+            "5",
         ] {
             assert!(filtered(cql).is_err(), "{cql}");
         }

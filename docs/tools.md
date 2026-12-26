@@ -31,7 +31,7 @@ Display and order:
 - `sort_right_word` sorts all results by the following word.
 - `next_word_filter` or `previous_word_filter` keeps results beside a given word, for example `{"word":"ܦ","exclude":false}`. With `exclude: true` it drops them. "Next" and "previous" follow the reading order. Use one of the two; only `next_word_filter` can be combined with sorting.
 - `export_tsv` adds the same page as a tab-separated table whose cells are JSON.
-- `include_segments` adds SIMTHO's own lists of words for each example (`Left`, `Kwic`, `Right`), with marks such as sentence boundaries. They repeat the text and make the answer about a third longer, so they are left out unless you ask, or ask for `include_lexical_attributes` or `include_pos`.
+- `include_segments` adds SIMTHO's own lists of words for each example (`Left`, `Kwic`, `Right`), with marks such as sentence boundaries. They repeat the text and make the answer much longer, so they are left out unless you ask, or ask for `include_lexical_attributes` or `include_pos`.
 
 Sorting and the neighbour filters work only in SIMTHO 1.0, with `kind` set and without the other display options.
 

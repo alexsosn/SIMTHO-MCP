@@ -8,11 +8,11 @@ Shorter answers, filters for CQL searches, and a clear message when a request co
 - **`simtho_search_cql` takes `metadata_filters`**, like `simtho_search`: for example, only works of the 4th century. If the query is too complex for this, the message shows how to write the condition in CQL.
 - **A request that comes too early says how long to wait**, in the message and in `retry_after_seconds`. Nothing is sent to SIMTHO in that case.
 - **`overlapping_hits`** lists examples that begin at the same word. A query with a gap, such as `[]{0,2}`, can count one place more than once.
-- `field` and `attribute` are now both accepted in `metadata_filters`, `simtho_metadata_values` and `simtho_list_documents`.
+- `metadata_filters`, `simtho_metadata_values` and `simtho_list_documents` accept either `field` or `attribute` as the name of the option (one of them, not both). The published schema lists only the main name.
 
 ## Changed
 
-- **Search answers are about a third shorter.** An example has `before`, `match` and `after`. SIMTHO's own lists of words (`Left`, `Kwic`, `Right`), which repeat this text, now come only with `include_segments: true`. They are still there if you ask for lemmas or parts of speech.
+- **Search answers are much shorter**, usually by a third or more. An example has `before`, `match` and `after`. SIMTHO's own lists of words (`Left`, `Kwic`, `Right`), which repeat this text, now come only with `include_segments: true`. They are still there if you ask for lemmas or parts of speech.
 
 ## Install
 

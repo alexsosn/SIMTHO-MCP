@@ -14,7 +14,7 @@ See [discovery evidence](discovery.md) for documented candidate corpus IDs, endp
 - Completed: one bounded two-level frequency HTTP diagnostic (47074826989); Rust MCP integration subsequently passed (47078975849).
 - Completed: distinct consecutive pages, explicit finished zero with omitted size-limit metadata, lemma and reduced phrase modes (47099014634, 47099624712).
 - Completed: bounded discovery of all three public schemas, selective structural catalogue and metadata, wordlists, collocations, cross-version keywords, expanded frequency grouping, typed document filters and next/previous token operations. See [feature coverage](feature-parity.md) and [live validation](live-validation.md) for exact verified options.
-- Remaining: additional option combinations, browser link replay, metadata completeness and statistical semantics. Record redacted evidence without redistributing corpus text.
+- Remaining: additional option combinations, metadata completeness and statistical semantics. Record redacted evidence without redistributing corpus text.
 - Ordinary bounded development tests do not need a separate large-scale access agreement. Follow any provider-specific restrictions; public searchability does not imply redistribution rights.
 
 ## Development request policy (maintainer guidance, 2026-12-03)

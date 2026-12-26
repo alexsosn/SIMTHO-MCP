@@ -72,7 +72,7 @@ pub struct SearchInput {
     #[serde(default)]
     pub export_tsv: bool,
     /// Also return each hit as SIMTHO's own list of tokens (`Left`, `Kwic`, `Right`), with marks
-    /// such as sentence boundaries. Several times longer; the text itself is in before, match and
+    /// such as sentence boundaries. Much longer; the text itself is in before, match and
     /// after. Always returned with lexical attributes, or if SIMTHO reports no reading direction.
     #[serde(default)]
     pub include_segments: bool,
@@ -115,7 +115,7 @@ pub struct CqlInput {
     #[serde(default)]
     pub export_tsv: bool,
     /// Also return each hit as SIMTHO's own list of tokens (`Left`, `Kwic`, `Right`), with marks
-    /// such as sentence boundaries. Several times longer; the text itself is in before, match and
+    /// such as sentence boundaries. Much longer; the text itself is in before, match and
     /// after. Always returned with lexical attributes, or if SIMTHO reports no reading direction.
     #[serde(default)]
     pub include_segments: bool,
@@ -462,7 +462,7 @@ impl Simtho {
                 };
                 let output = SearchOutput {
                     query_url: request.query_url(),
-                    query_url_scope: "Locally generated SIMTHO link to reopen the original query; does not encode server sorting or context filters, and UI replay, exact page and display settings are not independently verified.",
+                    query_url_scope: "Locally generated SIMTHO link to reopen the original query; does not encode server sorting, context filters, page or display settings. One replay in a browser gave the same query and count.",
                     page_export,
                     page_export_error,
                     scope: "One SIMTHO response page; occurrence counts are not unique literary attestations. reported_zero means the provider explicitly reported a finished zero count, not independently established absence. Coverage can remain unknown. Verify OCR and edition locators against the source.",
@@ -1200,20 +1200,26 @@ fn error(code: &str, message: &str) -> CallToolResult {
     CallToolResult::structured_error(body)
 }
 
-/// The error for a failed request. A refusal by the local gate says when the next one may start.
+/// The error for a failed request. A refusal by the local gate says how long to wait.
 fn failed(client: &SimthoClient, failure: &TransportError) -> CallToolResult {
     let (code, message) = describe_failure(failure);
-    if matches!(failure, TransportError::Cooldown)
-        && let LiveGateState::Cooldown { remaining_ms } = client.live_gate_state()
-    {
-        let seconds = remaining_ms.div_ceil(1000);
-        return CallToolResult::structured_error(serde_json::json!({
-            "error": code,
-            "message": format!("No request was sent. Requests to SIMTHO and SEDRA start at least 10 seconds apart: the next may start in {seconds} s. Wait that long, then ask again once."),
-            "retry_after_seconds": seconds,
-        }));
-    }
-    error(code, message)
+    let (reason, seconds) = match (failure, client.live_gate_state()) {
+        (TransportError::Cooldown, LiveGateState::Cooldown { remaining_ms }) => (
+            "the next may start soon",
+            remaining_ms.div_ceil(1000).max(1),
+        ),
+        // The pause ended between the refusal and this look at the gate.
+        (TransportError::Cooldown, LiveGateState::Ready) => ("the pause has just ended", 1),
+        (TransportError::Cooldown | TransportError::Busy, _) => {
+            ("another request is still running", 10)
+        }
+        _ => return error(code, message),
+    };
+    CallToolResult::structured_error(serde_json::json!({
+        "error": code,
+        "message": format!("No request was sent. Requests to SIMTHO and SEDRA run one at a time and start at least 10 seconds apart; {reason}. Wait {seconds} s, then ask again once."),
+        "retry_after_seconds": seconds,
+    }))
 }
 
 fn describe_failure(failure: &TransportError) -> (&'static str, &'static str) {
@@ -1249,7 +1255,7 @@ fn describe_failure(failure: &TransportError) -> (&'static str, &'static str) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::transport::tests::fixed;
+    use crate::transport::tests::{fixed, mock};
     use rmcp::ServiceExt;
     use std::time::Duration;
     use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
@@ -1421,33 +1427,165 @@ mod tests {
         );
     }
 
+    fn args<T: serde::de::DeserializeOwned>(value: Value) -> Parameters<T> {
+        Parameters(serde_json::from_value(value).unwrap())
+    }
+
+    fn assert_wait(result: CallToolResult, allowed: std::ops::RangeInclusive<u64>) {
+        assert_eq!(result.is_error, Some(true));
+        let body = result.structured_content.unwrap();
+        assert_eq!(body["error"], "local_throttle");
+        let seconds = body["retry_after_seconds"].as_u64().unwrap();
+        assert!(allowed.contains(&seconds), "{seconds}");
+        let message = body["message"].as_str().unwrap();
+        assert!(message.contains(&format!("Wait {seconds} s")), "{message}");
+    }
+
     #[tokio::test]
-    async fn a_call_too_early_says_when_the_next_may_start() {
+    async fn every_live_tool_called_too_early_says_how_long_to_wait() {
         let (client, server) = fixed("200 OK", b"[]".to_vec(), "");
-        let service = Simtho::new(Some(client));
-        service
-            .sedra_lookup_word(Parameters(SedraWordInput {
-                query: "ܐܒܪܐ".into(),
-            }))
-            .await;
+        let s = Simtho::new(Some(client));
+        let word = serde_json::json!({"query": "ܐܒܪܐ"});
+        s.sedra_lookup_word(args(word.clone())).await;
         server.join().unwrap();
-        let sedra = service
-            .sedra_lookup_word(Parameters(SedraWordInput {
-                query: "ܐܒܪܐ".into(),
-            }))
-            .await;
-        let search = service
-            .simtho_search_cql(Parameters(cql_input(serde_json::json!({}))))
-            .await;
-        for result in [sedra, search] {
-            assert_eq!(result.is_error, Some(true));
-            let body = result.structured_content.unwrap();
-            assert_eq!(body["error"], "local_throttle");
-            let seconds = body["retry_after_seconds"].as_u64().unwrap();
-            assert!((1..=10).contains(&seconds));
-            let message = body["message"].as_str().unwrap();
-            assert!(message.contains(&format!("in {seconds} s")), "{message}");
+        let cql = r#"[word="ܕܪܕ"]"#;
+        for result in [
+            s.sedra_lookup_word(args(word)).await,
+            s.sedra_get_lexeme(args(serde_json::json!({"lexeme_id": 42})))
+                .await,
+            s.sedra_get_root(args(serde_json::json!({"root_id": 42})))
+                .await,
+            s.simtho_list_corpora().await,
+            s.simtho_live_corpus_info(args(serde_json::json!({"corpus": "simthoV4"})))
+                .await,
+            s.simtho_search(args(serde_json::json!({"text": "ܕܪܕ"})))
+                .await,
+            s.simtho_search_cql(args(serde_json::json!({"cql": cql})))
+                .await,
+            s.simtho_hit_metadata(args(
+                serde_json::json!({"token_position": 42, "document_id": "Nars:Hom"}),
+            ))
+            .await,
+            s.simtho_frequency(args(
+                serde_json::json!({"cql": cql, "attributes": ["word"]}),
+            ))
+            .await,
+            s.simtho_collocations(args(serde_json::json!({"cql": cql})))
+                .await,
+            s.simtho_keywords(args(
+                serde_json::json!({"reference_corpus": "simthoV3b", "pattern": "ܕܪܕ"}),
+            ))
+            .await,
+            s.simtho_wordlist(args(
+                serde_json::json!({"attribute": "word", "pattern": "ܕܪܕ"}),
+            ))
+            .await,
+            s.simtho_metadata_values(args(
+                serde_json::json!({"attribute": "document_id", "value": "Nars:Hom"}),
+            ))
+            .await,
+            s.simtho_list_documents(args(
+                serde_json::json!({"field": "document_id", "value": "Nars:Hom"}),
+            ))
+            .await,
+            s.simtho_get_context(args(
+                serde_json::json!({"token_position": 42, "hit_length": 1}),
+            ))
+            .await,
+        ] {
+            assert_wait(result, 1..=10);
         }
+    }
+
+    #[tokio::test]
+    async fn a_call_beside_a_running_one_says_how_long_to_wait() {
+        let (client, server) = mock(
+            "200 OK",
+            "Content-Type: application/json\r\nContent-Length: 2\r\n",
+            b"[]".to_vec(),
+            Duration::from_millis(300),
+        );
+        let service = Simtho::new(Some(client));
+        let word = || args(serde_json::json!({"query": "ܐܒܪܐ"}));
+        let (first, second) = tokio::join!(
+            service.sedra_lookup_word(word()),
+            service.sedra_lookup_word(word())
+        );
+        server.join().unwrap();
+        assert_ne!(first.is_error, Some(true));
+        assert_wait(second, 10..=10);
+    }
+
+    async fn page(change: impl Fn(&mut Value), cql: bool, options: Value) -> Value {
+        let mut body: Value =
+            serde_json::from_slice(include_bytes!("../tests/fixtures/synthetic_simtho.json"))
+                .unwrap();
+        change(&mut body);
+        let query = r#"[word="ܡܠܟܐ"]"#;
+        let mut input = options;
+        input["page_size"] = 2.into();
+        if cql {
+            input["cql"] = query.into();
+            body["request"]["concordance_query"] = serde_json::json!([
+                {"queryselector": "cqlrow", "cql": query, "default_attr": ""}
+            ]);
+        } else {
+            input["text"] = "ܡܠܟܐ".into();
+        }
+        let (client, server) = fixed("200 OK", body.to_string().into_bytes(), "");
+        let service = Simtho::new(Some(client));
+        let result = if cql {
+            service.simtho_search_cql(args(input)).await
+        } else {
+            service.simtho_search(args(input)).await
+        };
+        server.join().unwrap();
+        assert_ne!(result.is_error, Some(true), "{result:?}");
+        result.structured_content.unwrap()
+    }
+
+    #[tokio::test]
+    async fn token_lists_are_returned_on_request_and_with_lexical_attributes() {
+        for cql in [false, true] {
+            let short = page(|_| {}, cql, serde_json::json!({})).await;
+            let hit = &short["concordance"]["hits"][0];
+            assert!(hit.get("Kwic").is_none() && hit["match"].is_string());
+
+            let full = page(|_| {}, cql, serde_json::json!({"include_segments": true})).await;
+            let hit = &full["concordance"]["hits"][0];
+            for side in ["Left", "Kwic", "Right"] {
+                assert!(hit[side].is_array(), "{side}");
+            }
+
+            let lexical = page(
+                |body| {
+                    body["request"]["attrs"] = "word,lc,lemma".into();
+                    body["Lines"][0]["Kwic"][0]["attr"] = "/ܡܠܟܐ/ܡܠܟܐ".into();
+                },
+                cql,
+                serde_json::json!({"include_lexical_attributes": true}),
+            )
+            .await;
+            assert_eq!(
+                lexical["concordance"]["hits"][0]["Kwic"][0]["attr"],
+                "/ܡܠܟܐ/ܡܠܟܐ"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn overlapping_hits_reach_the_answer() {
+        let body = page(
+            |body| body["Lines"][1]["toknum"] = 42.into(),
+            true,
+            serde_json::json!({}),
+        )
+        .await;
+        assert_eq!(
+            body["overlapping_hits"],
+            serde_json::json!([{"token_position": 42, "hit_numbers": [1, 2]}])
+        );
+        assert_eq!(body["returned_hits"], 2);
     }
 
     #[tokio::test]
