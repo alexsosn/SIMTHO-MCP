@@ -1,6 +1,6 @@
 [package]
 name = "simtho-mcp"
-version = "0.3.0"
+version = "0.4.0"
 edition = "2024"
 description = "Read-only MCP adapter for SIMTHO: The Syriac Thesaurus"
 repository = "https://github.com/alexsosn/SIMTHO-MCP"

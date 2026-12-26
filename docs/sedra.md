@@ -24,7 +24,7 @@ SEDRA asks people who need many lookups to download its data instead. SIMTHO-MCP
      "mcpServers": {
        "simtho": {
          "command": "uvx",
-         "args": ["simtho-mcp@0.3.0", "--live", "--sedra-data", "/full/path/to/sedra-release"]
+         "args": ["simtho-mcp@0.4.0", "--live", "--sedra-data", "/full/path/to/sedra-release"]
        }
      }
    }
