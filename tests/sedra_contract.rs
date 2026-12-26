@@ -122,6 +122,8 @@ fn malformed_or_error_payload_is_not_an_empty_result() {
         b"[{}]",
         br#"[{"word":{"id":100},"lexeme":{"id":0},"syriac":"x"}]"#,
         br#"[{"word":{"id":100},"lexeme":{"id":1},"syriac":null}]"#,
+        r#"[{"word":{"id":100},"syriac":"ܐ"}]"#.as_bytes(),
+        r#"[{"word":{"id":100},"lexeme":{"id":0},"syriac":"ܐ"}]"#.as_bytes(),
     ] {
         assert_eq!(
             decode_sedra(&request, invalid),
@@ -161,5 +163,38 @@ fn rejects_records_without_a_syriac_letter_on_both_routes() {
                 Err(DecodeError::InvalidJsonOrShape)
             );
         }
+    }
+}
+
+#[test]
+fn a_root_has_its_own_id_and_a_list_of_lexemes() {
+    let request = SedraRequest::root(5).unwrap();
+    assert_eq!(
+        request.source_url().unwrap().as_str(),
+        "https://sedra.bethmardutho.org/api/root/5.json"
+    );
+    assert!(SedraRequest::root(0).is_err());
+    // Shape observed on 2026-12-26; values are synthetic.
+    let root = json!([{"id": 5, "syriac": "ܐܒ", "lexemes": ["https://example.invalid/7.json"]}]);
+    assert_eq!(
+        decode_sedra(&request, root.to_string().as_bytes()).unwrap(),
+        root
+    );
+    assert_eq!(decode_sedra(&request, b"[]").unwrap(), json!([]));
+    let other = json!([{"id": 6, "syriac": "ܐܒ", "lexemes": []}]);
+    assert_eq!(
+        decode_sedra(&request, other.to_string().as_bytes()),
+        Err(DecodeError::Contradictory)
+    );
+    for invalid in [
+        json!([{"syriac": "ܐܒ", "lexemes": []}]),
+        json!([{"id": 5, "lexemes": []}]),
+        json!([{"id": 5, "syriac": "ܐܒ"}]),
+        json!([{"lexeme": {"id": 5}, "syriac": "ܐܒ"}]),
+    ] {
+        assert_eq!(
+            decode_sedra(&request, invalid.to_string().as_bytes()),
+            Err(DecodeError::InvalidJsonOrShape)
+        );
     }
 }

@@ -116,6 +116,8 @@ impl MetadataField {
 #[derive(Debug, Clone, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct MetadataFilter {
+    /// The field, for example `{"field":"period","value":"4th c."}`. Also accepted as `attribute`.
+    #[serde(alias = "attribute")]
     pub field: MetadataField,
     /// Exact provider value, such as `12th c.`. Letters, digits, spaces and : - _ ' . , / ( ).
     pub value: String,
@@ -147,6 +149,46 @@ pub(crate) fn metadata_pattern(value: &str, prefix: bool) -> Option<String> {
     })
 }
 
+/// Whether ` within <doc …/>` after this query applies to all of it. True for a sequence of
+/// tokens, with repetition, labels and parenthesized alternatives; anything else is refused,
+/// because the filter could bind to a part of the query or change its meaning.
+fn accepts_within(cql: &str) -> bool {
+    let (mut quoted, mut escaped, mut bracket, mut depth) = (false, false, false, 0_u32);
+    let (mut braces, mut tokens) = (false, 0_u32);
+    for c in cql.chars() {
+        if quoted {
+            match c {
+                _ if escaped => escaped = false,
+                '\\' => escaped = true,
+                '"' => quoted = false,
+                _ => {}
+            }
+            continue;
+        }
+        match c {
+            '"' => {
+                quoted = true;
+                tokens += 1;
+            }
+            '[' if !bracket => {
+                bracket = true;
+                tokens += 1;
+            }
+            ']' if bracket => bracket = false,
+            '[' | ']' => return false,
+            _ if bracket => {}
+            '(' => depth += 1,
+            ')' if depth > 0 => depth -= 1,
+            '|' if depth > 0 => {}
+            '{' if !braces => braces = true,
+            '}' if braces => braces = false,
+            ',' | '?' | '*' | '+' | ':' | ' ' | '0'..='9' => {}
+            _ => return false,
+        }
+    }
+    tokens > 0 && !quoted && !bracket && !braces && depth == 0
+}
+
 pub fn filtered_literal(
     input: &QueryInput,
     filters: &[MetadataFilter],
@@ -154,12 +196,15 @@ pub fn filtered_literal(
     if filters.is_empty() {
         return preview(input);
     }
-    if matches!(input.kind, QueryKind::Cql) || filters.len() > 3 {
-        return Err(
-            "Metadata filters require a typed lexical query and at most three conditions; use explicit CQL for advanced combinations.",
-        );
+    if filters.len() > 3 {
+        return Err("At most three metadata filters; write further conditions in CQL.");
     }
     let base = preview(input)?;
+    if matches!(input.kind, QueryKind::Cql) && !accepts_within(&base) {
+        return Err(
+            r#"Metadata filters can follow only a plain sequence of tokens, such as [lemma="ܡܠܟܐ"] []{0,2} [word="ܪܒܐ"]. Put alternatives in parentheses. If the query has a structure, a condition after & or its own within, add the filter to the CQL yourself: … within <doc Period="4th c\." />"#,
+        );
+    }
     let mut clauses = Vec::new();
     for (index, filter) in filters.iter().enumerate() {
         let pattern = metadata_pattern(&filter.value, false)
@@ -185,6 +230,61 @@ mod tests {
             kind,
             text: text.into(),
         })
+    }
+
+    #[test]
+    fn expert_queries_take_filters_only_after_a_plain_token_sequence() {
+        let filtered = |cql: &str| {
+            filtered_literal(
+                &QueryInput {
+                    kind: QueryKind::Cql,
+                    text: cql.into(),
+                },
+                &[MetadataFilter {
+                    field: MetadataField::Period,
+                    value: "4th c.".into(),
+                }],
+            )
+        };
+        for cql in [
+            r#"[lemma="ܡܠܟܐ"]"#,
+            r#""ܡܠܟܐ""#,
+            r#"[lemma="ܡܠܟܐ" & word!="ܡܠܟܐ"] []{0,2} [lc="ܪܒ.*"]"#,
+            r#"([word="ܐ"] | [word="ܒ"]) [word="ܓ"]?"#,
+            r#"[word="within <doc/> | & ] \" ܐ"]"#,
+        ] {
+            assert_eq!(
+                filtered(cql).unwrap(),
+                format!(r#"{cql} within <doc Period="4th c\."/>"#)
+            );
+        }
+        for cql in [
+            r#"[word="ܐ"] | [word="ܒ"]"#,
+            r#"[word="ܐ"] within <s/>"#,
+            r#"<s> [word="ܐ"]"#,
+            r#"1:[] 2:[] & 1.word=2.word"#,
+            r#"(meet [word="ܐ"] [word="ܒ"] -3 3)"#,
+            r#"[word="ܐ"#,
+            r#"[word="ܐ"]]"#,
+            r#"([word="ܐ"]"#,
+            r#"[word="ܐ"])"#,
+            r#"[word="ܐ"]{2"#,
+            "()",
+            "5",
+        ] {
+            assert!(filtered(cql).is_err(), "{cql}");
+        }
+    }
+
+    #[test]
+    fn a_filter_field_may_be_called_attribute() {
+        let filter: MetadataFilter =
+            serde_json::from_str(r#"{"attribute":"author","value":"Aphrahat"}"#).unwrap();
+        assert_eq!(filter.field, MetadataField::Author);
+        assert!(
+            serde_json::from_str::<MetadataFilter>(r#"{"name":"author","value":"Aphrahat"}"#)
+                .is_err()
+        );
     }
 
     #[test]
@@ -269,7 +369,7 @@ mod tests {
             filtered_literal(
                 &QueryInput {
                     kind: QueryKind::Cql,
-                    text: "[]".into()
+                    text: "[] within <s/>".into()
                 },
                 &filters
             )

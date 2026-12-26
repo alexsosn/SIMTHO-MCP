@@ -169,4 +169,31 @@ Two errors were found and fixed for 0.3.0:
 - A sentence boundary near a hit arrives as a segment with `strc` and no `str`. The decoder refused the whole page, for example for ܡܘܣܝܩܪܘܬܐ (14 occurrences).
 - Metadata values with a point, comma, slash or parenthesis were refused, and values beginning with a digit gave a false zero, because SIMTHO counts them as nonwords.
 
-Not verified: replay of `query_url` in a browser, wildcard filters on neighbouring words, and three filters at once.
+Not verified on this date: replay of `query_url` in a browser and three filters at once. Both were checked the next day, below.
+
+## Last combinations and version 0.5.0, 2026-12-26 (#54, #63)
+
+One local process, at least 10.6 s between starts, no refusal. A development build of 0.5.0.
+
+| Request | Result |
+|---|---|
+| CQL `[lemma="ܡܠܟܐ"]` with `metadata_filters` period `4th c.` | 2,007; SIMTHO echoes `within <doc Period="4th c\."/>` |
+| The next call 0.2 s later | `local_throttle` with `retry_after_seconds` 8, nothing sent |
+| CQL lemma ܫܡܝܐ, `[]{0,2}`, lemma ܐܪܥܐ, same period, 20 examples | 316; no two examples on the page begin at the same word; 16,483 characters |
+| Frequency of lemma ܐܣܛܠܐ by author, period and genre | Ephrem the Syrian, 4th c., Poetry: 30 |
+| Lemma ܐܣܛܠܐ with these three as filters | 30 |
+| The `query_url` of that search, opened in a browser | the same query, 30 |
+| simthoV2: word ܕܪܕ, its context, its frequency | 12; context returned; 12 |
+
+On saved 0.4.0 answers with 20 examples, `Left`, `Kwic` and `Right` took 9,000 to 12,000 of 24,600 to 26,900 characters. 0.5.0 leaves them out by default.
+
+`overlapping_hits` has been tested only on synthetic data.
+
+Two combinations in #54 do not exist in SIMTHO-MCP: a neighbour filter takes one exact word, without wildcards, and `simtho_keywords` compares words, not lemmas.
+
+### SEDRA root and definitions (#50)
+
+One request each on 2026-12-26, answered with 200. On 2026-12-08 SEDRA had refused with 429.
+
+- `GET /api/root/5.json`: an array with one object, which has `id`, `syriac` and `lexemes`, a list of links to lexeme records. The identifier is `id` in the object itself, not nested as in lexemes. The answer to an unknown ID is not known.
+- `GET /api/definitions.json`: 2,704 bytes that describe the types and permitted values of SEDRA's fields, for example `state`: absolute, emphatic, construct. It has no words or meanings. A comma before the last brace makes it invalid JSON. There is no tool for it, because records already contain these values as words.

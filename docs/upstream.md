@@ -14,7 +14,7 @@ See [discovery evidence](discovery.md) for documented candidate corpus IDs, endp
 - Completed: one bounded two-level frequency HTTP diagnostic (47074826989); Rust MCP integration subsequently passed (47078975849).
 - Completed: distinct consecutive pages, explicit finished zero with omitted size-limit metadata, lemma and reduced phrase modes (47099014634, 47099624712).
 - Completed: bounded discovery of all three public schemas, selective structural catalogue and metadata, wordlists, collocations, cross-version keywords, expanded frequency grouping, typed document filters and next/previous token operations. See [feature coverage](feature-parity.md) and [live validation](live-validation.md) for exact verified options.
-- Remaining: additional option combinations, browser link replay, metadata completeness and statistical semantics. Record redacted evidence without redistributing corpus text.
+- Remaining: additional option combinations, metadata completeness and statistical semantics. Record redacted evidence without redistributing corpus text.
 - Ordinary bounded development tests do not need a separate large-scale access agreement. Follow any provider-specific restrictions; public searchability does not imply redistribution rights.
 
 ## Development request policy (maintainer guidance, 2026-12-03)
@@ -32,7 +32,7 @@ Public-source review (2026-12-02): https://simtho.bethmardutho.org/ lists all ve
 
 ## SEDRA lexical requests
 
-The same process and request limits cover both SIMTHO and SEDRA. Each explicit lookup uses one GET under `https://sedra.bethmardutho.org/api/` for a word or lexeme. Both routes use the same stop state as corpus searches. A refusal from either service stops requests to both for operator review. Never use a second client to bypass this limit.
+The same process and request limits cover both SIMTHO and SEDRA. Each explicit lookup uses one GET under `https://sedra.bethmardutho.org/api/` for a word, lexeme or root. All three routes use the same stop state as corpus searches. A refusal from either service stops requests to both for operator review. Never use a second client to bypass this limit.
 
 SEDRA IDs and corpus token positions belong to separate namespaces. Preserve the upstream candidate order and attribution. See [Using SEDRA](sedra.md) for the license and the [tool reference](tools.md#sedra) for inputs.
 

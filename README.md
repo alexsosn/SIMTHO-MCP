@@ -21,16 +21,16 @@ SIMTHO-MCP is a [Model Context Protocol (MCP)](https://modelcontextprotocol.io/)
 
 You need an internet connection. You don't need an account, an API key or any programming.
 
-**1. Install uv**, a small tool that downloads and starts SIMTHO-MCP for you. Follow [its installation page](https://docs.astral.sh/uv/getting-started/installation/), then open a new terminal window and check that this prints `simtho-mcp 0.4.0`:
+**1. Install uv**, a small tool that downloads and starts SIMTHO-MCP for you. Follow [its installation page](https://docs.astral.sh/uv/getting-started/installation/), then open a new terminal window and check that this prints `simtho-mcp 0.5.0`:
 
 ```bash
-uvx simtho-mcp@0.4.0 --version
+uvx simtho-mcp@0.5.0 --version
 ```
 
 **2. Add SIMTHO-MCP to your assistant.**
 
-- Claude Code: `claude mcp add --scope user simtho -- uvx simtho-mcp@0.4.0 --live`
-- Codex: `codex mcp add simtho -- uvx simtho-mcp@0.4.0 --live`
+- Claude Code: `claude mcp add --scope user simtho -- uvx simtho-mcp@0.5.0 --live`
+- Codex: `codex mcp add simtho -- uvx simtho-mcp@0.5.0 --live`
 - Claude Desktop, Cursor and other apps configured with JSON: add this to the app's MCP settings file.
 
   ```json
@@ -38,7 +38,7 @@ uvx simtho-mcp@0.4.0 --version
     "mcpServers": {
       "simtho": {
         "command": "uvx",
-        "args": ["simtho-mcp@0.4.0", "--live"]
+        "args": ["simtho-mcp@0.5.0", "--live"]
       }
     }
   }
@@ -64,7 +64,7 @@ You don't need to know the tool names: your assistant picks the right ones. They
 | List spellings that share a beginning or an ending | `simtho_wordlist` |
 | Find works by author, title, genre or period | `simtho_list_documents`, `simtho_metadata_values` |
 | Compare versions of the corpus | `simtho_keywords`, `simtho_list_corpora`, `simtho_live_corpus_info` |
-| Look up a Syriac word and its meanings in SEDRA | `sedra_lookup_word`, `sedra_get_lexeme` |
+| Look up a Syriac word and its meanings in SEDRA | `sedra_lookup_word`, `sedra_get_lexeme`, `sedra_get_root` |
 | Look up words, meanings and roots in your own copy of SEDRA, without the internet | `sedra_local_search`, `sedra_local_get` |
 | Find the SEDRA entry for an entry of the Comprehensive Aramaic Lexicon | `sedra_match_cal_entry` |
 | Check a query or the program's state, without a search | `simtho_preview_query`, `simtho_corpus_info`, `simtho_status`, `simtho_live_status` |

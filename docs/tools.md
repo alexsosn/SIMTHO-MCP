@@ -31,12 +31,21 @@ Display and order:
 - `sort_right_word` sorts all results by the following word.
 - `next_word_filter` or `previous_word_filter` keeps results beside a given word, for example `{"word":"ܦ","exclude":false}`. With `exclude: true` it drops them. "Next" and "previous" follow the reading order. Use one of the two; only `next_word_filter` can be combined with sorting.
 - `export_tsv` adds the same page as a tab-separated table whose cells are JSON.
+- `include_segments` adds SIMTHO's own lists of words for each example (`Left`, `Kwic`, `Right`), with marks such as sentence boundaries. They repeat the text and make the answer much longer, so they are left out unless you ask, or ask for `include_lexical_attributes` or `include_pos`.
 
 Sorting and the neighbour filters work only in SIMTHO 1.0, with `kind` set and without the other display options.
 
 ### `simtho_search_cql`
 
-Searches with a query in CQL, the query language of SIMTHO's advanced search, given as `cql`. For example, `[lemma="ܐܣܛܠܐ"]`. It has the options above except `text`, `kind` and `metadata_filters`. A broad query is a heavy load on SIMTHO even when it shows few results, so keep queries selective.
+Searches with a query in CQL, the query language of SIMTHO's advanced search, given as `cql`. For example, `[lemma="ܐܣܛܠܐ"]`. It has the options above except `text` and `kind`. A broad query is a heavy load on SIMTHO even when it shows few results, so keep queries selective.
+
+To search only one period, author, genre, title, translation or work, add `metadata_filters`, for example `[{"field":"period","value":"4th c."}]`. This works after a plain sequence of words, with gaps such as `[]{0,2}` and alternatives in parentheses. For any other query, write the condition yourself at the end of the CQL, with a backslash before each point:
+
+```
+[lemma="ܡܠܟܐ"] within <doc Period="4th c\." />
+```
+
+With a gap, SIMTHO can count one place more than once. `overlapping_hits` lists the examples on the page that begin at the same word.
 
 ### `simtho_preview_query`
 
@@ -69,6 +78,7 @@ Both tools take values from a search result (`source_locators`). A position is v
 
 - **`sedra_lookup_word`** takes one Syriac word, with or without vowels, or a SEDRA word ID, as `query`. It returns every matching word form with meanings and grammar.
 - **`sedra_get_lexeme`** takes a `lexeme_id` from such a result and returns the whole dictionary entry.
+- **`sedra_get_root`** takes a `root_id`, for example from the `root` of such an entry, and returns the root with links to all its entries. The number in each link is a `lexeme_id`.
 - **`sedra_local_search`** searches your own copy, with `kind` (`word`, `lexeme` or `root`) and `mode`:
 
   | `mode` | Matches | Example |
@@ -97,13 +107,14 @@ Every retrieved result has `provenance`: the source, the time of retrieval in UT
 
 Search results also have:
 
-- `before`, `match` and `after` in each example: the text in reading order. Quote these. SIMTHO's own `Left` and `Right` name sides of the page, so in Syriac `Left` holds the words after the match. If SIMTHO reports no direction, the three fields are missing
+- `before`, `match` and `after` in each example: the text in reading order. Quote these. SIMTHO's own `Left` and `Right` (see `include_segments`) name sides of the page, so in Syriac `Left` holds the words after the match. If SIMTHO reports no direction, the three fields are missing and `Left`, `Kwic` and `Right` are always given
+- `overlapping_hits`: examples on this page that begin at the same word, by their numbers in the list. Nothing is removed
 - `source_locators`: for each example, the corpus, document, position and image links
 - `result_coverage`: whether you have all results, a part, or it is unknown
 - `page_navigation`: the next page, if there is one
-- `strc` in the text of an example: a mark such as `</s><s>` where SIMTHO has a sentence boundary
+- `strc` in `Left`, `Kwic` or `Right`: a mark such as `</s><s>` where SIMTHO has a sentence boundary
 - `reported_zero`: true only if SIMTHO itself reported zero
-- `query_url`: a link that opens the query in SIMTHO. It does not repeat sorting or neighbour filters, and has not been tested in a browser
+- `query_url`: a link that opens the query in SIMTHO. It does not repeat sorting or neighbour filters. A lemma search with three filters gave the same 30 examples in a browser (2026-12-26)
 
 A tool that takes arguments refuses a name it does not know and lists the accepted ones. This message, and the one for a value of the wrong kind, is plain text without an `error` code.
 

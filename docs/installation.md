@@ -9,7 +9,7 @@ Most people need only the three steps in the [README](../README.md#get-started).
 | The app cannot find `uvx` | Desktop apps often do not see programs installed in a terminal. Use the full path as the command. `which uvx` (macOS, Linux) or `where.exe uvx` (Windows) prints it |
 | The assistant does not know SIMTHO | Restart the app completely, then ask: "Which SIMTHO tools do you have?" |
 | `live_disabled` | Add `--live` to the settings and restart the app |
-| `local_throttle` | Requests are ten seconds apart. Wait and ask again |
+| `local_throttle` | Requests start at least ten seconds apart, and this one came too early. It was not sent. The answer says how long to wait (`retry_after_seconds`) |
 | `access_stopped` or `rate_limited` | SIMTHO or SEDRA refused a request, so the program stopped sending any. Do not restart it to get around the refusal: stop for the day. If it happens again, [open an issue](https://github.com/alexsosn/SIMTHO-MCP/issues) |
 | `local_data_not_configured`, `invalid_local_data` | See [Using SEDRA without the internet](sedra.md#look-up-words-without-the-internet) |
 
@@ -25,7 +25,7 @@ Change the version number in your assistant's settings and restart it. The [rele
 
 Ready-made programs exist for Windows (x86_64), macOS (Apple Silicon and Intel) and Linux (x86_64). In each case below, use the program's full path as the `command` in your assistant's settings and `["--live"]` as the `args`.
 
-- **pip:** `python -m pip install simtho-mcp==0.4.0`. The program itself does not use Python.
+- **pip:** `python -m pip install simtho-mcp==0.5.0`. The program itself does not use Python.
 - **Zip archive:** download the file for your system from the [release page](https://github.com/alexsosn/SIMTHO-MCP/releases/latest) and compare its SHA-256 with the `.sha256` file next to it. On macOS and Linux you may need `chmod +x simtho-mcp`. The macOS programs are not signed or notarized, so macOS may block one downloaded by a browser; `uvx` is the simpler way. They were tested on macOS 15.
 - **From source:** install [Rust](https://rustup.rs/), clone this repository and run `cargo install --locked --path .`
 

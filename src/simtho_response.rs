@@ -111,7 +111,33 @@ pub struct PossibleDuplicate {
     pub token_positions: Vec<u64>,
 }
 
+/// Hits on this page that begin at the same token, as a gap such as `[]{0,2}` can produce.
+#[derive(Debug, Serialize, PartialEq, Eq)]
+pub struct OverlappingHits {
+    pub token_position: u64,
+    /// One-based numbers in this page's list of hits.
+    pub hit_numbers: Vec<usize>,
+}
+
 impl SimthoConcordance {
+    /// The same place counted more than once. Nothing is removed.
+    pub fn overlapping_hits(&self) -> Vec<OverlappingHits> {
+        let mut starts: BTreeMap<u64, Vec<usize>> = BTreeMap::new();
+        for (index, hit) in self.hits.iter().enumerate() {
+            if let Some(position) = hit.toknum {
+                starts.entry(position).or_default().push(index + 1);
+            }
+        }
+        starts
+            .into_iter()
+            .filter(|(_, hit_numbers)| hit_numbers.len() > 1)
+            .map(|(token_position, hit_numbers)| OverlappingHits {
+                token_position,
+                hit_numbers,
+            })
+            .collect()
+    }
+
     pub fn result_coverage(&self) -> ResultCoverage {
         let returned = self.hits.len() as u64;
         if self.reported_occurrences.is_some_and(|n| n > returned)
@@ -288,7 +314,7 @@ pub fn decode_concordance(
         requested_right_context: request.right_context_width(),
         echoed_left_context: wire.request.kwicleftctx,
         echoed_right_context: wire.request.kwicrightctx,
-        lexical_annotation_note: "Quote before, match and after when present: they are in reading order, and absent if the provider reports no direction. Left and Right are the provider's sides of the page: in right-to-left text Left follows the match and Right precedes it. left_context sets the width before the match, right_context after it. Operation view uses signed token widths per provider documentation; ordinary concordance uses # units. Raw attr strings are provider-rendered; lemma/POS accuracy, separator semantics and contextual disambiguation are not established. Context widths use provider # units, not verified token counts. A search match is not a validated morphological analysis.",
+        lexical_annotation_note: "Quote before, match and after when present: they are in reading order, and absent if the provider reports no direction. Left and Right, when present, are the provider's sides of the page: in right-to-left text Left follows the match and Right precedes it. left_context sets the width before the match, right_context after it. Operation view uses signed token widths per provider documentation; ordinary concordance uses # units. Raw attr strings are provider-rendered; lemma/POS accuracy, separator semantics and contextual disambiguation are not established. Context widths use provider # units, not verified token counts. A search match is not a validated morphological analysis.",
         effective_queries: wire.q,
         server_sort: request.is_sorted().then_some("word_after_kwic"),
         next_word_filter: request.next_word_filter().cloned(),
@@ -418,6 +444,23 @@ mod tests {
         assert!(decode(&altered).unwrap().possible_duplicates().is_empty());
         altered["Lines"][1]["Links"] = json!([]);
         assert!(decode(&altered).unwrap().possible_duplicates().is_empty());
+    }
+
+    #[test]
+    fn hits_that_begin_at_one_token_are_listed_and_kept() {
+        assert!(decode(&fixture()).unwrap().overlapping_hits().is_empty());
+        let mut altered = fixture();
+        altered["Lines"][1]["toknum"] = json!(42);
+        altered["Lines"][1]["hitlen"] = json!(3);
+        let response = decode(&altered).unwrap();
+        assert_eq!(
+            response.overlapping_hits(),
+            [OverlappingHits {
+                token_position: 42,
+                hit_numbers: vec![1, 2],
+            }]
+        );
+        assert_eq!(response.hits.len(), 2);
     }
 
     #[test]
