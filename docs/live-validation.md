@@ -185,6 +185,8 @@ One local process, at least 10.6 s between starts, no refusal. A development bui
 | The `query_url` of that search, opened in a browser | the same query, 30 |
 | simthoV2: word ܕܪܕ, its context, its frequency | 12; context returned; 12 |
 
+On saved 0.4.0 answers with 20 examples, `Left`, `Kwic` and `Right` took 9,000 to 12,000 of 24,600 to 26,900 characters. 0.5.0 leaves them out by default.
+
 `overlapping_hits` has been tested only on synthetic data.
 
 Two combinations in #54 do not exist in SIMTHO-MCP: a neighbour filter takes one exact word, without wildcards, and `simtho_keywords` compares words, not lemmas.

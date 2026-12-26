@@ -122,6 +122,8 @@ fn malformed_or_error_payload_is_not_an_empty_result() {
         b"[{}]",
         br#"[{"word":{"id":100},"lexeme":{"id":0},"syriac":"x"}]"#,
         br#"[{"word":{"id":100},"lexeme":{"id":1},"syriac":null}]"#,
+        r#"[{"word":{"id":100},"syriac":"ܐ"}]"#.as_bytes(),
+        r#"[{"word":{"id":100},"lexeme":{"id":0},"syriac":"ܐ"}]"#.as_bytes(),
     ] {
         assert_eq!(
             decode_sedra(&request, invalid),

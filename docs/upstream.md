@@ -32,7 +32,7 @@ Public-source review (2026-12-02): https://simtho.bethmardutho.org/ lists all ve
 
 ## SEDRA lexical requests
 
-The same process and request limits cover both SIMTHO and SEDRA. Each explicit lookup uses one GET under `https://sedra.bethmardutho.org/api/` for a word or lexeme. Both routes use the same stop state as corpus searches. A refusal from either service stops requests to both for operator review. Never use a second client to bypass this limit.
+The same process and request limits cover both SIMTHO and SEDRA. Each explicit lookup uses one GET under `https://sedra.bethmardutho.org/api/` for a word, lexeme or root. All three routes use the same stop state as corpus searches. A refusal from either service stops requests to both for operator review. Never use a second client to bypass this limit.
 
 SEDRA IDs and corpus token positions belong to separate namespaces. Preserve the upstream candidate order and attribution. See [Using SEDRA](sedra.md) for the license and the [tool reference](tools.md#sedra) for inputs.
 
