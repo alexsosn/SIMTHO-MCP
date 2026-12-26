@@ -1,6 +1,6 @@
 # SIMTHO feature coverage
 
-Status at 2026-12-04, before release 0.1.0; further option combinations were [checked on 2026-12-25](live-validation.md#remaining-option-combinations-2026-12-25-54). The [tool reference](tools.md) says what each option does. A verified example does not validate every option. Evidence is dated, not a live health check.
+Status at 2026-12-04, before release 0.1.0; further option combinations were checked on [2026-12-25](live-validation.md#remaining-option-combinations-2026-12-25-54) and [2026-12-26](live-validation.md#last-combinations-and-version-050-2026-12-26-54-63). The [tool reference](tools.md) says what each option does. A verified example does not validate every option. Evidence is dated, not a live health check.
 
 | Web capability | Route | MCP | Evidence / limitation | Issue |
 |---|---|---|---|---|
@@ -21,7 +21,7 @@ Status at 2026-12-04, before release 0.1.0; further option combinations were [ch
 | Collocations | collx | simtho_collocations | [Word, +/-2, frequency sort HTTP verified](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47189485660); [Word/cooccurrence and lemma/MI MCP verified](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47210890981); other options pending | #25 |
 | Keywords | extract_keywords | simtho_keywords | [Exact case-sensitive word V4/V3b HTTP verified](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47211334263); [MCP/wordlist equivalence verified](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47212054711); other pairs/patterns pending; overlapping versions | #26 |
 | Typed metadata filters / richer views | concordance/freqml | simtho_search metadata_filters | [ID + author MCP verified](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47228846242); other combinations candidate | #27 |
-| Search links / bounded TSV | local projection | simtho_search, simtho_search_cql | Locally generated query URL; browser replay unverified. Optional one-page export, no further HTTP. CI passed | #28 |
+| Search links / bounded TSV | local projection | simtho_search, simtho_search_cql | Locally generated query URL; [one browser replay verified](live-validation.md#last-combinations-and-version-050-2026-12-26-54-63). Optional one-page export, no further HTTP. CI passed | #28 |
 | Server-side sorting / context filters | view | sort_right_word | [HTTP verified right-word sort](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47227647605); [MCP verified](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47228846242); [positive/negative next-token HTTP verified](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47232020849), [positive/negative/zero MCP verified](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47232646781), [previous and combined sort HTTP](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47233850120), [MCP verified](https://github.com/alexsosn/SIMTHO-MCP/actions/runs/47234369933) | #28 |
 | Parallel concordance | deployment-dependent | not established | All three live corpus entries and schemas report no alignments | #29 |
 | Read-only subcorpus selection | deployment-dependent | not established | All three live schemas report no subcorpora | #29 |

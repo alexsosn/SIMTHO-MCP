@@ -18,7 +18,7 @@ use crate::simtho_request::{
     NextWordFilter,
 };
 use crate::simtho_response::{
-    PageNavigation, PossibleDuplicate, ResultCoverage, SimthoConcordance,
+    OverlappingHits, PageNavigation, PossibleDuplicate, ResultCoverage, SimthoConcordance,
 };
 use crate::transport::{LiveGateState, SimthoClient, TransportError};
 use crate::wordlist::{MetadataAttribute, WordlistAttribute, WordlistRequest};
@@ -71,6 +71,11 @@ pub struct SearchInput {
     /// Also serialize this retrieved page as TSV with JSON cells. No additional requests.
     #[serde(default)]
     pub export_tsv: bool,
+    /// Also return each hit as SIMTHO's own list of tokens (`Left`, `Kwic`, `Right`), with marks
+    /// such as sentence boundaries. Several times longer; the text itself is in before, match and
+    /// after. Always returned with lexical attributes, or if SIMTHO reports no reading direction.
+    #[serde(default)]
+    pub include_segments: bool,
     /// Corpus identity; pass the same ID from source locators. Defaults to v1.0.
     #[serde(default)]
     pub corpus: CorpusId,
@@ -109,11 +114,20 @@ pub struct CqlInput {
     /// Also serialize this retrieved page as TSV with JSON cells. No additional requests.
     #[serde(default)]
     pub export_tsv: bool,
+    /// Also return each hit as SIMTHO's own list of tokens (`Left`, `Kwic`, `Right`), with marks
+    /// such as sentence boundaries. Several times longer; the text itself is in before, match and
+    /// after. Always returned with lexical attributes, or if SIMTHO reports no reading direction.
+    #[serde(default)]
+    pub include_segments: bool,
     /// Corpus identity; pass the same ID from source locators. Defaults to v1.0.
     #[serde(default)]
     pub corpus: CorpusId,
     /// Expert CQL. Use selective lexical constraints; avoid corpus-wide queries.
     pub cql: String,
+    /// Up to three conditions on the work, all of which must hold, such as
+    /// `[{"field":"period","value":"4th c."}]`. Only after a plain sequence of tokens.
+    #[serde(default)]
+    pub metadata_filters: Vec<MetadataFilter>,
     #[serde(default = "default_page")]
     pub page: u32,
     #[serde(default = "default_page_size")]
@@ -197,6 +211,8 @@ pub struct WordlistInput {
 pub struct MetadataValuesInput {
     #[serde(default)]
     pub corpus: CorpusId,
+    /// The metadata field. Also accepted as `field`.
+    #[serde(alias = "field")]
     pub attribute: MetadataAttribute,
     /// Exact metadata value, or a selective literal prefix. No arbitrary regex.
     pub value: String,
@@ -213,6 +229,8 @@ pub struct MetadataValuesInput {
 pub struct DocumentListInput {
     #[serde(default)]
     pub corpus: CorpusId,
+    /// The metadata field. Also accepted as `attribute`.
+    #[serde(alias = "attribute")]
     pub field: DocumentFilter,
     /// Selective literal or prefix. No arbitrary regex.
     pub value: String,
@@ -327,6 +345,7 @@ struct SearchOutput {
     result_coverage: ResultCoverage,
     page_navigation: PageNavigation,
     possible_duplicates: Vec<PossibleDuplicate>,
+    overlapping_hits: Vec<OverlappingHits>,
     source_locators: Vec<SourceLocator>,
     concordance: SimthoConcordance,
 }
@@ -403,17 +422,21 @@ impl Simtho {
                 &format!("SEDRA request returned HTTP {status}. No lookup conclusion."),
             ),
             Err(failure) => {
-                let (code, message) = describe_failure(&failure);
-                if code == "upstream_unavailable" {
-                    error(code, "SEDRA request failed.")
+                if describe_failure(&failure).0 == "upstream_unavailable" {
+                    error("upstream_unavailable", "SEDRA request failed.")
                 } else {
-                    error(code, message)
+                    failed(client, &failure)
                 }
             }
         }
     }
 
-    async fn execute(&self, request: BasicRequest, export_tsv: bool) -> CallToolResult {
+    async fn execute(
+        &self,
+        request: BasicRequest,
+        export_tsv: bool,
+        include_segments: bool,
+    ) -> CallToolResult {
         let Some(client) = &self.client else {
             return error(
                 "live_disabled",
@@ -441,17 +464,21 @@ impl Simtho {
                     result_coverage: concordance.result_coverage(),
                     page_navigation: concordance.page_navigation(),
                     possible_duplicates: concordance.possible_duplicates(),
+                    overlapping_hits: concordance.overlapping_hits(),
                     source_locators: source_locators(request.corpus(), &concordance.hits),
                     concordance,
                 };
                 // The link would reopen the hits without the filter or the sorting.
                 let link = (!request.uses_view()).then_some(output.query_url.as_str());
-                live_success(&output, SIMTHO_SOURCE, link)
+                let Ok(mut body) = serde_json::to_value(&output) else {
+                    return error("serialization_error", "Could not serialize the result.");
+                };
+                if !include_segments && request.attributes() == "word" {
+                    omit_segments(&mut body);
+                }
+                live_success(&body, SIMTHO_SOURCE, link)
             }
-            Err(failure) => {
-                let (code, message) = describe_failure(&failure);
-                error(code, message)
-            }
+            Err(failure) => failed(client, &failure),
         }
     }
 }
@@ -735,10 +762,7 @@ impl Simtho {
         };
         match client.list_corpora().await {
             Ok(value) => live_success(&value, SIMTHO_SOURCE, None),
-            Err(failure) => {
-                let (code, message) = describe_failure(&failure);
-                error(code, message)
-            }
+            Err(failure) => failed(client, &failure),
         }
     }
 
@@ -757,10 +781,7 @@ impl Simtho {
         };
         match client.corpus_info(input.corpus).await {
             Ok(value) => live_success(&value, SIMTHO_SOURCE, None),
-            Err(failure) => {
-                let (code, message) = describe_failure(&failure);
-                error(code, message)
-            }
+            Err(failure) => failed(client, &failure),
         }
     }
 
@@ -783,7 +804,7 @@ impl Simtho {
     }
 
     #[tool(
-        description = "Search one bounded SIMTHO concordance page using basic search or an explicit literal word, reduced word, lemma or phrase mode. Older corpora support verified exact word search and candidate phrase search; use explicit corpus. Quote each hit from before, match and after, which are plain text in reading order; Left and Right are the provider's page sides, reversed for Syriac. Also returns source evidence and original token segments. Live access must be enabled."
+        description = "Search one bounded SIMTHO concordance page using basic search or an explicit literal word, reduced word, lemma or phrase mode. Older corpora support verified exact word search and candidate phrase search; use explicit corpus. Quote each hit from before, match and after, which are plain text in reading order. All live tools together start at most one request every 10 seconds: call them one at a time, and after local_throttle wait retry_after_seconds. Also returns source evidence. Live access must be enabled."
     )]
     async fn simtho_search(&self, Parameters(input): Parameters<SearchInput>) -> CallToolResult {
         let request = match input.kind {
@@ -818,7 +839,10 @@ impl Simtho {
                     .and_then(|request| {
                         request.with_previous_word_filter(input.previous_word_filter)
                     }) {
-                    Ok(request) => self.execute(request, input.export_tsv).await,
+                    Ok(request) => {
+                        self.execute(request, input.export_tsv, input.include_segments)
+                            .await
+                    }
                     Err(message) => error("invalid_query", message),
                 }
             }
@@ -847,10 +871,7 @@ impl Simtho {
         };
         match client.metadata(&request).await {
             Ok(metadata) => live_success(&metadata, SIMTHO_SOURCE, None),
-            Err(failure) => {
-                let (code, message) = describe_failure(&failure);
-                error(code, message)
-            }
+            Err(failure) => failed(client, &failure),
         }
     }
 
@@ -884,10 +905,7 @@ impl Simtho {
         };
         match client.frequency(&request).await {
             Ok(table) => live_success(&table, SIMTHO_SOURCE, None),
-            Err(failure) => {
-                let (code, message) = describe_failure(&failure);
-                error(code, message)
-            }
+            Err(failure) => failed(client, &failure),
         }
     }
 
@@ -910,10 +928,7 @@ impl Simtho {
         };
         match client.collocations(&request).await {
             Ok(table) => live_success(&table, SIMTHO_SOURCE, None),
-            Err(failure) => {
-                let (code, message) = describe_failure(&failure);
-                error(code, message)
-            }
+            Err(failure) => failed(client, &failure),
         }
     }
 
@@ -936,10 +951,7 @@ impl Simtho {
         };
         match client.keywords(&request).await {
             Ok(table) => live_success(&table, SIMTHO_SOURCE, None),
-            Err(failure) => {
-                let (code, message) = describe_failure(&failure);
-                error(code, message)
-            }
+            Err(failure) => failed(client, &failure),
         }
     }
 
@@ -972,10 +984,7 @@ impl Simtho {
         };
         match client.wordlist(&request).await {
             Ok(table) => live_success(&table, SIMTHO_SOURCE, None),
-            Err(failure) => {
-                let (code, message) = describe_failure(&failure);
-                error(code, message)
-            }
+            Err(failure) => failed(client, &failure),
         }
     }
 
@@ -1005,10 +1014,7 @@ impl Simtho {
         };
         match client.wordlist(&request).await {
             Ok(table) => live_success(&table, SIMTHO_SOURCE, None),
-            Err(failure) => {
-                let (code, message) = describe_failure(&failure);
-                error(code, message)
-            }
+            Err(failure) => failed(client, &failure),
         }
     }
 
@@ -1038,10 +1044,7 @@ impl Simtho {
         };
         match client.catalogue(&request).await {
             Ok(page) => live_success(&page, SIMTHO_SOURCE, None),
-            Err(failure) => {
-                let (code, message) = describe_failure(&failure);
-                error(code, message)
-            }
+            Err(failure) => failed(client, &failure),
         }
     }
 
@@ -1071,22 +1074,20 @@ impl Simtho {
         };
         match client.context(&request).await {
             Ok(context) => live_success(&context, SIMTHO_SOURCE, None),
-            Err(failure) => {
-                let (code, message) = describe_failure(&failure);
-                error(code, message)
-            }
+            Err(failure) => failed(client, &failure),
         }
     }
 
     #[tool(
-        description = "Execute selective expert CQL against the selected SIMTHO corpus. Expert queries are not parsed for attribute compatibility; older corpora advertise only word. Quote each hit from before, match and after, which are plain text in reading order; Left and Right are the provider's page sides, reversed for Syriac. One bounded page only; no automatic pagination. Query length and output bounds do not guarantee low backend cost. Live access must be enabled."
+        description = "Execute selective expert CQL against the selected SIMTHO corpus. Expert queries are not parsed for attribute compatibility; older corpora advertise only word. Quote each hit from before, match and after, which are plain text in reading order. All live tools together start at most one request every 10 seconds: call them one at a time, and after local_throttle wait retry_after_seconds. One bounded page only; no automatic pagination. metadata_filters limits the search to a period, author, genre or work; overlapping_hits lists hits that begin at the same token, as a gap such as []{0,2} can give. Query length and output bounds do not guarantee low backend cost. Live access must be enabled."
     )]
     async fn simtho_search_cql(&self, Parameters(input): Parameters<CqlInput>) -> CallToolResult {
-        let request = BasicRequest::cql(
+        let request = BasicRequest::filtered(
             &QueryInput {
                 kind: QueryKind::Cql,
                 text: input.cql,
             },
+            &input.metadata_filters,
             input.page,
             input.page_size,
         );
@@ -1101,11 +1102,26 @@ impl Simtho {
                     .and_then(|request| {
                         request.with_previous_word_filter(input.previous_word_filter)
                     }) {
-                    Ok(request) => self.execute(request, input.export_tsv).await,
+                    Ok(request) => {
+                        self.execute(request, input.export_tsv, input.include_segments)
+                            .await
+                    }
                     Err(message) => error("invalid_query", message),
                 }
             }
             Err(message) => error("invalid_query", message),
+        }
+    }
+}
+
+/// Leave out the provider's token lists where the plain text says the same.
+fn omit_segments(body: &mut Value) {
+    let hits = body["concordance"]["hits"].as_array_mut();
+    for hit in hits.into_iter().flatten().filter_map(Value::as_object_mut) {
+        if hit.contains_key("match") {
+            for side in ["Left", "Kwic", "Right"] {
+                hit.remove(side);
+            }
         }
     }
 }
@@ -1164,11 +1180,27 @@ fn error(code: &str, message: &str) -> CallToolResult {
     CallToolResult::structured_error(body)
 }
 
+/// The error for a failed request. A refusal by the local gate says when the next one may start.
+fn failed(client: &SimthoClient, failure: &TransportError) -> CallToolResult {
+    let (code, message) = describe_failure(failure);
+    if matches!(failure, TransportError::Cooldown)
+        && let LiveGateState::Cooldown { remaining_ms } = client.live_gate_state()
+    {
+        let seconds = remaining_ms.div_ceil(1000);
+        return CallToolResult::structured_error(serde_json::json!({
+            "error": code,
+            "message": format!("No request was sent. Requests to SIMTHO and SEDRA start at least 10 seconds apart: the next may start in {seconds} s. Wait that long, then ask again once."),
+            "retry_after_seconds": seconds,
+        }));
+    }
+    error(code, message)
+}
+
 fn describe_failure(failure: &TransportError) -> (&'static str, &'static str) {
     match failure {
         TransportError::Busy | TransportError::Cooldown => (
             "local_throttle",
-            "One shared request at a time; allow at least 10 seconds between request starts. Do not retry automatically.",
+            "No request was sent. One shared request at a time, at least 10 seconds between starts: another one is still running or has just started.",
         ),
         TransportError::Stopped | TransportError::AccessDenied => (
             "access_stopped",
@@ -1330,6 +1362,83 @@ mod tests {
         assert_eq!(describe_failure(&TransportError::Timeout).0, "timeout");
     }
 
+    fn cql_input(extra: Value) -> CqlInput {
+        let mut input = serde_json::json!({"cql": r#"[word="ܡܠܟܐ"]"#, "page_size": 2});
+        for (name, value) in extra.as_object().unwrap() {
+            input[name] = value.clone();
+        }
+        serde_json::from_value(input).unwrap()
+    }
+
+    #[test]
+    fn segments_are_omitted_only_where_plain_text_replaces_them() {
+        let mut body = serde_json::json!({"concordance": {"hits": [
+            {"match": "ܐ", "before": "", "after": "", "Left": [], "Kwic": [1], "Right": [], "toknum": 1},
+            {"Left": [], "Kwic": [1], "Right": [], "toknum": 2},
+        ]}});
+        omit_segments(&mut body);
+        assert_eq!(
+            body["concordance"]["hits"],
+            serde_json::json!([
+                {"match": "ܐ", "before": "", "after": "", "toknum": 1},
+                {"Left": [], "Kwic": [1], "Right": [], "toknum": 2},
+            ])
+        );
+    }
+
+    #[tokio::test]
+    async fn a_call_too_early_says_when_the_next_may_start() {
+        let (client, server) = fixed("200 OK", b"[]".to_vec(), "");
+        let service = Simtho::new(Some(client));
+        service
+            .sedra_lookup_word(Parameters(SedraWordInput {
+                query: "ܐܒܪܐ".into(),
+            }))
+            .await;
+        server.join().unwrap();
+        let sedra = service
+            .sedra_lookup_word(Parameters(SedraWordInput {
+                query: "ܐܒܪܐ".into(),
+            }))
+            .await;
+        let search = service
+            .simtho_search_cql(Parameters(cql_input(serde_json::json!({}))))
+            .await;
+        for result in [sedra, search] {
+            assert_eq!(result.is_error, Some(true));
+            let body = result.structured_content.unwrap();
+            assert_eq!(body["error"], "local_throttle");
+            let seconds = body["retry_after_seconds"].as_u64().unwrap();
+            assert!((1..=10).contains(&seconds));
+            let message = body["message"].as_str().unwrap();
+            assert!(message.contains(&format!("in {seconds} s")), "{message}");
+        }
+    }
+
+    #[tokio::test]
+    async fn expert_search_refuses_a_filter_it_cannot_apply_to_the_whole_query() {
+        let client = SimthoClient::for_simtho().unwrap();
+        let service = Simtho::new(Some(client));
+        let result = service
+            .simtho_search_cql(Parameters(cql_input(serde_json::json!({
+                "cql": r#"[word="ܐ"] within <s/>"#,
+                "metadata_filters": [{"field": "period", "value": "4th c."}],
+            }))))
+            .await;
+        let body = result.structured_content.unwrap();
+        assert_eq!(body["error"], "invalid_query");
+        assert!(body["message"].as_str().unwrap().contains("within <doc"));
+    }
+
+    #[test]
+    fn field_and_attribute_name_the_same_thing() {
+        for name in ["field", "attribute"] {
+            let body = serde_json::json!({name: "author", "value": "Aphrahat"});
+            assert!(serde_json::from_value::<MetadataValuesInput>(body.clone()).is_ok());
+            assert!(serde_json::from_value::<DocumentListInput>(body).is_ok());
+        }
+    }
+
     #[tokio::test]
     async fn search_handler_runs_against_synthetic_http_fixture() {
         let (client, server) = fixed(
@@ -1341,6 +1450,7 @@ mod tests {
         let result = service
             .simtho_search(Parameters(SearchInput {
                 export_tsv: true,
+                include_segments: false,
                 metadata_filters: vec![],
                 sort_right_word: false,
                 next_word_filter: None,
@@ -1376,6 +1486,12 @@ mod tests {
             body["possible_duplicates"][0]["token_positions"],
             serde_json::json!([42, 84])
         );
+        assert_eq!(body["overlapping_hits"], serde_json::json!([]));
+        let hit = &body["concordance"]["hits"][0];
+        assert!(hit["match"].is_string() && hit["toknum"].is_u64());
+        for side in ["Left", "Kwic", "Right"] {
+            assert!(hit.get(side).is_none(), "{side}");
+        }
         assert_eq!(body["source_locators"][0]["document_id"], "SYNTHETIC");
         assert_eq!(body["source_locators"][0]["token_position"], 42);
         assert!(body["source_locators"][0]["printed_page"].is_null());

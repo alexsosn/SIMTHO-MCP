@@ -21,16 +21,16 @@ SIMTHO-MCP is a [Model Context Protocol (MCP)](https://modelcontextprotocol.io/)
 
 You need an internet connection. You don't need an account, an API key or any programming.
 
-**1. Install uv**, a small tool that downloads and starts SIMTHO-MCP for you. Follow [its installation page](https://docs.astral.sh/uv/getting-started/installation/), then open a new terminal window and check that this prints `simtho-mcp 0.4.0`:
+**1. Install uv**, a small tool that downloads and starts SIMTHO-MCP for you. Follow [its installation page](https://docs.astral.sh/uv/getting-started/installation/), then open a new terminal window and check that this prints `simtho-mcp 0.5.0`:
 
 ```bash
-uvx simtho-mcp@0.4.0 --version
+uvx simtho-mcp@0.5.0 --version
 ```
 
 **2. Add SIMTHO-MCP to your assistant.**
 
-- Claude Code: `claude mcp add --scope user simtho -- uvx simtho-mcp@0.4.0 --live`
-- Codex: `codex mcp add simtho -- uvx simtho-mcp@0.4.0 --live`
+- Claude Code: `claude mcp add --scope user simtho -- uvx simtho-mcp@0.5.0 --live`
+- Codex: `codex mcp add simtho -- uvx simtho-mcp@0.5.0 --live`
 - Claude Desktop, Cursor and other apps configured with JSON: add this to the app's MCP settings file.
 
   ```json
@@ -38,7 +38,7 @@ uvx simtho-mcp@0.4.0 --version
     "mcpServers": {
       "simtho": {
         "command": "uvx",
-        "args": ["simtho-mcp@0.4.0", "--live"]
+        "args": ["simtho-mcp@0.5.0", "--live"]
       }
     }
   }

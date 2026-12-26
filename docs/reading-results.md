@@ -6,7 +6,7 @@ SIMTHO-MCP passes on what SIMTHO and SEDRA report. It does not correct them, cho
 
 An answer gives the total that SIMTHO reports and one page of examples, at most 20. The assistant has seen only that page unless it asked for more.
 
-A total counts occurrences in the corpus, not separate works or independent witnesses. The same text can appear in more than one edition. SIMTHO-MCP points out possible duplicates among the examples but does not remove them.
+A total counts occurrences in the corpus, not separate works or independent witnesses. The same text can appear in more than one edition. SIMTHO-MCP points out possible duplicates among the examples but does not remove them. A query with a gap between words can also count one place twice; `overlapping_hits` shows where.
 
 ## When nothing is found
 
