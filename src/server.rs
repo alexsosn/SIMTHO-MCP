@@ -1079,7 +1079,7 @@ impl Simtho {
     }
 
     #[tool(
-        description = "Execute selective expert CQL against the selected SIMTHO corpus. Expert queries are not parsed for attribute compatibility; older corpora advertise only word. One bounded page only; no automatic pagination. Query length and output bounds do not guarantee low backend cost. Live access must be enabled."
+        description = "Execute selective expert CQL against the selected SIMTHO corpus. Expert queries are not parsed for attribute compatibility; older corpora advertise only word. Quote each hit from before, match and after, which are plain text in reading order; Left and Right are the provider's page sides, reversed for Syriac. One bounded page only; no automatic pagination. Query length and output bounds do not guarantee low backend cost. Live access must be enabled."
     )]
     async fn simtho_search_cql(&self, Parameters(input): Parameters<CqlInput>) -> CallToolResult {
         let request = BasicRequest::cql(

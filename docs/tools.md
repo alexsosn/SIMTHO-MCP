@@ -27,7 +27,7 @@ Finds a word, lemma or phrase. The main options:
 Display and order:
 
 - `include_lexical_attributes` shows SIMTHO's spelling, reduced spelling and lemma for each word, and `include_pos` adds the part of speech. These are the corpus's own annotations, unchecked.
-- `left_context` sets the width of the text before the match and `right_context` after it, 1 to 50.
+- `left_context` sets the width of the text before the match and `right_context` after it, 1 to 50. The unit is SIMTHO's own, not a count of words; a larger number shows more text.
 - `sort_right_word` sorts all results by the following word.
 - `next_word_filter` or `previous_word_filter` keeps results beside a given word, for example `{"word":"ܦ","exclude":false}`. With `exclude: true` it drops them. "Next" and "previous" follow the reading order. Use one of the two; only `next_word_filter` can be combined with sorting.
 - `export_tsv` adds the same page as a tab-separated table whose cells are JSON.
@@ -105,6 +105,6 @@ Search results also have:
 - `reported_zero`: true only if SIMTHO itself reported zero
 - `query_url`: a link that opens the query in SIMTHO. It does not repeat sorting or neighbour filters, and has not been tested in a browser
 
-An argument that a tool does not have is refused, with a list of the accepted names.
+A tool that takes arguments refuses a name it does not know and lists the accepted ones. This message, and the one for a value of the wrong kind, is plain text without an `error` code.
 
-A failed call returns `error`, a short code, and `message`. A failure is never evidence that a word does not occur. [Installation and troubleshooting](installation.md#if-something-does-not-work) explains the common codes.
+Any other failed call returns `error`, a short code, and `message`. A failure is never evidence that a word does not occur. [Installation and troubleshooting](installation.md#if-something-does-not-work) explains the common codes.

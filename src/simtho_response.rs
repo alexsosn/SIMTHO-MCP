@@ -288,7 +288,7 @@ pub fn decode_concordance(
         requested_right_context: request.right_context_width(),
         echoed_left_context: wire.request.kwicleftctx,
         echoed_right_context: wire.request.kwicrightctx,
-        lexical_annotation_note: "Quote before, match and after, which are in reading order. Left and Right are the provider's sides of a right-to-left page: Left follows the match and Right precedes it. left_context sets the width before the match, right_context after it. Operation view uses signed token widths per provider documentation; ordinary concordance uses # units. Raw attr strings are provider-rendered; lemma/POS accuracy, separator semantics and contextual disambiguation are not established. Context widths use provider # units, not verified token counts. A search match is not a validated morphological analysis.",
+        lexical_annotation_note: "Quote before, match and after when present: they are in reading order, and absent if the provider reports no direction. Left and Right are the provider's sides of the page: in right-to-left text Left follows the match and Right precedes it. left_context sets the width before the match, right_context after it. Operation view uses signed token widths per provider documentation; ordinary concordance uses # units. Raw attr strings are provider-rendered; lemma/POS accuracy, separator semantics and contextual disambiguation are not established. Context widths use provider # units, not verified token counts. A search match is not a validated morphological analysis.",
         effective_queries: wire.q,
         server_sort: request.is_sorted().then_some("word_after_kwic"),
         next_word_filter: request.next_word_filter().cloned(),
@@ -349,7 +349,7 @@ mod tests {
     fn reading_order_follows_the_reported_direction() {
         let mut body = fixture();
         body["Lines"][0]["Left"] = json!([{"str": "ܓ"}, {"strc": "</s><s>"}, {"str": "ܕ "}]);
-        body["Lines"][0]["Kwic"] = json!([{"str": "ܒ"}]);
+        body["Lines"][0]["Kwic"] = json!([{"str": "ܒ"}, {"str": " ܗ"}]);
         body["Lines"][0]["Right"] = json!([{"str": "ܐ"}, {"str": ","}]);
         let sides = |body: &Value| {
             let hit = &decode(body).unwrap().hits[0];
@@ -360,9 +360,9 @@ mod tests {
             sides
         };
         let text = |s: &str| Some(s.to_owned());
-        assert_eq!(sides(&body), (text("ܐ ,"), text("ܒ"), text("ܓ ܕ")));
+        assert_eq!(sides(&body), (text("ܐ ,"), text("ܒ ܗ"), text("ܓ ܕ")));
         body["righttoleft"] = json!(false);
-        assert_eq!(sides(&body), (text("ܓ ܕ"), text("ܒ"), text("ܐ ,")));
+        assert_eq!(sides(&body), (text("ܓ ܕ"), text("ܒ ܗ"), text("ܐ ,")));
         // No reported direction: no guess.
         body.as_object_mut().unwrap().remove("righttoleft");
         assert_eq!(sides(&body), (None, None, None));
@@ -647,6 +647,8 @@ mod tests {
         let page = decode_concordance(&request, bytes).unwrap();
         assert_eq!(page.server_sort, Some("word_after_kwic"));
         assert_eq!(page.hits[0].toknum, Some(84));
+        assert_eq!(page.hits[0].before.as_deref(), Some("ܒ 100"));
+        assert_eq!(page.hits[0].after.as_deref(), Some("ܐ --"));
         assert_eq!(page.result_coverage(), ResultCoverage::Subset);
         let mut body: Value = serde_json::from_slice(bytes).unwrap();
         body["q"][1] = json!("sword/ 0");
